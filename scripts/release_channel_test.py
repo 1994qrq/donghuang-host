@@ -30,6 +30,8 @@ class Channel(unittest.TestCase):
 installed_version_ok v0.1.67
 installed_version_ok v0.2.0-local.1
 installed_version_ok v0.2.1-local.1
+installed_version_ok v12.30.456-local.1
+if installed_version_ok v01.2.3-local.1 || installed_version_ok v1.2.3-local.1-local.1; then exit 94; fi
 if installed_version_ok v0.2.0-local.2 || installed_version_ok v0.2.1-rc.1; then exit 91; fi
 if version_ok v0.2.0-local.1; then exit 92; fi
 installed=v0.2.0-local.1
@@ -39,19 +41,19 @@ older v0.2.0 v0.2.1
         subprocess.run(['bash','-c',program],cwd=LINUX,check=True,timeout=10)
 
     def test_local_versions_are_installed_baselines_only(self):
-        for base in ('v0.2.0','v0.2.1'):
+        for base in ('v0.2.0','v0.2.1','v0.2.2','v12.30.456'):
             local=base+'-local.1'
             self.assertLess(self.store.installed_version(local),self.store.installed_version(base))
             with self.assertRaises(ValueError):self.store.version(local)
         self.assertGreater(self.store.installed_version('v0.2.1-local.1'),self.store.installed_version('v0.2.0'))
-        for invalid in ('v0.2.1-local.2','v0.2.1-rc.1','v0.2.2-local.1','dev',None):
+        for invalid in ('v0.2.1-local.2','v0.2.1-rc.1','v0.02.2-local.1','v1.2.3-local.1-local.1','v1.2.3456789-local.1','dev',None):
             with self.assertRaises(ValueError):self.store.installed_version(invalid)
 
     def test_local_go_minimum_and_reproducible_release_pin(self):
         for actual,local,release in [('go1.26.11',False,False),('go1.26.12',True,True),
                                      ('go1.26.13',True,False),('go1.27.0',True,False),
                                      ('go1.27rc1',False,False),('devel',False,False)]:
-            for version,expected in [('v0.2.1-local.1',local),('v0.2.1',release)]:
+            for version,expected in [('v0.2.1-local.1',local),('v12.30.456-local.1',local),('v0.02.2-local.1',release),('v0.2.1',release)]:
                 result=subprocess.run(['bash','scripts/check-go-version.sh','go1.26.12',actual,version],
                                       cwd=ROOT,capture_output=True,timeout=10)
                 self.assertEqual(result.returncode==0,expected,(actual,version))

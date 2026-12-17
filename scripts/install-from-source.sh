@@ -21,7 +21,7 @@ fi
 export GOWORK=off GOTOOLCHAIN=local
 unset DONGHUANG_GO
 required="go$(awk '$1 == "go" {print $2; exit}' go.mod)"
-export DONGHUANG_VERSION=v0.2.1-local.1
+export DONGHUANG_VERSION=v0.2.2-local.1
 bash scripts/check-go-version.sh "$required" "$(go env GOVERSION)" "$DONGHUANG_VERSION"
 case "$(uname -m)" in
   x86_64) arch=amd64 ;;

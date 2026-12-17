@@ -40,10 +40,10 @@ sudo donghuang status
 
 ## 离线核验正式包
 
-在可信的源码检出中运行以下命令。把从同一个正式版本取得的 `CHANNEL`、`CHANNEL.sig` 和 `donghuang-host-linux-amd64.tar.gz` 放在 `downloads/`，把 `v0.2.1` 替换为独立确认的期望版本。ARM64 请使用对应包和 `--arch arm64`。
+在可信的源码检出中运行以下命令。把从同一个正式版本取得的 `CHANNEL`、`CHANNEL.sig` 和 `donghuang-host-linux-amd64.tar.gz` 放在 `downloads/`，把 `v0.2.2` 替换为独立确认的期望版本。ARM64 请使用对应包和 `--arch arm64`。
 
 ```bash
-python3 -I -B scripts/verify_release.py downloads --version v0.2.1 --arch amd64
+python3 -I -B scripts/verify_release.py downloads --version v0.2.2 --arch amd64
 ```
 
 需要 Python 3.10+ 和可信的系统 OpenSSL。校验器使用本份源码 `deploy/linux/bootstrap.sh` 中的公钥。当前公钥 DER SPKI 的 SHA-256 是 `9d6b42d855aa64bcc61d49c34dbe206ecc425472ceb868b6ac7074c9cd373a95`。请通过独立渠道核实公钥指纹和版本。勿从待核对的安装包里取验签工具或信任密钥。
@@ -68,7 +68,7 @@ ssh -N -L 127.0.0.1:18083:127.0.0.1:18083 admin@server.example
 
 ## 查看与撤销自主授权
 
-v0.2.1 不再接受旧整机授权。请重新预览，在 root 交互终端确认新版授权后再单独开启。重启服务、停止和恢复容器均不属于整机自主权限。独立的紧急停服和业务范围授权请分别核对。包维护脚本仍可能重启服务。
+自 v0.2.1 起只接受 v3 整机授权声明。请重新预览，在 root 交互终端确认新版授权后再单独开启。重启服务、停止和恢复容器均不属于整机自主权限。独立的紧急停服和业务范围授权请分别核对。包维护脚本仍可能重启服务。
 
 在服务器本机运行 `sudo donghuang authorize --help` 查看参数，`sudo donghuang authorize --show` 只读查看授权。`available=false` 表示尚无已安装的授权。显示的范围、命令、主机标识和目录仅供本机核对，勿粘贴到公开工单。
 
@@ -78,7 +78,7 @@ v0.2.1 不再接受旧整机授权。请重新预览，在 root 交互终端确�
 
 ## 审计与日志
 
-`saddr_fam` 的 IPv4/IPv6 过滤仅对 x86_64 的 `6.8.0-147-generic`、`6.8.0-151-generic`、`5.10.0-46-amd64`、`5.10.134-19.1.al8.x86_64` 启用。名单外或装载回读失败会使用较宽的 `broad_fallback`，可能把 Unix socket 一并记录。查看「设置 → 传感器实际采集状态」中的过滤模式和丢失计数。地址族匹配不能补齐按程序路径审计的范围缺口，root 服务启动的其他可执行文件未必受同一连接规则覆盖。
+在 x86_64 和 arm64 上，助手按实际服务范围装载 IPv4 和 IPv6 `saddr_fam` 规则，双向回读完整后才撤下宽规则。拒绝或回读不符时尝试恢复 `broad_fallback`（可能包含 Unix socket），本次启动不重复试装。内核锁定时只读核对，覆盖不足报错。查看「设置 → 传感器实际采集状态」中的过滤模式和丢失计数。地址族匹配不能补齐按程序路径审计的范围缺口，root 服务启动的其他可执行文件未必受同一连接规则覆盖。
 
 新装默认沿用宿主机的 journal 审计接收状态。关闭、屏蔽或缺失的接收套接字不会因主服务启动被拉起。升级时，旧主服务已依赖且仍在工作的静态审计套接字保留启动依赖。其他由系统启用的接收由系统管理。检查 `systemctl is-active systemd-journald-audit.socket`、`donghuang doctor --json` 和控制台采集状态。主服务就绪不能证明执行审计已经接通。
 

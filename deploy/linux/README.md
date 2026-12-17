@@ -41,7 +41,7 @@ sudo donghuang status
 Only use this procedure for a signed stable release. From a separately trusted source checkout, place the matching `CHANNEL`, `CHANNEL.sig` and `donghuang-host-linux-amd64.tar.gz` in `downloads/`. Replace the example version with the one independently expected. Use `--arch arm64` with its archive, or omit the flag to verify both.
 
 ```bash
-python3 -I -B scripts/verify_release.py downloads --version v0.2.1 --arch amd64
+python3 -I -B scripts/verify_release.py downloads --version v0.2.2 --arch amd64
 ```
 
 The verifier requires Python 3.10+ and trusted system OpenSSL. No root, network access, on-disk extraction or execution of the package is needed. It uses the public key embedded in this checkout's `deploy/linux/bootstrap.sh`. Verify its SHA-256 fingerprint (DER SPKI) through a separate trusted source:
@@ -72,7 +72,7 @@ After installation, `sudo donghuang doctor` is a separate read-only check. Exit 
 
 ## Review and revoke grants
 
-v0.2.1 rejects earlier host-wide grants. Review a fresh preview, authorise it at a root terminal and enable it separately. Host-wide autonomy cannot restart services or stop or restore containers. Review emergency stops and scoped grants separately. Package scripts may still restart services.
+Since v0.2.1, only v3 host-wide declarations are accepted. Review a fresh preview, authorise it at a root terminal and enable it separately. Host-wide autonomy cannot restart services or stop or restore containers. Review emergency stops and scoped grants separately. Package scripts may still restart services.
 
 Run `sudo donghuang authorize --help` on the server. `sudo donghuang authorize --show` is read-only. `available=false` means there is no installed grant. Do not share the listed commands, targets, host identity or paths in a public report.
 
@@ -82,7 +82,7 @@ Refresh the console, select the scope and enable it separately. To stop new auto
 
 ## Audit and log costs
 
-IPv4/IPv6 `saddr_fam` filtering is limited to these x86_64 kernel releases: `6.8.0-147-generic`, `6.8.0-151-generic`, `5.10.0-46-amd64`, `5.10.134-19.1.al8.x86_64`. Other releases, failed loads or mismatched readback use `broad_fallback`, which may include Unix sockets. Check the mode and lost counts in **设置 → 传感器实际采集状态**. Executable-specific coverage is limited: children running different executables do not necessarily inherit a root service's connection coverage.
+On x86_64 and arm64 the helper tries scoped IPv4 and IPv6 `saddr_fam` rules. Both must read back correctly before retiring broad coverage. Rejection triggers `broad_fallback` (including Unix sockets) without repeated trials this boot. Locked kernels are only checked. Incomplete coverage is an error. Check the mode and lost counts in **设置 → 传感器实际采集状态**. Executable-specific coverage is limited: children running different executables do not necessarily inherit a root service's connection coverage.
 
 A new installation respects the existing audit reception state. The host service does not start a disabled, masked or missing audit socket. Where a previous installation explicitly relied on an active static socket, the upgrade preserves that dependency. Other reception enabled by the OS stays under OS control. Check `systemctl is-active systemd-journald-audit.socket`, `sudo donghuang doctor --json` and the console. Core readiness is not proof of audit reception.
 

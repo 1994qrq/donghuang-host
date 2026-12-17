@@ -1,14 +1,12 @@
 """Root-owned standing host grants and per-job bindings, never model authority."""
 import hashlib
 import fcntl
-import json
 import os
 from pathlib import Path
 import pwd
 import re
 import secrets
 import stat
-import sys
 import time
 
 import repair_policy
@@ -117,11 +115,8 @@ def validate_policy(helper, policy):
                                  ('max_backup_bytes',2<<30,8<<30),('retained_backup_bytes',8<<30,64<<30)]:
         if type(policy.get(name,default)) is not int or not 1 <= policy.get(name,default) <= maximum:
             raise ValueError('整机授权预算无效：'+name)
-    roots=policy.get('managed_business_roots',[])
-    if not isinstance(roots,list) or len(roots)>32:raise ValueError('root 登记业务根目录格式无效')
-    for value in roots:
-        root=helper.checked_path(value);helper.protected_path(root)
-        if not root.is_dir() or len(root.parts)<3:raise ValueError('root 登记须为具体业务根目录')
+    if 'managed_business_roots' in policy:
+        raise ValueError('整机授权不能登记文件修改范围，请单独配置业务范围授权')
     return policy
 
 
@@ -198,174 +193,23 @@ def capabilities(helper):
     return rows
 
 
-def observed_executables():
-    result=[];deadline=time.monotonic()+2
-    for index,path in enumerate(Path('/proc').iterdir()):
-        if index>8192 or time.monotonic()>deadline:raise ValueError('运行时身份采集达到预算，请缩小本次修复目标')
-        if not path.name.isdigit():continue
-        try:value=os.readlink(path/'exe')
-        except OSError:continue
-        if value not in result and not value.endswith(' (deleted)'):result.append(value)
-    return result
-
-
-def _runtime(helper, suffix, mutable, units, observed=()):
-    # Prefer kernel-observed executables from the explicitly affected units.
-    candidates=[]
-    for unit in units:
-        try:
-            pid=int(unit.get('MainPID','0'))
-            if pid>1: candidates.append(os.readlink('/proc/%d/exe'%pid))
-        except (OSError,ValueError): pass
-    fallback={'python_ast':['/usr/bin/python3'], 'node_syntax':['/usr/bin/node','/usr/local/bin/node'],
-              'php_lint':['/usr/bin/php','/usr/local/bin/php'], 'nginx_config':['/usr/sbin/nginx'],
-              'apache_config':['/usr/sbin/apache2','/usr/sbin/httpd']}
-    if suffix=='php_lint':
-        for candidate in list(candidates):
-            p=Path(candidate)
-            if 'php-fpm' in p.name: candidates.insert(0,str(p.parent.parent/'bin/php'))
-    preferred=list(candidates)
-    if not candidates:candidates.extend(observed)
-    if suffix=='php_lint':
-        for candidate in list(candidates):
-            p=Path(candidate)
-            if 'php-fpm' in p.name:candidates.insert(0,str(p.parent.parent/'bin/php'))
-    found=[]
-    for candidate in candidates:
-        name=Path(candidate).name.lower()
-        matches={'python_ast':name.startswith('python'), 'node_syntax':name in ('node','nodejs'),
-                 'php_lint':bool(re.fullmatch(r'php(?:\d+(?:\.\d+)*)?',name)),
-                 'nginx_config':name=='nginx','apache_config':name in ('apache2','httpd')}
-        if not matches.get(suffix): continue
-        try:
-            real=trusted_program(helper,candidate,mutable)
-            if real not in found:found.append(real)
-        except (OSError,ValueError):pass
-    if len(found)==1:return found[0], 'observed_service' if preferred else 'observed_host_runtime'
-    if len(found)>1:raise ValueError('多个运行时版本尚不能与本次文件唯一对应，请用当前服务证据细化计划')
-    for candidate in fallback.get(suffix,[]):
-        try:return trusted_program(helper,candidate,mutable),'trusted_installed_fallback'
-        except (OSError,ValueError):pass
-    raise ValueError('缺少可信的 '+suffix+' 检查程序')
-
-
-def _kind(path):
-    suffix=path.suffix.lower()
-    if suffix=='.json':return 'json'
-    if suffix=='.toml':return 'toml'
-    if suffix=='.py':return 'python_ast'
-    if suffix in ('.js','.mjs','.cjs'):return 'node_syntax'
-    if suffix in ('.php','.phtml'):return 'php_lint'
-    if path.name=='nginx.conf':return 'nginx_config'
-    if path.name in ('apache2.conf','httpd.conf'):return 'apache_config'
-    return ''
+def require_package_plan(plan, binding=None):
+    """A host grant is never a file, command, service or container grant."""
+    action = plan.get('package_action')
+    if not isinstance(action,dict) or action.get('operation') != 'upgrade' or any(
+            plan.get(field) for field in ('changes','backup_paths','restore_backup_id','commands',
+                                          'restart_units','verify','container_action','workspace')):
+        raise ValueError('needs_owner: 整机自主修复仅允许独立的已安装包升级；其他操作须管理员确认')
+    if binding is not None and (not isinstance(binding,dict) or binding.get('kind') != 'package'
+                                or binding.get('effective_plan') != plan):
+        raise ValueError('整机软件包绑定不匹配，拒绝执行')
 
 
 def bind_plan(helper, plan, request, job):
-    """One root-only binding. Caller never regenerates it after targets change."""
-    import repair_authority as authority
+    """Require the native package transaction before any target inspection."""
     require_admission(helper)
-    if (job/'bound-plan.json').exists(): raise ValueError('作业已经绑定，不重新绑定或重放')
-    # Reject mixed plans before any target inspection or package dispatch.
-    if plan.get('restart_units') or plan.get('container_action') is not None:
-        raise ValueError('needs_owner: 整机自主模式禁止重启服务、停止或恢复容器，须管理员逐次确认')
-    workspace=Path('/')
-    if plan.get('changes'):
-        # A host grant has no root-enrolled business workspace. File repair is
-        # available through a separately enrolled scoped policy, never through
-        # a dynamic workspace='/' plan or an agent-authored path declaration.
-        policy,_=repair_policy.load(helper)
-        roots=[helper.checked_path(v) for v in policy.get('managed_business_roots',[])]
-        matching=[root for root in roots if all(helper.inside(helper.checked_path(c['path']),root) for c in plan['changes'])]
-        if not matching:raise ValueError('整机自主模式没有匹配的受管业务根目录，拒绝自动文件修改；须由 root 显式登记业务范围')
-        workspace=max(matching,key=lambda p:len(p.parts));helper.protected_path(workspace)
-    if plan.get('commands'): raise ValueError('整机模式不执行自由 argv；请使用文件、服务或类型化包动作')
-    if plan.get('package_action'):
-        import repair_packages
-        return repair_packages.bind(helper,plan,request,job)
-    if plan.get('restore_backup_id'):raise ValueError('历史文件恢复须使用原回执确认；本次失败补偿由执行器完成')
-    helper.verifier_launch_preflight(VERIFY_AS)
-    changes=plan.get('changes') or []
-    if not isinstance(changes,list) or not 1<=len(changes)<=100:raise ValueError('整机计划需要明确变更文件')
-    mutable=[]; identities=[];attributes_bytes=0
-    for change in changes:
-        path=helper.checked_path(change['path']);helper.protected_path(path)
-        if str(path) in mutable:raise ValueError('同一文件不能在一个计划重复修改')
-        before,sha,attrs=helper.regular_snapshot(path,expected_hash=change.get('before_sha256'))
-        attributes_bytes+=len(repair_policy.canonical(attrs))
-        if attributes_bytes>1<<20:raise ValueError('本次文件元数据绑定超过1MiB，请拆分计划')
-        if not helper.HASH.fullmatch(change.get('before_sha256','')):raise ValueError('变更缺少原文件哈希')
-        helper.replacement(change)
-        mutable.append(str(path));identities.append({'path':str(path),'identity':list(helper.file_identity(before)),'sha256':sha,'xattrs':attrs})
-    states=[]
-    observed=observed_executables() if any(_kind(Path(p)) in ('python_ast','node_syntax','php_lint','nginx_config','apache_config') for p in mutable) else []
-    health=[{'kind':'systemd','unit':s['Id'],'timeout_seconds':5} for s in states if s.get('ActiveState')=='active']
-    pins={}; validators=[]; health_commands=[]; snapshots={}; coverage=[]
-    # Small independent checker groups keep each subprocess within the existing timeout.
-    for index,path_value in enumerate(mutable):
-        path=Path(path_value);kind=_kind(path)
-        if not kind:coverage.append({'path':path_value,'content_check':False,'reason':'无内置内容检查，使用业务基线'});continue
-        check={'kind':kind,'path':path_value,'timeout_seconds':5}
-        if kind in ('python_ast','node_syntax','php_lint','nginx_config','apache_config'):
-            executable,selection=_runtime(helper,kind,mutable,states,observed)
-            check['executable']=executable;pins[executable]=helper.digest(Path(executable))
-            check['runtime_selection']=selection
-        if kind=='toml' and authority.importlib.util.find_spec('tomllib') is None:
-            raise ValueError('执行器 Python 不支持 TOML 检查')
-        snapshot_kind=kind not in ('nginx_config','apache_config')
-        local_scope={'id':'host-'+str(index),'verify_as':VERIFY_AS}
-        if snapshot_kind:
-            directory=authority.checks_root(helper)/job.name/local_scope['id']
-            suffix=path.suffix
-            if kind=='node_syntax':
-                # Resolve module meaning from the original tree before taking a snapshot.
-                workspace=path.parent
-                mode=authority.native_checker().javascript_mode(path_value,str(workspace))
-                suffix='.mjs' if mode=='module' else '.cjs'
-                check.update(module_type=mode,workspace=str(directory))
-            snapshot=str(directory/('input'+suffix));check['path']=snapshot
-            snapshots[snapshot]=path_value
-        commands,_=authority.add_builtin_commands(helper,job.name,local_scope,[check],[],pins)
-        if snapshot_kind:
-            commands[0]['host_snapshot_sources']={check['path']:path_value}
-        validators.extend(commands)
-        coverage.append({'path':path_value,'content_check':True,'kind':kind,'runtime_selection':check.get('runtime_selection')})
-    if not validators and not health:raise ValueError('没有独立内容检查或可核对的业务基线，当前文件类型尚不能自主修复')
-    for index,item in enumerate(health):
-        _,commands=authority.add_builtin_commands(helper,job.name,{'id':'health-'+str(index),'verify_as':VERIFY_AS},[],[item],pins)
-        health_commands.extend(commands)
-    # This is root-generated execution data, not a widened model plan.
-    effective=dict(plan,workspace=str(workspace),backup_paths=mutable,commands=[],verify=validators+health_commands)
-    scope={'id':'host','workspace':str(workspace),'edit_paths':mutable,'backup_paths':mutable,'run_as':RUN_AS,'verify_as':VERIFY_AS,
-           'validators':validators,'health_checks':health_commands,'pinned_inputs':pins,'native_syntax_paths':mutable,
-           'native_syntax_only':False,'snapshot_sources':snapshots,'verification_coverage':coverage}
-    binding={'version':1,'kind':'files','plan_sha256':request['plan_sha256'],'policy_sha256':request['policy_sha256'],
-             'authority_generation':request['authority_generation'],'control_revision':request['control_revision'],
-             'files':identities,'unit_states':states,'effective_plan':effective,'scope':scope,
-             'verification_coverage':coverage,'bound_at':time.time()}
-    if len(repair_policy.canonical(binding))>4<<20:raise ValueError('root绑定计划超过4MiB，请拆分计划')
-    helper.atomic(job/'bound-plan.json',binding)
-    return effective,scope,binding
-
-
-def prepare_snapshots(helper, command, scope):
-    """Root reads exact postimages; verifier only gets a private immutable copy."""
-    import repair_authority as authority
-    account=pwd.getpwnam(scope['verify_as']);hashes={}
-    for snapshot,original in command.get('host_snapshot_sources',{}).items():
-        if scope.get('snapshot_sources',{}).get(snapshot)!=original:raise ValueError('检查快照映射不属于root绑定')
-        info,sha,_=helper.regular_snapshot(Path(original))
-        if info.st_size>1<<20:raise ValueError('检查输入超过1MiB')
-        parent,name=helper.parent_fd(Path(original))
-        try:fd=os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=parent)
-        finally:os.close(parent)
-        with os.fdopen(fd,'rb') as stream:data=stream.read((1<<20)+1)
-        if hashlib.sha256(data).hexdigest()!=sha:raise ValueError('检查快照读取期间原文件变化')
-        p=helper.checked_path(snapshot)
-        if p.exists():
-            st=p.lstat()
-            if st.st_uid!=0 or st.st_mode&0o022 or not stat.S_ISREG(st.st_mode):raise ValueError('检查快照被替换')
-            p.unlink()
-        authority.immutable_file(helper,p,data,account.pw_gid)
-        hashes[snapshot]=sha
-    return hashes
+    if (job/'bound-plan.json').exists():
+        raise ValueError('作业已经绑定，不重新绑定或重放')
+    require_package_plan(plan)
+    import repair_packages
+    return repair_packages.bind(helper,plan,request,job)

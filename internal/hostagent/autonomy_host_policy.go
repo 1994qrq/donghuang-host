@@ -301,7 +301,7 @@ func validHostRepairDraftShape(plan RepairPlan) bool {
 		return false
 	}
 	if v := plan.PackageAction; v != nil {
-		if v.Operation != "upgrade" || !slices.Contains([]string{"auto", "apt", "dnf"}, v.Manager) || len(v.Packages) < 1 || len(v.Packages) > packagerules.MaxPackages() || len(plan.Changes) > 0 || plan.ContainerAction != nil || len(plan.RestartUnits) > 0 {
+		if v.Operation != "upgrade" || !slices.Contains([]string{"auto", "apt", "dnf"}, v.Manager) || len(v.Packages) < 1 || len(v.Packages) > packagerules.MaxPackages() || len(plan.Changes) > 0 || plan.ContainerAction != nil || len(plan.RestartUnits) > 0 || plan.Workspace != "" || len(plan.BackupPaths) != 0 {
 			return false
 		}
 		for _, pkg := range v.Packages {

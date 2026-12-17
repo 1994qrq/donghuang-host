@@ -269,6 +269,8 @@ func (a *Agent) previewServiceLocked(request ActionRequest) (ActionPreview, Stop
 // performService stops or starts one unit and records what happened. Origin
 // "ai" is the emergency path: it carries no revision because no person
 // previewed it, and is gated by the caller instead.
+var errEmergencyChanged = errors.New("紧急停服条件或目标已变化，未执行；请管理员核对")
+
 func (a *Agent) performService(ctx context.Context, request ActionRequest, expected uint64, origin string) (ActionReceipt, error) {
 	a.processMu.Lock()
 	defer a.processMu.Unlock()
@@ -279,11 +281,23 @@ func (a *Agent) performService(ctx context.Context, request ActionRequest, expec
 		return ActionReceipt{}, errors.New("需要先核对影响并确认操作")
 	}
 	a.mu.Lock()
+	if origin == "ai" {
+		c := request.emergency
+		if c == nil || request.Kind != "stop_service" || c.Alert.ID != request.AlertID || c.Asset.ID != request.AssetID ||
+			a.chatReadyLocked() != nil || len(a.emergencyCandidatesLocked(time.Now().UTC(), c)) != 1 {
+			a.mu.Unlock()
+			return ActionReceipt{}, errEmergencyChanged
+		}
+	}
 	if origin == "manual" && (expected == 0 || expected != a.revision) {
 		a.mu.Unlock()
 		return ActionReceipt{}, ErrHostConfigConflict
 	}
 	preview, target := a.previewServiceLocked(request)
+	if origin == "ai" && target.Unit != request.emergency.Unit {
+		a.mu.Unlock()
+		return ActionReceipt{}, errEmergencyChanged
+	}
 	a.decorateActionPreviewLocked(request, &preview)
 	if !preview.Allowed {
 		a.mu.Unlock()

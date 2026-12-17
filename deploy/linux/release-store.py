@@ -12,7 +12,7 @@ import shutil
 import tempfile
 
 ROOT = Path('/var/lib/donghuang-releases')
-VERSION = re.compile(r'v(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)')
+VERSION = re.compile(r'v(0|[1-9][0-9]{0,5})[.](0|[1-9][0-9]{0,5})[.](0|[1-9][0-9]{0,5})')
 HASH = re.compile(r'[0-9a-f]{64}')
 LOCAL_REPO = 'local'
 
@@ -64,8 +64,9 @@ def version(value):
 
 def installed_version(value):
     # Source builds can be migrated, but must never be offered as an update.
-    local = value in ('v0.2.0-local.1', 'v0.2.1-local.1')
-    return (*version(value[:-8] if local else value), 0 if local else 1)
+    suffix = '-local.1'
+    local = isinstance(value,str) and value.endswith(suffix)
+    return (*version(value[:-len(suffix)] if local else value), 0 if local else 1)
 
 
 def arch():

@@ -350,17 +350,14 @@ def unit_identities(units,root):
 
 
 def inspect(plan, backup_root=BACKUPS, authorized=False, host_binding=None):
-    if host_binding and (plan.get('container_action') is not None or plan.get('restart_units') or host_binding.get('kind') in ('container','service_restart')):
-        raise ValueError('needs_owner: 重启服务或处置容器需要管理员逐次确认')
-    if plan.get('package_action'):
-        if not host_binding:raise ValueError('包动作需要root整机绑定')
+    if host_binding is not None:
+        repair_host.require_package_plan(plan,host_binding)
         import repair_packages
         return repair_packages.inspect(helper_api(),plan,host_binding)
+    if plan.get('package_action'):
+        raise ValueError('包动作需要root整机绑定')
     if plan.get('container_action'):
-        facts=repair_container.inspect(helper_api(), plan)
-        if host_binding and (host_binding.get('kind')!='container' or facts['inventory_hash']!=host_binding.get('inventory_hash')):
-            raise ValueError('整机容器目标在root绑定后发生变化，不重新绑定')
-        return facts
+        return repair_container.inspect(helper_api(), plan)
     root = checked_path(plan.get('workspace', ''))
     restore=plan.get('restore_backup_id','')
     host_restore=False
@@ -369,9 +366,9 @@ def inspect(plan, backup_root=BACKUPS, authorized=False, host_binding=None):
         original_receipt=repair_policy.secure_read(STATE/'jobs'/restore/'receipt.json',limit=1<<20)
         host_restore=(original_binding.get('kind')=='files' and original_binding.get('effective_plan',{}).get('workspace')==str(root) and original_receipt.get('mode')==repair_host.MODE and
             original_receipt.get('bound_plan_sha256')==hashlib.sha256(repair_policy.canonical(original_binding)).hexdigest())
-    if not root.is_dir() or (not host_binding and not host_restore and (len(root.parts) < 3 or root.parts[1] in ('proc', 'sys', 'dev', 'run', 'boot'))):
+    if not root.is_dir() or (not host_restore and (len(root.parts) < 3 or root.parts[1] in ('proc', 'sys', 'dev', 'run', 'boot'))):
         raise ValueError('请选择具体的业务或软件安装目录')
-    if not host_binding and not host_restore:protected_path(root)
+    if not host_restore:protected_path(root)
     if not plan.get('title') or not plan.get('rollback_boundary'):
         raise ValueError('计划需要说明修复目标和恢复边界')
     recovery_health=False
@@ -403,7 +400,7 @@ def inspect(plan, backup_root=BACKUPS, authorized=False, host_binding=None):
                 raise ValueError('恢复重启必须与无外部命令的原作业服务完全一致')
         plan['backup_paths']=[m['path'] for m in manifest['files'] if m['path'] in postimages]
     targets = (plan.get('backup_paths') or [])
-    if not isinstance(targets, list) or not 1 <= len(targets) <= (100 if host_binding or host_restore else 32):
+    if not isinstance(targets, list) or not 1 <= len(targets) <= (100 if host_restore else 32):
         raise ValueError('必须指定 1～32 个备份目标')
     files = {}
     for value in targets:
@@ -434,7 +431,7 @@ def inspect(plan, backup_root=BACKUPS, authorized=False, host_binding=None):
         raise ValueError('文件已满足此计划目标，不重复写入相同内容')
     commands = (plan.get('commands') or [])
     verify = (plan.get('verify') or [])
-    if not verify and not host_restore or len(commands) > 20 or len(verify) > (110 if host_binding else 20):
+    if not verify and not host_restore or len(commands) > 20 or len(verify) > (20):
         raise ValueError('需要 1～20 个验证步骤，执行步骤最多 20 个')
     for c in commands + verify:
         # The workspace bounds backed-up files, not a command sandbox. Manual
@@ -607,15 +604,15 @@ def restart_service(unit, root, hashes, guard, asynchronous=True):
 
 def execute(plan, job_dir, expected_inventory, backup_root=BACKUPS, authorization=None):
     guard = authorization.guard if authorization else lambda: None
-    binding=authorization.binding if authorization and authorization.host_mode else None
-    if authorization and authorization.host_mode and (plan.get('container_action') is not None or plan.get('restart_units') or not binding or binding.get('kind') in ('container','service_restart')):
-        raise ValueError('needs_owner: 重启服务或处置容器需要管理员逐次确认')
-    if plan.get('package_action'):
+    if authorization and authorization.host_mode:
+        if authorization.binding is None:raise ValueError('缺少整机软件包绑定')
+        repair_host.require_package_plan(plan,authorization.binding)
         import repair_packages
         return repair_packages.execute(helper_api(),plan,job_dir,expected_inventory,authorization)
+    if plan.get('package_action'):raise ValueError('包动作需要root整机绑定')
     if plan.get('container_action'):
         return repair_container.execute(helper_api(), plan, job_dir, expected_inventory, guard)
-    facts = inspect(plan, backup_root, authorization is not None, binding)
+    facts = inspect(plan, backup_root, authorization is not None)
     if facts['inventory_hash'] != expected_inventory:
         raise ValueError('备份目标在预览后发生变化，请重新确认')
     root = Path(plan['workspace'])
@@ -646,8 +643,6 @@ def execute(plan, job_dir, expected_inventory, backup_root=BACKUPS, authorizatio
             for value,expected in authorization.scope.get('pinned_inputs',{}).items():
                 if digest(checked_path(value))!=expected:raise ValueError('固定 root 程序或输入在启动前改变')
         verification_hashes={p:sha for p,sha in (restored_hashes if restored_hashes is not None else written_hashes).items() if p in native_paths} if verifier else None
-        if verifier and authorization and authorization.host_mode:
-            verification_hashes=repair_host.prepare_snapshots(helper_api(),c,authorization.scope)
         try:result=run_command(c, Path(c.get('cwd',str(root))), facts['executable_hashes'], identity, privileged,verification_hashes)
         except StepFailure as error:
             # Only bounded statuses, known categories and output hashes are
@@ -810,11 +805,6 @@ def execute(plan, job_dir, expected_inventory, backup_root=BACKUPS, authorizatio
         result = {'state': 'succeeded', 'backup_id': job_dir.name, 'backup_verified': True, 'steps': receipts, 'verified': True, 'files_written_sha256': written_hashes, 'baseline':baseline, 'effect': 'authorized_checks_passed', 'note': '仅确认计划内验证器和业务检查通过；不因条目消失、服务停止或退出码为零宣称漏洞已彻底修复。'}
         if authorization:
             result['recovery_verify']=[dict(c,run_as=authorization.scope['verify_as']) for c in authorization.scope['health_checks']]
-            if authorization.host_mode:
-                result.update(mode=repair_host.MODE,bound_plan_sha256=authorization.binding_sha,
-                              recovery_workspace='/',
-                              verification_coverage=authorization.scope.get('verification_coverage',[]),
-                              business_health_checked=bool(authorization.scope.get('health_checks')))
         return result
     except Exception as e:
         # Commands, services and migrations can have external effects. Preserve
@@ -935,7 +925,6 @@ def process(job, backup_root=BACKUPS, envelope=None):
         if authority.host_mode:
             result.update(mode=repair_host.MODE,host_id=authority.policy['host_id'],
                           authority_generation=authority.policy['authority_generation'],bound_plan_sha256=authority.binding_sha)
-            if authority.binding.get('kind')=='files':result['recovery_workspace']=authority.scope['workspace']
         atomic(job / 'receipt.json', result)
         try: authority.finish(result)
         except Exception as error:

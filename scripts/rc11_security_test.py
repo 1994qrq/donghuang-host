@@ -42,7 +42,7 @@ class SecurityTests(unittest.TestCase):
     def test_root_host_binding_refuses_files_before_read_or_mutation(self):
         for name in ('/usr/lib/test.so','/etc/crontab','/etc/profile.d/test.sh','/srv/app/config.json'):
             with tempfile.TemporaryDirectory() as directory,patch.object(h.repair_host,'require_admission'),patch.object(h.repair_policy,'load',return_value=({'managed_business_roots':[]},'fixture')),patch.object(h,'regular_snapshot',side_effect=AssertionError('must not read target')):
-                with self.assertRaisesRegex(ValueError,'受管业务根目录'):
+                with self.assertRaisesRegex(ValueError,'needs_owner'):
                     h.repair_host.bind_plan(h,{'changes':[{'path':name}],'workspace':'/'},{},Path(directory))
 
 if __name__=='__main__':unittest.main()

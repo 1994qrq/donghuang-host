@@ -46,7 +46,8 @@ type ActionReceipt struct {
 }
 
 type ActionRequest struct {
-	autonomous         bool // internal authorization path; never accepted from JSON
+	emergency          *emergencyCase // in-process only; cannot be supplied by a client
+	autonomous         bool           // internal authorization path; never accepted from JSON
 	autonomousJobID    string
 	autonomousEventIDs []string // original native evidence, never accepted from JSON
 	SourceStateHash    string   `json:"source_state_hash,omitempty"`

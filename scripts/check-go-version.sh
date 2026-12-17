@@ -12,7 +12,7 @@ def parse(value):
         sys.exit("Expected a stable Go toolchain: " + value)
     return tuple(map(int, match.groups()))
 
-local = version == "v0.2.1-local.1"
+local = re.fullmatch(r"v(?:0|[1-9][0-9]{0,5})(?:\.(?:0|[1-9][0-9]{0,5})){2}-local\.1", version) is not None
 if parse(actual) < parse(required) or (not local and actual != required):
     sys.exit(f"Go toolchain mismatch: expected {'at least ' if local else ''}{required}, got {actual}")
 PY

@@ -17,14 +17,15 @@ type UpdateStatus = {
 };
 const time = (value?: string) => value ? new Date(value).toLocaleString() : tr("尚未检查", "Not checked yet");
 const bytes = (n: number) => (n / 1048576).toFixed(0) + " MiB";
+const stable = /^v(?:0|[1-9]\d{0,5})(?:\.(?:0|[1-9]\d{0,5})){2}$/;
+const localSuffix = "-local.1";
 function localBuild(version: string) {
- return version === "v0.2.0-local.1" || version === "v0.2.1-local.1";
+ return typeof version === "string" && version.endsWith(localSuffix) && stable.test(version.slice(0, -localSuffix.length));
 }
 function newer(a: string, b: string) {
- const stable = /^v(?:0|[1-9]\d{0,5})(?:\.(?:0|[1-9]\d{0,5})){2}$/;
  const local = localBuild(b);
  if (!stable.test(a) || (!stable.test(b) && !local)) return false;
- const aa = a.slice(1).split(".").map(Number), bb = b.slice(1,local ? -8 : undefined).split(".").map(Number);
+ const aa = a.slice(1).split(".").map(Number), bb = b.slice(1,local ? -localSuffix.length : undefined).split(".").map(Number);
  for (let i=0;i<3;i++) if (aa[i] !== bb[i]) return aa[i] > bb[i];
  return local;
 }

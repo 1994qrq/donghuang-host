@@ -92,10 +92,7 @@ class HostGrantTests(unittest.TestCase):
         self.assertFalse(self.h.repair_policy.POLICY.exists())
 
     def enroll(self):
-        # Model a root terminal enrolling an explicit test business root. The
-        # production Go host scheduler still refuses all automatic file plans.
         policy,_=self.h.repair_host.build_policy(self.h,{'mode':'host_all_in','ttl_mode':'until_revoked'},'a'*32,self.h.repair_authority.baseline(self.h))
-        policy['managed_business_roots']=[str(self.app)]
         preview=self.h.repair_authority.preview(self.h,self.job(),policy=policy)
         with patch.object(sys.stdin,'isatty',return_value=True),patch.object(sys.stdout,'isatty',return_value=True):
             result=self.h.repair_authority.install(self.h,self.job(),{'preview_id':preview['preview_id'],
@@ -121,10 +118,6 @@ class HostGrantTests(unittest.TestCase):
         self.h.atomic(self.spool/job.name/'request.json',request);self.h.atomic(job/'request.json',request)
         return job,request,plan
 
-    def run_plan(self,files=None,content='{"secure":true}'):
-        job,request,plan=self.envelope(files,content);self.h.process(job,self.backups,request)
-        return json.loads((job/'receipt.json').read_text()),job
-
     def test_host_enrollment_no_application_commands_and_no_static_scope(self):
         with patch.object(self.h,'run_command',side_effect=AssertionError('no enrollment commands')):
             policy,digest,result=self.enroll()
@@ -132,27 +125,37 @@ class HostGrantTests(unittest.TestCase):
         self.assertNotIn('scopes',policy);self.assertEqual(result['mode'],'host_all_in')
         self.assertFalse(result['autonomy_enabled'])
 
-    def test_future_files_only_within_explicit_root_business_root(self):
-        policy,digest,_=self.enroll()
-        second=self.app/'future';second.mkdir();other=second/'new.json';other.write_text('{"new":false}')
-        receipt,job=self.run_plan([self.file,other])
-        self.assertEqual(receipt['state'],'succeeded',receipt)
-        self.assertTrue(receipt['backup_verified']);self.assertFalse(receipt['business_health_checked'])
-        self.assertFalse(receipt['baseline']['checked'])
-        self.assertEqual(self.h.repair_policy.load(self.h)[1],digest)
-        self.assertEqual(json.loads(other.read_text()),{'secure':True})
-        binding=json.loads((job/'bound-plan.json').read_text())
-        self.assertEqual(binding['effective_plan']['backup_paths'],[str(self.file),str(other)])
+    def test_host_file_not_admitted_even_with_existing_policy_and_valid_path(self):
+        policy,_,_=self.enroll()
+        with self.assertRaisesRegex(ValueError,'业务范围授权'):
+            self.h.repair_host.validate_policy(self.h,dict(policy,managed_business_roots=[str(self.app)]))
+        before=self.file.read_bytes()
+        job,request,plan=self.envelope()
+        with patch.object(self.h,'regular_snapshot',side_effect=AssertionError('no file access')):
+            with self.assertRaisesRegex(ValueError,'needs_owner'):self.h.process(job,self.backups,request)
+            with self.assertRaisesRegex(ValueError,'needs_owner'):self.h.inspect(plan,self.backups,True,{'kind':'files'})
+        self.assertFalse((job/'bound-plan.json').exists())
+        self.assertEqual(before,self.file.read_bytes())
+        self.assertEqual(json.loads((job/'receipt.json').read_bytes())['effect'],'not_started')
 
-    def test_bad_syntax_restores_real_bytes(self):
-        self.enroll();before=self.file.read_bytes()
-        receipt,job=self.run_plan(content='{"invalid":')
-        self.assertEqual(receipt['state'],'failed');self.assertTrue(receipt['automatically_restored'],receipt)
-        self.assertEqual(self.file.read_bytes(),before)
-        diagnostic=json.loads((job/'step-diagnostics.json').read_text())
-        self.assertFalse(diagnostic['raw_output_retained']);self.assertTrue(diagnostic['steps'])
-        self.assertTrue(receipt['steps']);self.assertIn('exit_code',receipt['steps'][0])
-        self.assertTrue(receipt['steps'][0]['output_withheld'])
+    def test_package_plan_is_exclusive_at_every_gate(self):
+        from types import SimpleNamespace
+        self.enroll()
+        package={'operation':'upgrade','manager':'auto','packages':[{'name':'example','installed_version':'1'}]}
+        job,request,plan=self.envelope()
+        plan.update(workspace='',changes=[],package_action=package)
+        import repair_packages
+        with patch.object(repair_packages,'bind',return_value='native package checks') as dispatch:
+            self.assertEqual(self.h.repair_host.bind_plan(self.h,plan,request,job),'native package checks')
+            for field in ('changes','backup_paths','restore_backup_id','commands','restart_units','verify','container_action','workspace'):
+                mixed=dict(plan,**{field:'unexpected'})
+                with self.subTest(field=field),self.assertRaisesRegex(ValueError,'needs_owner'):
+                    self.h.repair_host.bind_plan(self.h,mixed,request,job)
+            self.assertEqual(dispatch.call_count,1)
+        for binding in ({}, {'kind':'files'}, {'kind':'package','effective_plan':dict(plan,title='changed')}):
+            with self.assertRaisesRegex(ValueError,'绑定'):self.h.inspect(plan,self.backups,True,binding)
+            authority=SimpleNamespace(guard=lambda:None,host_mode=True,binding=binding)
+            with self.assertRaisesRegex(ValueError,'绑定'):self.h.execute(plan,job,'',self.backups,authority)
 
     def test_failure_diagnostic_never_exports_command_output(self):
         sentinel='fixture-secret-value-never-for-model'
@@ -165,37 +168,27 @@ class HostGrantTests(unittest.TestCase):
         self.assertEqual(failure.receipt['output_prefix_sha256'],hashlib.sha256((sentinel+'\n').encode()).hexdigest())
         self.assertNotIn(sentinel,str(failure));self.assertNotIn(sentinel,json.dumps(failure.receipt))
 
-    def test_real_missing_setpcap_refuses_host_plan_before_write(self):
-        self.enroll();before=self.file.read_bytes();job,request,_=self.envelope()
-        script='''import importlib.util,json,pathlib,sys
-spec=importlib.util.spec_from_file_location("capability_probe",sys.argv[1]);h=importlib.util.module_from_spec(spec);spec.loader.exec_module(h)
-h.STATE=pathlib.Path(sys.argv[2]);h.SPOOL=pathlib.Path(sys.argv[3]);h.BACKUPS=pathlib.Path(sys.argv[4]);h.repair_policy.POLICY=pathlib.Path(sys.argv[5])
-h.repair_host.RUN_AS="nobody";h.repair_host.VERIFY_AS="daemon"
-job=pathlib.Path(sys.argv[6]);request=json.loads((job/"request.json").read_text())
-try:h.process(job,h.BACKUPS,request)
-except h.StepFailure as error:
- assert error.receipt["missing_capabilities"]==["CAP_SETPCAP"],error.receipt
- print("EXPECTED_PREWRITE_LAUNCHER_CAPABILITY_REFUSAL")
-else:raise SystemExit("unexpected host mutation admission")
-'''
-        result=subprocess.run(['/usr/bin/setpriv','--bounding-set=-setpcap','--inh-caps=-all','--ambient-caps=-all',
-            sys.executable,'-I','-c',script,str(self.h.__file__),str(self.state),str(self.spool),str(self.backups),
-            str(self.base/'policy.json'),str(job)],capture_output=True,timeout=20)
-        self.assertEqual(result.returncode,0,result.stderr.decode());self.assertIn(b'EXPECTED_PREWRITE',result.stdout)
-        receipt=json.loads((job/'receipt.json').read_text())
-        self.assertFalse(receipt['mutation_started']);self.assertTrue(receipt['result_known'])
-        self.assertEqual(receipt['effect'],'not_started');self.assertTrue(receipt['steps'])
-        self.assertEqual(self.file.read_bytes(),before);self.assertFalse((self.backups/job.name).exists())
-
-    def test_manual_restore_of_host_archive_uses_bound_root_workspace(self):
-        self.enroll();before=self.file.read_bytes();receipt,original=self.run_plan()
-        self.assertEqual(receipt['recovery_workspace'],str(self.app))
-        plan={'title':'Restore approved host repair','workspace':str(self.app),'restore_backup_id':original.name,
+    def test_manual_restore_accepts_historical_receipt_without_new_host_write_grant(self):
+        import tarfile
+        original=self.job();archive=self.backups/original.name;archive.mkdir()
+        before=self.file.read_bytes()
+        with tarfile.open(archive/'files.tar','w') as tar:tar.add(self.file,arcname=self.file.name)
+        manifest={'workspace':str(self.app),'archive_sha256':self.h.digest(archive/'files.tar'),
+                  'files':[{'path':str(self.file),'sha256':self.h.digest(self.file),'uid':0,'gid':0,'mode':0o644}]}
+        self.h.atomic(archive/'manifest.json',manifest)
+        self.file.write_text('{"new":true}')
+        binding={'kind':'files','effective_plan':{'workspace':str(self.app)}}
+        self.h.atomic(original/'bound-plan.json',binding)
+        receipt={'mode':'host_all_in','bound_plan_sha256':hashlib.sha256(self.h.repair_policy.canonical(binding)).hexdigest(),
+                 'files_written_sha256':{str(self.file):self.h.digest(self.file)}}
+        self.h.atomic(original/'receipt.json',receipt)
+        plan={'title':'Restore','workspace':str(self.app),'restore_backup_id':original.name,
               'backup_paths':[],'changes':[],'commands':[],'restart_units':[],
-              'verify':receipt['recovery_verify'],'rollback_boundary':'Restore files only'}
+              'verify':[],'rollback_boundary':'Restore files only'}
         facts=self.h.inspect(plan,self.backups)
         result=self.h.execute(plan,self.job(),facts['inventory_hash'],self.backups)
-        self.assertEqual(result['state'],'succeeded',result);self.assertEqual(self.file.read_bytes(),before)
+        self.assertEqual(result['state'],'succeeded',result)
+        self.assertEqual(self.file.read_bytes(),before)
 
     def test_package_worker_reconcile_terminal_unknown_does_not_replay(self):
         self.enroll();import repair_packages
@@ -251,13 +244,6 @@ else:raise SystemExit("unexpected host mutation admission")
                 self.assertIn('needs_owner',json.dumps(receipt))
                 self.assertFalse((job/'bound-plan.json').exists())
 
-    def test_binding_target_drift_never_rebinds(self):
-        self.enroll();job,request,plan=self.envelope()
-        authority=self.h.repair_policy.Authorization(self.h,plan,request,job)
-        saved=(job/'bound-plan.json').read_bytes();self.file.write_text('{"operator":true}')
-        with self.assertRaises(ValueError):self.h.inspect(authority.plan,self.backups,True,authority.binding)
-        self.assertEqual((job/'bound-plan.json').read_bytes(),saved)
-
     def test_host_mode_and_generation_cannot_use_scoped_control(self):
         self.enroll();job,request,plan=self.envelope()
         for change in [{'mode':'scoped'},{'scopes':['old']},{'authority_generation':999},{'enabled':False}]:
@@ -266,13 +252,18 @@ else:raise SystemExit("unexpected host mutation admission")
 
     def assert_bound_repair_control_change_refuses_before_mutation(self,change):
         self.enroll();before=self.file.read_bytes();job,request,plan=self.envelope()
-        authority=self.h.repair_policy.Authorization(self.h,plan,request,job)
-        facts=self.h.inspect(authority.plan,self.backups,True,authority.binding)
-        authority.claim(facts)
+        import repair_packages
+        plan.update(changes=[],workspace='',package_action={'operation':'upgrade'})
+        bound={'kind':'package','effective_plan':plan}
+        def bind(*args):
+            self.h.atomic(job/'bound-plan.json',bound)
+            return plan,{'id':'host'},bound
+        with patch.object(repair_packages,'bind',side_effect=bind):
+            authority=self.h.repair_policy.Authorization(self.h,plan,request,job)
+        authority.claim({'inventory_hash':'d'*64})
         self.assertEqual(json.loads((self.state/'autonomy-ledger.json').read_text())[0]['state'],'claimed')
         self.h.atomic(self.spool.parent/'autonomy-control.json',dict(self.control,**change))
-        with self.assertRaises(ValueError):
-            self.h.execute(authority.plan,job,facts['inventory_hash'],self.backups,authority)
+        with self.assertRaises(ValueError):authority.guard()
         self.assertEqual(self.file.read_bytes(),before)
         self.assertFalse((self.backups/job.name).exists())
 
@@ -293,8 +284,7 @@ else:raise SystemExit("unexpected host mutation admission")
                 self.h.repair_policy.Authorization(self.h,plan,request,job)
             self.assertFalse((job/'bound-plan.json').exists())
             self.h.atomic(status,{'state':'succeeded','kind':'apply','finished_at':'2026-11-17T00:00:00Z'})
-            authority=self.h.repair_policy.Authorization(self.h,plan,request,job)
-            self.assertTrue(authority.host_mode)
+            self.h.repair_host.require_admission(self.h)
 
     def test_direct_updater_receipt_and_live_lock_block_only_new_admission(self):
         import fcntl
@@ -319,20 +309,8 @@ else:raise SystemExit("unexpected host mutation admission")
     def test_dynamic_root_command_not_admitted(self):
         self.enroll();job,request,plan=self.envelope()
         plan['commands']=[{'argv':['/bin/true'],'cwd':'/','timeout_seconds':1}]
-        with self.assertRaisesRegex(ValueError,'自由 argv'):
+        with self.assertRaisesRegex(ValueError,'needs_owner'):
             self.h.repair_policy.Authorization(self.h,plan,request,job)
-
-    def test_host_ignores_model_true_checker_and_restores_invalid_content(self):
-        self.enroll();before=self.file.read_bytes();job,request,plan=self.envelope(content='{"invalid":')
-        plan['verify']=[{'argv':['/bin/true'],'cwd':'/','timeout_seconds':1}]
-        raw=json.dumps(plan);request.update(plan_json=raw,plan_sha256=hashlib.sha256(raw.encode()).hexdigest())
-        self.h.atomic(job/'request.json',request);self.h.atomic(self.spool/job.name/'request.json',request)
-        self.h.process(job,self.backups,request)
-        receipt=json.loads((job/'receipt.json').read_text())
-        self.assertEqual(receipt['state'],'failed');self.assertTrue(receipt['automatically_restored'])
-        self.assertEqual(self.file.read_bytes(),before)
-        bound=json.loads((job/'bound-plan.json').read_text())
-        self.assertNotIn('/bin/true',json.dumps(bound['effective_plan']['verify']))
 
     def test_root_symlink_resolution_checks_final_parent(self):
         executable=self.base/'python';executable.symlink_to(Path(sys.executable).resolve())

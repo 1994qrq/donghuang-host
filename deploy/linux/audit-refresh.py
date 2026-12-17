@@ -26,10 +26,9 @@ CONFIG = Path('/etc/donghuang/host.json')
 OWN_UNITS = frozenset(('donghuang-host.service', 'donghuang-repair-control.service',
     'donghuang-audit-refresh.service', 'donghuang-service-control.service',
     'donghuang-update-control.service'))
-# Kernel releases with isolated load/readback/IPv4+IPv6/Unix-negative receipts.
-# Unknown kernels retain broad audit coverage, without production probing.
-FAMILY_KERNELS = frozenset(('6.8.0-147-generic', '6.8.0-151-generic', '5.10.0-46-amd64',
-                            '5.10.134-19.1.al8.x86_64'))
+def family_supported_arch():
+    # These are the 64-bit ABIs for which we generate native connect rules.
+    return os.uname().machine in ('x86_64','aarch64')
 
 def own_process(proc):
     try:
@@ -245,7 +244,8 @@ def refresh():
             return
         if sys.argv[1:]:
             raise RuntimeError('Usage: audit-refresh.py [--remove]')
-        if kernel_status()[0] == 0:
+        audit_mode, _ = kernel_status()
+        if audit_mode == 0:
             report.update(state='disabled', detail='内核审计未启用。部分短时进程和文件变更可能缺少审计证据；如需此覆盖，请由管理员核对系统审计策略。')
             publish_report(report)
             return
@@ -284,15 +284,15 @@ def refresh():
             for exe in executables:
                 rules.add(f'-a always,exit -F arch=b64 -S connect -F euid=0 -F exe={exe} -k donghuang_service_connect')
         kernel_release=os.uname().release
-        family=kernel_release in FAMILY_KERNELS and os.uname().machine=='x86_64'
+        family=family_supported_arch() and any(' -k donghuang_service_connect' in line for line in rules)
         report['kernel_release']=kernel_release
         try:
             prior=json.loads(STATUS.read_text()) if trusted(STATUS) and STATUS.stat().st_size<=65536 else {}
-            if prior.get('boot_id')==report['boot_id'] and prior.get('kernel_release')==kernel_release and prior.get('connect_filter_rejected'):
+            if isinstance(prior,dict) and report['boot_id'] and prior.get('boot_id')==report['boot_id'] and prior.get('kernel_release')==kernel_release and prior.get('connect_filter_rejected'):
                 family=False;report['connect_filter_rejected']=True
         except (OSError,ValueError):pass
         report['connect_filter']='ipv4_ipv6' if family else 'broad_fallback'
-        report['connect_filter_detail']='经隔离验证的内核地址族过滤' if family else '当前内核未完成隔离核验，保留包含 Unix socket 的完整连接审计'
+        report['connect_filter_detail']='按当前内核装载并回读 IPv4 / IPv6 规则' if family else '使用宽规则，可能包含 Unix socket；请核对系统日志写入'
         if family:
             rules={line.replace(' -k donghuang_service_connect',f' -F saddr_fam={fam} -k donghuang_service_connect')
                    for line in rules for fam in ((2,10) if ' -k donghuang_service_connect' in line else (None,))}
@@ -325,6 +325,34 @@ def refresh():
         if active.returncode:
             raise RuntimeError('Cannot read kernel audit rules')
         active_rules={rule_signature(line) for line in active.stdout.splitlines()}
+        family_rules={line for line in rules if ' -F saddr_fam=' in line}
+        broad={re.sub(r' -F saddr_fam=(?:2|10)(?= )','',line) for line in family_rules}
+        if audit_mode == 2:
+            # A locked kernel must never be probed or modified.
+            if family and any(rule_signature(line) not in active_rules for line in family_rules):
+                rules=(rules-family_rules)|broad
+                report.update(connect_filter='broad_fallback',connect_filter_detail='审计已锁定，仅核对现有宽规则')
+            if any(rule_signature(line) not in active_rules for line in rules) or old-rules or any(prior_identities.get(p)!=v for p,v in identities.items()):
+                raise RuntimeError('内核审计已锁定，当前覆盖不完整，未尝试修改规则')
+        # Trial only the actual requested rules, never an unrelated uid or
+        # network connection. Keep existing coverage until both families are
+        # read back with every qualifier intact. Persist intent across crashes.
+        if family and audit_mode == 1:
+            missing={line for line in family_rules if rule_signature(line) not in active_rules}
+            if missing:
+                add_broad={line for line in broad if rule_signature(line) not in active_rules and
+                           not all(rule_signature(line.replace(' -k ',f' -F saddr_fam={af} -k ')) in active_rules for af in (2,10))}
+                if add_broad:
+                    atomic(RULES,MARKER+'\n'+'\n'.join(sorted(old|add_broad))+'\n')
+                    for line in sorted(add_broad):
+                        added=run(shlex.split(line))
+                        if added.returncode and 'exists' not in added.stderr.lower():
+                            raise RuntimeError('不能建立连接审计基线')
+                    observed=run(['-l'])
+                    active_rules={rule_signature(line) for line in observed.stdout.splitlines()}
+                    if observed.returncode or any(rule_signature(line) not in active_rules for line in add_broad):
+                        raise RuntimeError('无法回读连接审计基线')
+                    old |= add_broad
         # Persist ownership intent before mutations, including partial failure.
         if (rules - old) or not RULES.exists():
             atomic(RULES, MARKER+'\n'+'\n'.join(sorted(old | rules))+'\n')
@@ -332,11 +360,14 @@ def refresh():
         family_rejected=False
         for line in sorted(rules):
             args = shlex.split(line)
+            if family_rejected and line in family_rules:
+                continue
             if rule_signature(line) in active_rules:
                 # A replaced directory can keep the same pathname. Rebind only
                 # our own existing watch when its complete directory chain changed.
                 if args[0]!='-w' or args[1] not in identities or prior_identities.get(args[1])==identities[args[1]]:continue
                 if line not in old:raise RuntimeError('Refusing to replace a watch without recorded ownership')
+                if audit_mode == 2:raise RuntimeError('内核审计已锁定，不能更新目录监视')
                 removed=run(['-W',*args[1:]])
                 if removed.returncode and 'No such file' not in removed.stderr:raise RuntimeError('Cannot rebind changed Web directory')
             if args[0]=='-w' and args[1] in identities and directory_identity(args[1])!=identities[args[1]]:raise RuntimeError('Web directory changed before audit registration')
@@ -346,12 +377,13 @@ def refresh():
                     family_rejected=True
                     continue
                 raise RuntimeError('Kernel rejected scoped audit rule: ' + result.stderr[:240])
-        if family and any(' -F saddr_fam=' in line for line in rules):
+        if family and audit_mode == 1 and family_rules:
             check=run(['-l'])
             if check.returncode:raise RuntimeError('Cannot verify address-family audit rules')
             loaded={rule_signature(line) for line in check.stdout.splitlines()}
             family_rejected=family_rejected or any(rule_signature(line) not in loaded for line in rules if ' -F saddr_fam=' in line)
             if family_rejected:
+                report['connect_filter_rejected']=True
                 attempted=set(rules)
                 rules={re.sub(r' -F saddr_fam=(?:2|10)(?= )','',line) for line in rules}
                 atomic(RULES,MARKER+'\n'+'\n'.join(sorted(old|attempted|rules))+'\n')
@@ -365,10 +397,12 @@ def refresh():
                 report.update(connect_filter='broad_fallback',connect_filter_rejected=True,
                               connect_filter_detail='内核装载或回读未通过，已恢复完整连接审计；本启动周期不重复探测')
         current_signatures=active_rules | {rule_signature(line) for line in rules}
-        if family_rejected:
+        if family_rejected or any(' -F saddr_fam=' in line for line in old-rules):
             current=run(['-l'])
             if current.returncode:raise RuntimeError('Cannot read rules before retiring owned scope')
             current_signatures={rule_signature(line) for line in current.stdout.splitlines()}
+            if any(rule_signature(line) not in current_signatures for line in rules if ' -k donghuang_service_connect' in line):
+                raise RuntimeError('宽规则回读不完整，保留原有连接审计')
         for line in sorted(old - rules):
             if rule_signature(line) not in current_signatures:continue
             args = shlex.split(line)
@@ -388,6 +422,7 @@ def refresh():
             try:stable=directory_identity(p)==identities[p]
             except OSError:stable=False
             if not stable:
+                if audit_mode == 2:raise RuntimeError('内核审计已锁定，监视目录身份已变化')
                 removed=run(['-W',p,'-p','wa','-k','donghuang_web_write'])
                 if removed.returncode:raise RuntimeError('Changed Web directory watch could not be withdrawn')
                 installed.remove(p)
@@ -406,6 +441,8 @@ def refresh():
             raise RuntimeError('规则核对期间内核审计状态发生变化，等待下轮确认')
         report.update(state='active', detail='已核对内核审计状态和限定范围的规则；'+report['connect_filter_detail'], lost=lost, rules=len(rules), uids=sorted(uids))
     except Exception as error:
+        report.pop('connect_filter',None)
+        report.pop('connect_filter_detail',None)
         report['detail'] = str(error)[:500]
     publish_report(report)
     if report['state'] != 'active':

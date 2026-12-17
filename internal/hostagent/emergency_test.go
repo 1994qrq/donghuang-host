@@ -53,7 +53,7 @@ func emergencySetup(t *testing.T, verdict map[string]any) emergencyHarness {
 	a := newModelAgent(t, c)
 	_ = a.SetModelKey("spare", "key-spare-000")
 	services := &fakeServices{available: true}
-	now := time.Now().UTC()
+	now := time.Now().UTC().Add(-time.Minute)
 	a.mu.Lock()
 	a.services = services
 	a.inventory.Assets = []inventory.Asset{
@@ -66,9 +66,55 @@ func emergencySetup(t *testing.T, verdict map[string]any) emergencyHarness {
 	a.vulnState.Findings = []vuln.Finding{{ID: "f1", Vulnerability: "CVE-2026-0001", Component: "shop", Status: "affected", Severity: "high", AssetIDs: []string{"web"}, DirectAssetIDs: []string{"web"}}}
 	a.state.Events = append(a.state.Events, Event{ID: "ev-shell", Kind: "web_shell", Time: now, Path: "/usr/bin/dash", AssetIDs: []string{"web"}, Summary: "Web 服务进程派生了 shell"})
 	a.state.Alerts = append(a.state.Alerts, Alert{ID: "al-shell", Kind: "web_shell", Source: "local", Severity: "high", Time: now, AssetIDs: []string{"web"}, Evidence: []string{"ev-shell"}, Count: 1})
+	a.state.Events[0].Sensor, a.state.Events[0].Source, a.state.Events[0].AuditID = "auditd", "local", "boot:1"
+	a.state.Events[0].ProcessChain = []ProcessEvidence{{PID: 10, Unit: "shop.service"}}
+	addNativeSignal(a, "web_egress", now)
 	a.mu.Unlock()
 	publishTestReadModels(t, a)
 	return emergencyHarness{t: t, a: a, services: services, model: model}
+}
+
+func addNativeSignal(a *Agent, kind string, now time.Time) {
+	a.state.Events = append(a.state.Events, Event{ID: "ev-signal", AuditID: "boot:2", Source: "local", Sensor: "auditd", Kind: kind, Time: now, AssetIDs: []string{"web"}, ProcessChain: []ProcessEvidence{{PID: 10, Unit: "shop.service"}}})
+	a.state.Alerts = append(a.state.Alerts, Alert{ID: "al-signal", Kind: kind, Time: now, Source: "local", AssetIDs: []string{"web"}, Evidence: []string{"ev-signal"}, Count: 1})
+}
+
+func TestEmergencyCannotStopOnUncorroboratedOrChangedEvidence(t *testing.T) {
+	for name, mutate := range map[string]func(*Agent){
+		"script write and high CVE": func(a *Agent) {
+			a.state.Alerts[0].Kind = "web_script_write"
+			a.state.Events[0].Kind = "web_script_write"
+		},
+		"only shell and CVE": func(a *Agent) { a.state.Alerts = a.state.Alerts[:1] },
+		"same audit event":   func(a *Agent) { a.state.Events[1].AuditID = "boot:1" },
+		"stale event":        func(a *Agent) { a.state.Events[1].Time = time.Now().Add(-time.Hour) },
+		"future alert":       func(a *Agent) { a.state.Alerts[0].Time = time.Now().Add(time.Hour) },
+		"lost evidence":      func(a *Agent) { a.state.Events = nil },
+		"different service":  func(a *Agent) { a.state.Events[1].ProcessChain[0].Unit = "other.service" },
+		"assistant":          func(a *Agent) { a.state.Events[0].Category = "assistant_check" },
+		"expected egress":    func(a *Agent) { a.state.Events[1].Category = "expected_dependency" },
+		"maintenance": func(a *Agent) {
+			a.state.Sensors.Maintenance = &MaintenanceWindow{Started: time.Now().Add(-time.Minute), Until: time.Now().Add(time.Hour)}
+		},
+		"revoked":      func(a *Agent) { a.config.EmergencyStop = false },
+		"changed unit": func(a *Agent) { a.inventory.Assets[0].Processes[0].Unit = "other.service" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := emergencySetup(t, map[string]any{"decision": "stop", "confidence": 1, "reason": "fixture"})
+			c := h.cases()[0]
+			h.a.mu.Lock()
+			mutate(h.a)
+			h.a.mu.Unlock()
+			h.a.emergencyTick(context.Background(), time.Now().UTC())
+			if h.asked() != 0 {
+				t.Fatal("ineligible evidence reached model")
+			}
+			h.a.emergencyStop(context.Background(), c, "stale verdict")
+			if len(h.services.calls) != 0 || len(h.reviews()) != 1 || h.reviews()[0].Status != "hold" {
+				t.Fatal("stale verdict was not safely held")
+			}
+		})
+	}
 }
 
 func (h emergencyHarness) cases() []emergencyCase {
@@ -83,12 +129,14 @@ func TestEmergencyStopsABreachedServiceWhenTheAIIsConfident(t *testing.T) {
 	if cases := h.cases(); len(cases) != 1 || cases[0].Unit != "shop.service" || len(cases[0].Findings) != 1 {
 		t.Fatalf("the breached, vulnerable service must be the only case: %+v", cases)
 	}
+	h.a.state.Events[0].Path = "/tmp/UNTRUSTED_SENTINEL"
+	h.a.state.Alerts[1].Summary = "UNTRUSTED_SENTINEL"
 	h.a.emergencyTick(context.Background(), time.Now().UTC())
 	if strings.Join(h.services.calls, ",") != "stop shop.service" {
 		t.Fatal("expected exactly one stop of the breached service", h.services.calls)
 	}
 	sent := h.model.last()
-	if !strings.Contains(sent, "shop.service") || !strings.Contains(sent, "CVE-2026-0001") {
+	if strings.Contains(sent, "UNTRUSTED_SENTINEL") || !strings.Contains(sent, "shop.service") || !strings.Contains(sent, "CVE-2026-0001") {
 		t.Fatal("the model must see the service and the confirmed risk", sent)
 	}
 	h.a.mu.Lock()
@@ -174,13 +222,15 @@ func TestEmergencyMarksUnreadyVulnerabilityEvidenceAndKeepsIndependentSignals(t 
 	}
 	h.a.mu.Lock()
 	h.a.publishInventoryReadLocked(inv, part)
+	h.a.state.Alerts = h.a.state.Alerts[:1]
+	h.a.state.Events = h.a.state.Events[:1]
 	h.a.mu.Unlock()
 	h.a.emergencyTick(context.Background(), time.Now().UTC())
 	if h.asked() != 0 || len(h.services.calls) != 0 {
 		t.Fatal("stale vulnerability view authorized a model decision or action")
 	}
 	h.a.mu.Lock()
-	h.a.state.Alerts = append(h.a.state.Alerts, Alert{ID: "al-egress", Kind: "web_egress", Source: "local", Severity: "high", Time: time.Now().UTC(), AssetIDs: []string{"web"}})
+	addNativeSignal(h.a, "web_egress", time.Now().UTC())
 	h.a.mu.Unlock()
 	h.a.emergencyTick(context.Background(), time.Now().UTC())
 	if h.asked() != 1 || len(h.services.calls) != 0 {
@@ -247,9 +297,9 @@ func TestEmergencyRulesBoundWhatTheAICanBeAskedAbout(t *testing.T) {
 	mutate := map[string]func(a *Agent){
 		"switch off":      func(a *Agent) { a.config.EmergencyStop = false },
 		"helper missing":  func(a *Agent) { a.services = &fakeServices{} },
-		"no severe risk":  func(a *Agent) { a.vulnState.Findings = nil },
-		"medium severity": func(a *Agent) { a.vulnState.Findings[0].Severity = "medium" },
-		"only suspected":  func(a *Agent) { a.vulnState.Findings[0].Status = "suspected" },
+		"no severe risk":  func(a *Agent) { a.vulnState.Findings = nil; a.state.Alerts = a.state.Alerts[:1] },
+		"medium severity": func(a *Agent) { a.vulnState.Findings[0].Severity = "medium"; a.state.Alerts = a.state.Alerts[:1] },
+		"only suspected":  func(a *Agent) { a.vulnState.Findings[0].Status = "suspected"; a.state.Alerts = a.state.Alerts[:1] },
 		"old evidence":    func(a *Agent) { a.state.Alerts[0].Time = now.Add(-2 * time.Hour) },
 		"already handled": func(a *Agent) { a.state.Reviews = map[string]AlertReview{"al-shell": {Status: "resolved"}} },
 		"maintenance": func(a *Agent) {
@@ -280,7 +330,8 @@ func TestEmergencyRulesBoundWhatTheAICanBeAskedAbout(t *testing.T) {
 	h := emergencySetup(t, stop)
 	h.a.mu.Lock()
 	h.a.vulnState.Findings = nil
-	h.a.state.Alerts = append(h.a.state.Alerts, Alert{ID: "al-write", Kind: "web_script_write", Source: "local", Severity: "high", Time: now, AssetIDs: []string{"web"}, Count: 1})
+	h.a.state.Events[1].Kind = "web_script_write"
+	h.a.state.Alerts[1].Kind = "web_script_write"
 	h.a.mu.Unlock()
 	if cases := h.cases(); len(cases) != 1 || len(cases[0].Signals) != 1 {
 		t.Fatalf("two different intrusion signs on one service are a case: %+v", cases)

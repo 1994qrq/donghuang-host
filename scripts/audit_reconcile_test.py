@@ -14,7 +14,7 @@ class StableReadback(unittest.TestCase):
     def setUp(self):
         src=Path(__file__).resolve().parents[1]/'deploy/linux/audit-refresh.py'
         spec=importlib.util.spec_from_file_location('sensor_rules',src);self.m=importlib.util.module_from_spec(spec);spec.loader.exec_module(self.m)
-        self.m.FAMILY_KERNELS=frozenset()  # Baseline tests are kernel-independent.
+        self.m.family_supported_arch=lambda:False  # Exercise the broad-only path.
 
     def test_equivalent_fields_never_cover_a_different_scope(self):
         sig=self.m.rule_signature
@@ -82,7 +82,7 @@ class StableReadback(unittest.TestCase):
             self.assertFalse(self.m.own_process(proc))
 
     def test_rejected_family_restores_broad_before_retiring_and_does_not_retry(self):
-        m=self.m;m.FAMILY_KERNELS={m.os.uname().release}
+        m=self.m;m.family_supported_arch=lambda:True
         with tempfile.TemporaryDirectory() as t:
             d=Path(t);m.PROC=d/'proc';boot=m.PROC/'sys/kernel/random/boot_id';boot.parent.mkdir(parents=True);boot.write_text('fixture')
             m.CONFIG=d/'config';m.CONFIG.write_text('{"sensors":{"web_roots":[]}}');m.RULES=d/'rules';m.STATUS=d/'status';m.HINTS=d/'none'
@@ -105,6 +105,50 @@ class StableReadback(unittest.TestCase):
                 m.refresh();self.assertEqual(json.loads(m.STATUS.read_bytes())['connect_filter'],'broad_fallback')
                 self.assertFalse(any('saddr_fam=' in x for x in active))
                 attempts.clear();m.refresh();self.assertEqual(attempts,[])
+
+    def test_runtime_pair_verified_before_broad_removal_and_immutable_is_read_only(self):
+        m=self.m
+        m.family_supported_arch=lambda:True
+        with tempfile.TemporaryDirectory() as tmp:
+            d=Path(tmp)
+            m.PROC=d/'proc';m.CONFIG=d/'config';m.RULES=d/'rules';m.STATUS=d/'status';m.HINTS=d/'none'
+            boot=m.PROC/'sys/kernel/random/boot_id'
+            boot.parent.mkdir(parents=True);boot.write_text('test-boot')
+            m.CONFIG.write_text('{"sensors":{"web_roots":[]}}')
+            active=set()
+            mutations=[]
+            locked=False
+            read_pair=False
+            def kernel(args):
+                nonlocal read_pair
+                if args==['-s']:
+                    out=f'enabled {2 if locked else 1}\nlost 0\n'
+                elif args==['-l']:
+                    out='\n'.join(active).replace('-k ','-F key=')
+                    read_pair='saddr_fam=2 ' in out and 'saddr_fam=10 ' in out
+                else:
+                    self.assertFalse(locked)
+                    mutations.append(args)
+                    out=''
+                    if args[0]=='-a':
+                        active.add(' '.join(args))
+                    elif args[0]=='-d':
+                        self.assertTrue(read_pair)
+                        active.remove(' '.join(['-a',*args[1:]]))
+                    else:self.fail(args)
+                return subprocess.CompletedProcess(args,0,out,'')
+            uid=type('User',(),{'pw_uid':33})()
+            with patch.object(sys,'argv',['refresh']),patch.object(m,'run',kernel),patch.object(m,'trusted',return_value=True),patch.object(m.pwd,'getpwnam',return_value=uid),patch.object(m.pwd,'getpwall',return_value=[]):
+                m.refresh()
+                self.assertEqual(json.loads(m.STATUS.read_bytes())['connect_filter'],'ipv4_ipv6')
+                self.assertEqual(sum(' -S connect ' in x for x in active),2)
+                self.assertTrue(read_pair)
+                mutations.clear();m.refresh();self.assertFalse(mutations)
+                locked=True;m.refresh();self.assertFalse(mutations)
+                active.remove(next(x for x in active if 'saddr_fam=10' in x))
+                with self.assertRaises(SystemExit):m.refresh()
+                self.assertFalse(mutations)
+                self.assertEqual(json.loads(m.STATUS.read_bytes())['state'],'error')
 
     def test_nonroot_interpreter_never_leaks_into_root_scope(self):
         m=self.m

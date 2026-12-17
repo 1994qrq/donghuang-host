@@ -4,7 +4,7 @@
 
 ## English
 
-v0.2.1 rejects earlier host-wide grants. Review a fresh preview, authorise it at a root terminal and enable it separately. Host-wide autonomy cannot restart services or stop or restore containers. Review emergency stops and scoped grants separately. Package scripts may still restart services.
+Since v0.2.1, only v3 host-wide declarations are accepted. Review a fresh preview, authorise it at a root terminal and enable it separately. Host-wide autonomy cannot restart services or stop or restore containers. Review emergency stops and scoped grants separately. Package scripts may still restart services.
 
 **Linux host security · Operator guide**
 
@@ -65,7 +65,7 @@ Before downgrading, check expanded and stored sizes, record counts and last succ
 
 ## 简体中文
 
-旧整机授权在 v0.2.1 停止生效。请重新预览、在 root 交互终端核对并安装后单独开启。整机自主不能重启服务或处置容器；紧急停服和业务范围授权独立。包维护脚本仍可能重启服务。
+自 v0.2.1 起只接受 v3 整机授权声明。请重新预览、在 root 交互终端核对并安装后单独开启。整机自主不能重启服务或处置容器；紧急停服和业务范围授权独立。包维护脚本仍可能重启服务。
 
 **Linux 主机安全 · 随包操作指南**
 
