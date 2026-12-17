@@ -1,0 +1,20 @@
+name: Bug report (English)
+description: Report an ordinary, reproducible issue. For security reports, read SECURITY.md first.
+body:
+  - type: markdown
+    attributes:
+      value: Use synthetic data. Never include tokens, addresses, raw logs, state, configurations or backups. Report security issues privately.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment and version
+      description: Distribution, kernel, CPU, program version, installation source and mode.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Steps, expected result and observed result
+      description: Include the time window, time zone and collection status. Use redacted information only.
+    validations:
+      required: true

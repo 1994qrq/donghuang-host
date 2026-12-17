@@ -1,0 +1,49 @@
+[Unit]
+Description=Donghuang Linux host security agent
+Documentation=file:/usr/local/share/donghuang-host/README.md
+After=network.target systemd-journald.service systemd-journald-audit.socket nftables.service
+Wants=systemd-journald.service
+
+[Service]
+Type=simple
+User=donghuang-host
+Group=donghuang-host
+SupplementaryGroups=systemd-journal
+StateDirectory=donghuang-host
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/donghuang-host
+EnvironmentFile=-/etc/donghuang/providers.env
+ExecStart=/usr/local/bin/donghuang-host --config /etc/donghuang/host.json --data /var/lib/donghuang-host --listen 127.0.0.1:18083
+# A security agent that stops and stays stopped is worse than one that is
+# visibly broken. Restart=on-failure was not enough: when its journal reader
+# ended it exited with status 0, which systemd correctly read as "done".
+Restart=always
+RestartSec=5s
+TimeoutStopSec=15s
+NoNewPrivileges=yes
+# CAP_PERFMON is what perf_event_open needs to subscribe to a tracepoint for the
+# whole host; without it the kernel plane reports itself unavailable. It is
+# narrower than the CAP_SYS_ADMIN alternative and does not grant any write.
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_DAC_READ_SEARCH CAP_SYS_PTRACE CAP_PERFMON
+AmbientCapabilities=CAP_NET_ADMIN CAP_DAC_READ_SEARCH CAP_SYS_PTRACE CAP_PERFMON
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/etc/donghuang
+PrivateTmp=yes
+ProtectKernelTunables=yes
+# The collector must inspect module-directory names for old-kernel residuals.
+# ProtectSystem keeps these files read-only; CAP_SYS_MODULE is absent above.
+# Deny module operations explicitly without hiding /usr/lib/modules.
+ProtectKernelModules=no
+SystemCallFilter=~@module
+SystemCallErrorNumber=EPERM
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+UMask=0077
+MemoryMax=256M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

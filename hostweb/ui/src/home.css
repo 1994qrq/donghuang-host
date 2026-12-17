@@ -1,0 +1,537 @@
+/* 首页: one statement, one action, the bell and its three lines of defence. */
+.home {
+  display: flex;
+  flex-direction: column;
+}
+.hero {
+  --tone: var(--brand);
+  display: grid;
+  grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  min-height: calc(100 * var(--vh) - 72px - 190px);
+  padding: 8px 0 28px;
+}
+.hero.danger {
+  --tone: var(--danger);
+}
+.hero.calm {
+  --tone: var(--success);
+}
+.hero-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--brand);
+  font-size: 14px;
+  letter-spacing: 3px;
+}
+.hero-eyebrow::before {
+  content: "";
+  width: 30px;
+  height: 1px;
+  background: var(--brand-border);
+}
+.hero h2 {
+  margin-top: 22px;
+  font-size: clamp(38px, calc(3.9 * var(--vw)), 54px);
+  line-height: 1.3;
+  letter-spacing: 2px;
+}
+.hero h2 em {
+  padding: 0 10px 0 8px;
+  color: var(--tone);
+  font-family: var(--font-figure);
+  font-style: normal;
+  font-size: 1.22em;
+  font-weight: 500;
+  line-height: 1;
+}
+.hero.calm h2 {
+  color: var(--text-main);
+}
+.hero-sub {
+  max-width: 450px;
+  margin-top: 18px;
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 1.85;
+}
+.hero-cta {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 30px;
+}
+.hero-matters {
+  max-width: 560px;
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+.hero-matters button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 15px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  font-size: 15.5px;
+  text-align: left;
+  transition: padding 0.18s;
+}
+.hero-matters button:hover {
+  padding-left: 12px;
+  color: var(--brand-strong);
+}
+.hero-matters i {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warning);
+  box-shadow: 0 0 0 5px var(--warning-soft);
+}
+.hero-matters i.danger {
+  background: var(--danger);
+  box-shadow: 0 0 0 5px var(--danger-soft);
+}
+.hero-matters span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hero-matters time {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.hero-matters svg {
+  color: var(--text-muted);
+}
+
+/* ── the bell and its rings ───────────────────────────────── */
+.rings {
+  justify-self: center;
+  width: min(100%, 500px);
+}
+.rings-field {
+  position: relative;
+}
+.rings svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.ring {
+  fill: none;
+  stroke: var(--brand);
+}
+.ring.r3 {
+  stroke-opacity: 0.18;
+}
+.ring.r2 {
+  stroke-opacity: 0.26;
+}
+.ring.r1 {
+  stroke-opacity: 0.4;
+}
+.ring.faint {
+  stroke: var(--text-main);
+  stroke-opacity: 0.05;
+  stroke-dasharray: 2 9;
+}
+.rings .svc {
+  fill: var(--brand);
+  fill-opacity: 0.8;
+}
+.rings .src {
+  fill: var(--brand);
+  cursor: pointer;
+  outline: none;
+}
+.rings .src.hot {
+  fill: var(--danger);
+}
+.rings .src .hit {
+  fill: transparent;
+}
+.rings .src .halo {
+  fill: none;
+  stroke: currentColor;
+  color: var(--danger);
+  stroke-opacity: 0.32;
+}
+.rings .src:hover .halo,
+.rings .src:focus-visible .halo {
+  stroke-opacity: 0.9;
+}
+.rings .src .halo.pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ring-pulse 2.6s ease-out infinite;
+}
+@keyframes ring-pulse {
+  0% {
+    transform: scale(0.5);
+    stroke-opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.35);
+    stroke-opacity: 0;
+  }
+}
+.rings-core {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  filter: drop-shadow(0 0 34px var(--brand-border));
+}
+.rings-core .mark {
+  width: 20%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.rings-label {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 0 10px;
+  background: var(--surface-base);
+  color: var(--text-muted);
+  font-size: 12px;
+  letter-spacing: 3px;
+  white-space: nowrap;
+}
+.rings-label.l3 {
+  top: 2.3%;
+}
+.rings-label.l2 {
+  top: 17.2%;
+}
+.rings-label.l1 {
+  top: 31.3%;
+}
+.rings-legend {
+  margin-top: 20px;
+  display: flex;
+  justify-content: center;
+  gap: 36px;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+.rings-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.rings-legend i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand);
+}
+.rings-legend i.hot {
+  background: var(--danger);
+}
+
+/* ── vitals: four figures on one hairline ─────────────────── */
+.vitals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--border);
+}
+.vital {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 26px 28px 30px;
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: none;
+  text-align: left;
+  transition: background 0.2s;
+}
+.vital:first-child {
+  padding-left: 4px;
+  border-left: 0;
+}
+.vital:hover {
+  background: linear-gradient(180deg, var(--brand-soft), transparent 80%);
+}
+.vital label {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.vital label svg {
+  width: 17px;
+  height: 17px;
+  color: var(--bronze-lo);
+}
+.vital strong {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-family: var(--font-figure);
+  font-size: 44px;
+  font-weight: 400;
+  line-height: 1.05;
+}
+.vital strong small {
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: 14px;
+}
+.vital strong.word {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 46px;
+}
+.vital strong.word.ok {
+  color: var(--success);
+}
+.vital > span {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.vital > span b {
+  color: var(--danger);
+  font-weight: 400;
+}
+
+/* ── lower sections ───────────────────────────────────────── */
+.home-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 56px;
+  border-top: 1px solid var(--border);
+}
+.block {
+  padding: 30px 0 34px;
+  min-width: 0;
+}
+.block > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.block > header h2 {
+  font-size: var(--title-sm);
+}
+.block > header .muted {
+  font-size: var(--text-sm);
+}
+.block .block-list {
+  padding: 0;
+}
+.quiet {
+  padding: 12px 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.line-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 13px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  text-align: left;
+}
+.line-row:first-of-type {
+  border-top: 0;
+}
+.line-row > div {
+  flex: 1;
+  min-width: 0;
+}
+.line-row strong {
+  display: block;
+  font-weight: 500;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.line-row span:not(.pill):not(.pill-dot) {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.line-row:hover strong {
+  color: var(--brand-strong);
+}
+.trend-chart {
+  display: block;
+  width: 100%;
+  height: 120px;
+  margin-top: 6px;
+  overflow: visible;
+}
+.trend-chart .bar {
+  fill: var(--text-muted);
+  opacity: 0.38;
+}
+.trend-chart .bar:hover {
+  opacity: 0.8;
+}
+.trend-chart .bar.spike {
+  fill: var(--brand);
+  opacity: 0.95;
+}
+.chart-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+.health {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.health li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.health li:first-child {
+  border-top: 0;
+}
+.health i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success);
+}
+.health li.warn i {
+  background: var(--warning);
+}
+.health b {
+  margin-left: auto;
+  color: var(--success);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+.health li.warn b {
+  color: var(--warning);
+}
+
+/* 防御结果: how far each stage got, on one line. */
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 34px;
+  flex-wrap: wrap;
+  padding: 24px 0;
+  border-top: 1px solid var(--border);
+}
+.strip-title {
+  font-family: var(--font-display);
+  font-size: var(--title-sm);
+  font-weight: 600;
+}
+.strip ol {
+  display: flex;
+  gap: 34px;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.strip li {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.strip li strong {
+  color: var(--text-main);
+  font-family: var(--font-figure);
+  font-size: 24px;
+  font-weight: 400;
+}
+.strip li.done strong {
+  color: var(--brand);
+}
+.strip li.proof strong {
+  color: var(--success);
+}
+.strip p {
+  flex: 1;
+  min-width: 220px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  text-align: right;
+}
+
+@media (max-width: 1180px) {
+  .hero {
+    grid-template-columns: 1fr;
+    min-height: 0;
+    gap: 40px;
+    padding-top: 20px;
+  }
+  .rings {
+    width: min(100%, 440px);
+  }
+  .vitals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .vital:nth-child(3) {
+    padding-left: 4px;
+    border-left: 0;
+  }
+  .vital:nth-child(n + 3) {
+    border-top: 1px solid var(--border);
+  }
+}
+@media (max-width: 760px) {
+  .home-pair {
+    grid-template-columns: 1fr;
+  }
+  .home-pair .block + .block {
+    border-top: 1px solid var(--border);
+  }
+  .vital {
+    padding: 20px 14px 22px;
+  }
+  .vital strong {
+    font-size: 34px;
+  }
+  .vital strong.word {
+    font-size: 22px;
+    line-height: 36px;
+  }
+  .rings-legend {
+    gap: 18px;
+    font-size: var(--text-xs);
+  }
+  .strip p {
+    text-align: left;
+  }
+}

@@ -1,0 +1,14 @@
+.source-protection-list { display: grid; gap: 12px; min-width: 0; }
+.source-protection { border: 1px solid var(--border); background: var(--surface-panel); border-radius: 12px; padding: 16px; min-width: 0; overflow-wrap: anywhere; }
+.source-protection > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.source-protection > p { margin: 8px 0; }
+.source-protection .action-buttons { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+.source-protection .btn { white-space: normal; text-align: left; }
+.source-rules { list-style: none; padding: 0; margin: 10px 0; }
+.source-rules > li { border-top: 1px solid var(--border); padding: 10px 0; }
+.source-rules > li > div { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; }
+.source-rules details { margin-top: 8px; }
+.source-rules summary { cursor: pointer; }
+.source-protection summary:focus-visible { outline: 2px solid var(--text-main); outline-offset: 3px; }
+.impact-preview .source-protection { margin-top: 14px; }
+@media (max-width: 600px) { .source-protection { padding: 12px; } .source-protection .action-buttons .btn { flex: 1 1 180px; } }

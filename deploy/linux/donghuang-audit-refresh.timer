@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh Donghuang service audit scope and kernel loss status
+
+[Timer]
+OnBootSec=10s
+# Keep the 90-second status expiry and the boot-time check intact.
+OnUnitActiveSec=60s
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target

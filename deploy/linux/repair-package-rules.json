@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "max_packages": 8,
+  "cooldown_seconds": 1800,
+  "name": "[a-zA-Z0-9][a-zA-Z0-9+_.-]{0,120}(?::[a-zA-Z0-9_-]+)?",
+  "version_pattern": "[a-zA-Z0-9][a-zA-Z0-9+_.:~%-]{0,200}",
+  "protected": "^(?:(?:libpam|libapt-pkg|libdnf|librpm|libsolv|librepo|libsystemd|libudev|libaudit|libnftables)[A-Za-z0-9+_.:-]*|(?:lib)?python3[0-9.]*(?:-(?:libs|minimal|stdlib))?(?:$|:)|(?:donghuang|openssh|ssh|systemd|udev|kernel|linux-(?:image|headers|modules)|glibc|libc6|libc-bin|pam|nftables|iptables|firewalld|ufw|docker|containerd|runc|dnf|yum|rpm|apt|dpkg|platform-python|python3-(?:apt|dnf|libdnf|rpm)|sudo|polkit|dbus|audit|grub2?|grubby|shim|initramfs|dracut|gnupg2?|gpg2?|gpgv2?|ca-certificates|.*(?:keyring|release|repositories|-gpg-keys|-repos))(?:$|[-.:]))",
+  "dnf_vars_alias": {"path": "/etc/yum/vars", "target": "/etc/dnf/vars", "relative": "../dnf/vars"}
+}

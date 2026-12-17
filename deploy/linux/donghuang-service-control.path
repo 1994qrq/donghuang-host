@@ -1,0 +1,10 @@
+[Unit]
+Description=Watch for Donghuang service stop requests
+
+[Path]
+PathExistsGlob=/var/lib/donghuang-host/service-requests/*.json
+PathExistsGlob=/var/lib/donghuang-host/service-autonomy-requests/*.json
+Unit=donghuang-service-control.service
+
+[Install]
+WantedBy=paths.target

@@ -1,0 +1,211 @@
+/* 开启自动拦截, and the steps still missing on the home page. */
+.dialog.wide {
+  width: 680px;
+}
+.protect section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 22px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+}
+.protect h3 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--font-display);
+  font-size: var(--title-sm);
+}
+.protect h3 b {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--brand-border);
+  border-radius: 50%;
+  color: var(--brand);
+  font-size: 13px;
+  font-weight: 500;
+}
+.protect .check span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.protect small {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+}
+.protect code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-main);
+}
+.protect-lead {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.8;
+}
+.protect-inline {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-main);
+}
+.protect-inline select {
+  width: auto;
+  min-width: 116px;
+}
+.protect-sources,
+.protect-replay {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.protect-sources li {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.protect-sources li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.protect-replay li {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-sm);
+}
+.protect-replay li:first-child {
+  border-top: 0;
+}
+.protect-replay li span {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-secondary);
+}
+.protect-replay time,
+.protect-replay em {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-style: normal;
+  white-space: nowrap;
+}
+.protect-replay.spared code {
+  color: var(--text-muted);
+}
+.protect-kept {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.protect-kept code {
+  padding: 2px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: 12px;
+}
+.protect-warn {
+  margin-bottom: 12px;
+  padding: 12px 15px;
+  border: 1px solid var(--warning-border);
+  border-radius: 10px;
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: var(--text-sm);
+  line-height: 1.7;
+}
+.protect > .help {
+  margin-top: 14px;
+  text-align: right;
+}
+
+.setup {
+  padding: 30px 0 12px;
+  border-top: 1px solid var(--border);
+}
+.setup header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 6px;
+}
+.setup h2 {
+  font-size: var(--title-sm);
+}
+.setup h2 em {
+  padding: 0 7px;
+  color: var(--brand);
+  font-family: var(--font-figure);
+  font-style: normal;
+  font-size: 1.35em;
+  font-weight: 500;
+}
+.setup header .muted {
+  font-size: var(--text-sm);
+}
+.setup ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.setup li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+}
+.setup li:first-child {
+  border-top: 0;
+}
+.setup li > svg {
+  flex-shrink: 0;
+  color: var(--bronze-lo);
+}
+.setup li.done > svg {
+  color: var(--success);
+}
+.setup li div {
+  flex: 1;
+  min-width: 0;
+}
+.setup li strong {
+  display: block;
+  font-weight: 500;
+}
+.setup li.done strong {
+  color: var(--text-secondary);
+}
+.setup li span {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+.setup li .btn {
+  flex-shrink: 0;
+}
+
+/* The mode chip in the top line opens the same dialog. */
+button.state {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+button.state:hover {
+  color: var(--brand-strong);
+}

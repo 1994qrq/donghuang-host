@@ -1,0 +1,12 @@
+# Donghuang host agent v1: bounded persistence and interactive execution evidence.
+# These rules record metadata for correlation; the agent does not execute command text.
+-w /etc/passwd -p wa -k donghuang_identity
+-w /etc/group -p wa -k donghuang_identity
+-w /etc/shadow -p wa -k donghuang_identity
+-w /etc/sudoers -p wa -k donghuang_privilege
+-w /etc/sudoers.d -p wa -k donghuang_privilege
+-w /etc/ssh -p wa -k donghuang_remote_access
+-w /etc/systemd/system -p wa -k donghuang_persistence
+-w /etc/cron.d -p wa -k donghuang_persistence
+-a always,exit -F arch=b64 -S execve -F auid>=1000 -F auid!=4294967295 -k donghuang_user_exec
+-a always,exit -F arch=b64 -S execve -F auid=0 -k donghuang_user_exec

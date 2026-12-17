@@ -1,0 +1,13 @@
+[Unit]
+Description=Process Donghuang console update requests
+
+[Timer]
+OnBootSec=10s
+# Requests normally wake the worker via the path unit. Keep a heartbeat and
+# reconcile missed changes (including a request already on disk at startup).
+# Leave headroom for the one-minute availability check and two-minute request expiry.
+OnUnitInactiveSec=45s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

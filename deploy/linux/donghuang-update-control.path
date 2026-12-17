@@ -1,0 +1,11 @@
+[Unit]
+# Donghuang managed console update watcher
+Description=Wake the Donghuang update worker when a console request changes
+ConditionPathExists=/usr/local/share/donghuang-host/snapshot-read-limit
+
+[Path]
+PathChanged=/var/lib/donghuang-host/update-request.json
+Unit=donghuang-update-control.service
+
+[Install]
+WantedBy=multi-user.target

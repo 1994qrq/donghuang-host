@@ -1,0 +1,137 @@
+/* What each page does with a wide window.
+
+   The frame gives every page the whole window (shell.css). Stretching one
+   column across it only moves the blank space inside the cards, so each
+   page says here what it puts side by side instead. The rules measure the
+   page's own box (the "page" container on .main-content), not the screen:
+   half a wide window behaves like a narrow one. Text keeps its line length;
+   the width goes to columns. 待处理 has its own rules in inbox.css. */
+
+/* Panels that do not depend on each other flow into as many columns as fit. */
+@container page (min-width: 1400px) {
+  .cols {
+    columns: 540px;
+    column-gap: 20px;
+  }
+  .cols > .settings-grid {
+    display: contents;
+  }
+  .cols > *,
+  .cols > .settings-grid > * {
+    break-inside: avoid;
+    margin: 0 0 20px;
+  }
+  .cols > .save-bar,
+  .cols > .error-box,
+  .cols > .success-note {
+    column-span: all;
+  }
+  .cols .route-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* A handful of panels of like size share one row instead, so two of them
+     do not leave a third column empty. */
+  .cols.row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(540px, 1fr));
+    gap: 20px;
+    align-items: start;
+    columns: auto;
+  }
+  .cols.row > * {
+    margin: 0;
+  }
+
+  /* 体检: each check is a card of its own. */
+  .posture-list {
+    columns: 620px;
+    column-gap: 18px;
+  }
+  .posture-list > section {
+    break-inside: avoid;
+  }
+
+  /* 三十六计 */
+  .arsenal-grid {
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  }
+
+  /* 漏洞: 复测结果 are short notes. */
+  .retests {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+  }
+  .retests h2 {
+    flex-basis: 100%;
+  }
+  .retests > :not(h2) {
+    flex: 1 1 480px;
+  }
+
+  /* AI 对话: the list and what the conversation is about get the room; an
+     answer stays a readable column. */
+  .chat-layout {
+    grid-template-columns: 320px minmax(0, 1fr) 380px;
+  }
+}
+@container page (min-width: 1900px) {
+  .chat-layout {
+    grid-template-columns: 380px minmax(0, 1fr) 480px;
+  }
+}
+
+/* 首页: the statement, the bell, and what to fix first share the first
+   screen; what was below the fold moves up beside its neighbours. */
+@container page (min-width: 1500px) {
+  .home {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1fr);
+    column-gap: 56px;
+    align-content: start;
+  }
+  .home > * {
+    grid-column: 1 / -1;
+  }
+  .home > .replay-banner {
+    order: -2;
+  }
+  .home > .hero {
+    display: contents;
+  }
+  .home > .hero > *,
+  .home > .home-pair.fix {
+    order: -1;
+    grid-column: auto;
+    /* The protection list can grow or expand receipts independently. Keep
+       the status and bell at the top instead of centring on that tall row. */
+    align-self: start;
+  }
+  .home > .hero > .hero-say {
+    padding: 30px 0 34px;
+  }
+  .home > .hero > .rings {
+    padding-top: 30px;
+  }
+  .home > .home-pair.fix {
+    display: block;
+    border-top: 0;
+  }
+  .home > .home-pair.fix > .block + .block {
+    border-top: 1px solid var(--border);
+  }
+  .home > .setup {
+    grid-column: 1 / 2;
+  }
+  .home > .engagement {
+    grid-column: 2 / -1;
+    align-self: start;
+  }
+  .home:not(:has(> .setup)) > .engagement,
+  .home:not(:has(> .engagement)) > .setup {
+    grid-column: 1 / -1;
+  }
+  .home > .home-pair.run {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}

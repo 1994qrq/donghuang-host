@@ -1,0 +1,244 @@
+/* 体检: one card per check, in the inbox's card language. A check that
+   passed is a quiet line; one that needs the owner opens to what was seen
+   and how to fix it. */
+.posture-tools {
+  display: flex;
+  gap: 10px;
+}
+.posture-sum {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin: 4px 0 18px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.posture-sum strong {
+  color: var(--success);
+  font-family: var(--font-display);
+  font-size: var(--title-md);
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+.posture-sum.open strong {
+  color: var(--text-main);
+}
+.posture-sum em {
+  padding-right: 4px;
+  color: var(--danger);
+  font-family: var(--font-figure);
+  font-style: normal;
+  font-size: 1.3em;
+  font-weight: 500;
+}
+.posture-card.pass {
+  --tone: var(--success);
+  --tone-soft: var(--success-soft);
+}
+.posture-card .matter-text h3 small {
+  color: var(--tone);
+}
+.posture-card .matter-main > .inbox-more {
+  flex-shrink: 0;
+  margin-top: 0;
+}
+.posture-finding {
+  padding: 4px 0 6px;
+}
+.posture-finding + .posture-finding {
+  margin-top: 20px;
+  padding-top: 22px;
+  border-top: 1px solid var(--border);
+}
+.posture-finding h4 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.posture-finding h5 {
+  margin-top: 18px;
+  color: var(--brand);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  letter-spacing: 1px;
+}
+.posture-finding > p {
+  max-width: 76ch;
+  margin-top: 8px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.75;
+}
+.posture-finding .posture-covered {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--brand);
+}
+.posture-finding dl {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 6px 12px;
+  margin-top: 14px;
+  font-size: var(--text-sm);
+}
+.posture-finding dt {
+  color: var(--text-muted);
+}
+.posture-finding dd {
+  margin: 0;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.posture-items {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-main);
+}
+.posture-items li {
+  padding: 3px 0 3px 12px;
+  border-left: 2px solid var(--line);
+}
+.posture-items li + li {
+  margin-top: 2px;
+}
+.posture-finding ol {
+  max-width: 76ch;
+  margin: 8px 0 0;
+  padding-left: 22px;
+  color: var(--text-main);
+  font-size: 14px;
+  line-height: 1.8;
+}
+.posture-finding ol li + li {
+  margin-top: 4px;
+}
+.posture-cmd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: start;
+  max-width: 860px;
+  margin-top: 14px;
+}
+.posture-cmd pre {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-input);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.posture-cmd small {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+.posture-acts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+.posture-finding.settled h4 {
+  color: var(--text-secondary);
+  font-size: var(--text-md);
+}
+.posture-finding.settled p {
+  margin-bottom: 6px;
+}
+.posture-foot {
+  max-width: 76ch;
+  margin-top: 22px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.7;
+}
+@media (max-width: 760px) {
+  .posture-cmd {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.assess .matter-main {
+  align-items: flex-start;
+}
+.assess .matter-main > .btn {
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+.assess-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-main);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.assess-state small {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+.assess-state.warn {
+  margin-bottom: 8px;
+  color: var(--warning);
+}
+.assess-summary {
+  max-width: 86ch;
+  margin-top: 6px;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.7;
+}
+.assess-all {
+  margin-top: 12px;
+  font-size: var(--text-xs);
+}
+.assess-all summary {
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.assess-all summary:hover {
+  color: var(--link);
+}
+.assess-log {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-xs);
+}
+.assess-log li {
+  display: grid;
+  grid-template-columns: 86px minmax(0, auto) minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  padding: 5px 0;
+  border-top: 1px solid var(--border);
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+.assess-log li b {
+  color: var(--text-main);
+  font-weight: 500;
+}
+.assess-log li code {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.assess-log li span {
+  grid-column: 3;
+  color: var(--text-muted);
+}
+.assess-log li.failed span {
+  color: var(--warning);
+}

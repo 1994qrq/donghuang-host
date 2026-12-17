@@ -1,0 +1,16 @@
+name: Questions and suggestions · 使用咨询与建议
+description: Ask a question or suggest a change in English or Chinese. 用中文或英文提问、建议或反馈文档问题。
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not share sensitive information. Report security issues privately as described in SECURITY.md.
+
+        请勿上传真实配置、截图中的敏感信息或令牌。安全问题请按 SECURITY.zh-CN.md 的流程私下报告。
+  - type: textarea
+    id: situation
+    attributes:
+      label: What are you trying to do? · 希望完成什么？
+      description: Describe the task and what would make it easier. 描述实际任务、遇到的困难或文档位置。
+    validations:
+      required: true

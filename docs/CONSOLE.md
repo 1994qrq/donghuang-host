@@ -1,0 +1,33 @@
+**English** · [简体中文](CONSOLE.zh-CN.md)　/　[Donghuang](../README.md)
+
+# Read the Chinese console
+
+Use this map alongside the [local replay](../README.md#try-it-without-installing) or a [new installation](../deploy/linux/README.md#first-sign-in). The UI currently uses Simplified Chinese. The demo and an installed host use different ports, data and administrator tokens.
+
+| On screen | English | First check |
+| --- | --- | --- |
+| 管理令牌 → 进入控制台 | Admin token → Enter console | Use the verified local endpoint. Leave **仅在此标签页会话中记住** unchecked on a shared computer. |
+| 离线回放 · 只读 | Offline replay · read-only | This view does not monitor a live machine. |
+| 首页 | Home | Check time, coverage gaps, pending decisions and current authority. |
+| 待处理 | Inbox | One item may group several alerts. Expand the evidence before deciding. |
+| 专业视图 → 原始告警 → 查看 | Expert → Raw alerts → View | Review the reason, account, timeline and missing information. |
+| 专业视图 → 关系图 | Expert → Relationship graph | Treat links as correlations, not proof of control. |
+| 变更记录 | Changes | Match changes against expected deployments. |
+| 资产漏洞 → 资产 / 漏洞 / 体检 | Inventory → Assets / Vulnerabilities / Posture | Verify running versions, source freshness and target coverage. |
+| 设置 → 传感器实际采集状态 | Settings → Sensor status | Check active sources, delays and losses. |
+| 防护 → IP 白名单 | Protection → IP allowlist | Use the source seen by the host. This does not grant console access. |
+| 防护 → 处置 / 修复与备份 | Protection → Actions / Repairs and backups | Check current restrictions, expiry and final receipts. |
+| AI 助手 → 对话 / 模型 | AI assistant → Chat / Models | Review allowed data, permissions and request budgets first. |
+| 版本与更新 | Version and updates | Verify the source, version and backup before confirming. |
+
+## Read the example
+
+**有人在猜 SSH 密码** indicates repeated authentication failures. **多次输错后登录成功** indicates a subsequent success. They may describe the same sequence. The replay uses documentation-only addresses, so the inbox calls it **来自测试地址的模拟攻击**. A critical raw alert and zero decisions needed are consistent here.
+
+On a real host, check the operator, time zone, authentication method, forwarding and changes after sign-in. A shared address does not identify one person. A new script in a web directory needs its path, writer, fingerprint, deployment time and associated requests checked together.
+
+**观察模式** means observe and alert. **待处理** means awaiting review. **已封禁** describes a block; check whether it is current, inherited or expired. A missing event may reflect retention, mapping or sampling. **未核验** means unverified, not fixed.
+
+## Read the numbers
+
+The resource bar separates process writes, file-channel payloads and failures, network suppression and all-source journald activity. Do not add these to whole-device writes: they overlap. A short-window rate is not a 24-hour measurement. See [snapshot capacity](../deploy/linux/README.md#snapshot-capacity-and-rollback) and [collection timing](ARCHITECTURE.md#when-a-new-site-appears).

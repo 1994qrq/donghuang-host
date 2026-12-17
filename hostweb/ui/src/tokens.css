@@ -1,0 +1,218 @@
+/* Two grounds, one system.
+   暗夜 — near-black ink with a cool accent that glows.
+   锋刃 — paper-white with a deep accent that reads at arm's length.
+   Every colour below goes through a name, so a page never picks its own
+   hex. Changing the accent (data-accent) re-points the whole product. */
+:root {
+  color-scheme: dark;
+
+  /* One viewport unit as the page sees it. A very wide window enlarges
+     everything a little (the rule is at the end of this file); these keep
+     "the height of the window" meaning what it says when that happens. */
+  --vh: 1vh;
+  --vw: 1vw;
+
+  --font-ui: "MiSans", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI",
+    "Microsoft YaHei", system-ui, sans-serif;
+  /* 宋体 for statements and titles; it carries the classical voice. */
+  --font-display: "DH Serif", "Source Han Serif SC", "Noto Serif SC",
+    "Songti SC", "STSong", var(--font-ui);
+  /* Inscriptional figures; the face only covers digits, so letters fall
+     through to the UI font. */
+  --font-figure: "DH Figure", "DH Serif", "Songti SC", var(--font-ui);
+  --font-mono: "DH Mono", "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14.5px;
+  --text-lg: 16px;
+  --title-sm: 17px;
+  --title-md: 20px;
+  --title-lg: 30px;
+  --title-xl: 48px;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+
+  /* ── 暗夜 ─────────────────────────────────────────────── */
+  --surface-base: #080b10;
+  --surface-panel: #0e131b;
+  --surface-nav: #080b10;
+  --surface-input: #0b1017;
+  --surface-raised: #141a24;
+  --border: #1a2130;
+  --border-strong: #2b3546;
+  --text-main: #e9eef6;
+  --text-secondary: #8391a6;
+  --text-muted: #59657a;
+
+  --brand: #35d3e8;
+  --brand-strong: #7ce7f4;
+  --brand-soft: #35d3e822;
+  --brand-border: #35d3e859;
+  --on-brand: #04121a;
+  --link: #5fdcf0;
+
+  --danger: #ff5d5d;
+  --danger-soft: #ff5d5d1f;
+  --danger-border: #ff5d5d55;
+  --success: #2fd68a;
+  --success-soft: #2fd68a1c;
+  --success-border: #2fd68a4d;
+  --warning: #f2a93b;
+  --warning-soft: #f2a93b1f;
+  --warning-border: #f2a93b55;
+
+  --shadow: #000000b8;
+  --scrim: #04070cb3;
+  --grid-line: #94b2d60d;
+  --glow-brand: #35d3e81f;
+  --glow-danger: #ff5d5d33;
+  --glow-success: #2fd68a26;
+  --button-fill: linear-gradient(180deg, #4fe0f2, #22bcd2);
+
+  /* The mark is drawn from the accent, so the logo belongs to the theme. */
+  --bronze-hi: var(--brand-strong);
+  --bronze: var(--brand);
+  --bronze-lo: color-mix(in srgb, var(--brand) 58%, #000);
+
+  /* AI surfaces use the brand accent; there is one accent in this product. */
+  --violet: var(--brand);
+  --violet-soft: var(--brand-soft);
+
+  /* Names kept for older page styles. */
+  --bg: var(--surface-base);
+  --panel: var(--surface-panel);
+  --line: var(--border);
+  --muted: var(--text-muted);
+  --gold: var(--brand);
+  --blue: var(--link);
+}
+
+/* ── 锋刃 ───────────────────────────────────────────────── */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --surface-base: #f6f7f9;
+  --surface-panel: #ffffff;
+  --surface-nav: #f6f7f9;
+  --surface-input: #ffffff;
+  --surface-raised: #f0f2f6;
+  --border: #e4e7ee;
+  --border-strong: #cfd5e0;
+  --text-main: #10141b;
+  --text-secondary: #5c6675;
+  --text-muted: #8c95a3;
+
+  --brand: #1e46c8;
+  --brand-strong: #16349b;
+  --brand-soft: #1e46c814;
+  --brand-border: #1e46c84d;
+  --on-brand: #ffffff;
+  --link: #2549c4;
+
+  --danger: #d9382b;
+  --danger-soft: #d9382b14;
+  --danger-border: #d9382b4d;
+  --success: #0f9d63;
+  --success-soft: #0f9d6314;
+  --success-border: #0f9d634d;
+  --warning: #b8790f;
+  --warning-soft: #b8790f14;
+  --warning-border: #b8790f4d;
+
+  --shadow: #10141b1f;
+  --scrim: #0a0d1480;
+  --grid-line: #10141b0a;
+  --glow-brand: #1e46c80f;
+  --glow-danger: #d9382b1a;
+  --glow-success: #0f9d631a;
+  --button-fill: linear-gradient(180deg, #2b57e0, #1a3cb0);
+}
+
+/* ── accents ─────────────────────────────────────────────
+   Five, and each theme has its own set because a colour that glows on
+   black is illegible on white and the other way round. */
+:root[data-theme="dark"][data-accent="azure"] {
+  --brand: #6f8bff;
+  --brand-strong: #9db0ff;
+  --brand-soft: #6f8bff22;
+  --brand-border: #6f8bff59;
+  --on-brand: #050b1a;
+  --link: #93a8ff;
+  --button-fill: linear-gradient(180deg, #8098ff, #5a76f5);
+}
+:root[data-theme="dark"][data-accent="emerald"] {
+  --brand: #2fd68a;
+  --brand-strong: #7ff0b8;
+  --brand-soft: #2fd68a22;
+  --brand-border: #2fd68a59;
+  --on-brand: #04140c;
+  --link: #5ae3a4;
+  --button-fill: linear-gradient(180deg, #45e49b, #1fbd75);
+}
+:root[data-theme="dark"][data-accent="amber"] {
+  --brand: #f2a93b;
+  --brand-strong: #ffc978;
+  --brand-soft: #f2a93b22;
+  --brand-border: #f2a93b59;
+  --on-brand: #1a1000;
+  --link: #f7bd64;
+  --button-fill: linear-gradient(180deg, #ffbc55, #e0961f);
+}
+:root[data-theme="dark"][data-accent="rose"] {
+  --brand: #ff6b8a;
+  --brand-strong: #ffa2b6;
+  --brand-soft: #ff6b8a22;
+  --brand-border: #ff6b8a59;
+  --on-brand: #1a0309;
+  --link: #ff8ba4;
+  --button-fill: linear-gradient(180deg, #ff85a0, #ec4f72);
+}
+
+:root[data-theme="light"][data-accent="teal"] {
+  --brand: #0f766e;
+  --brand-strong: #0a5a54;
+  --brand-soft: #0f766e14;
+  --brand-border: #0f766e4d;
+  --link: #0d6b63;
+  --button-fill: linear-gradient(180deg, #148b81, #0b625b);
+}
+:root[data-theme="light"][data-accent="violet"] {
+  --brand: #6d28d9;
+  --brand-strong: #5521ac;
+  --brand-soft: #6d28d914;
+  --brand-border: #6d28d94d;
+  --link: #6023c2;
+  --button-fill: linear-gradient(180deg, #7c3ae4, #5c22ba);
+}
+:root[data-theme="light"][data-accent="amber"] {
+  --brand: #b45309;
+  --brand-strong: #8f4107;
+  --brand-soft: #b4530914;
+  --brand-border: #b453094d;
+  --link: #a04a08;
+  --button-fill: linear-gradient(180deg, #ca5f0c, #974404);
+}
+:root[data-theme="light"][data-accent="rose"] {
+  --brand: #be123c;
+  --brand-strong: #97102f;
+  --brand-soft: #be123c14;
+  --brand-border: #be123c4d;
+  --link: #a81036;
+  --button-fill: linear-gradient(180deg, #d41844, #a10f33);
+}
+
+/* On a very wide window the type is small for the distance it is read from.
+   Everything grows by a tenth; the layout then decides what to do with the
+   width that is left (see .fluid-page in shell.css). */
+@media (min-width: 2200px) {
+  :root {
+    --vh: calc(1vh / 1.1);
+    --vw: calc(1vw / 1.1);
+  }
+  html {
+    zoom: 1.1;
+  }
+}

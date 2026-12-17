@@ -1,0 +1,11 @@
+[Unit]
+Description=Donghuang bounded audit sensor rule adapter
+After=auditd.service
+ConditionPathExists=/usr/sbin/auditctl
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/share/donghuang-host/audit-refresh.py
+User=root
+UMask=0027
+TimeoutStartSec=60

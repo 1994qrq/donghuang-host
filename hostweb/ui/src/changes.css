@@ -1,0 +1,77 @@
+.changes-toolbar,
+.changes-toolbar nav,
+.change-heading,
+.change-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+.changes-toolbar,
+.change-heading {
+  justify-content: space-between;
+}
+.changes-toolbar select {
+  width: auto;
+}
+.changes-list {
+  display: grid;
+  gap: 0.75rem;
+}
+.change-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem 1.2rem;
+  overflow-wrap: anywhere;
+}
+.change-card small,
+.change-card dt {
+  color: var(--muted);
+}
+.change-card h2 {
+  font-size: 1.05rem;
+  margin: 0.4rem 0;
+}
+.change-card h2 span {
+  font-weight: 500;
+  margin-inline-start: 0.3rem;
+}
+.change-card p {
+  margin: 0.5rem 0;
+}
+.change-card summary {
+  cursor: pointer;
+}
+.change-card dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.4rem 1rem;
+}
+.change-card dd {
+  margin: 0;
+}
+.change-card pre {
+  white-space: pre-wrap;
+}
+.change-links:not(:empty) {
+  margin-top: 0.6rem;
+}
+@media (max-width: 500px) {
+  .dock-item {
+    min-width: 0;
+    flex: 1;
+  }
+  .dock nav {
+    width: 100%;
+  }
+}
+.changes-search {
+  display: flex;
+  align-items: end;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  margin-top: 0.75rem;
+}
+.changes-search label {
+  flex: 0 1 22rem;
+}

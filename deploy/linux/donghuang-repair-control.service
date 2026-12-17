@@ -1,0 +1,21 @@
+[Unit]
+Description=Donghuang explicitly approved repair jobs
+After=local-fs.target network.target
+
+[Service]
+Type=simple
+User=root
+RuntimeDirectory=donghuang-repair-control
+RuntimeDirectoryMode=0755
+ExecStart=/usr/bin/python3 /usr/local/share/donghuang-host/repair-control.py
+Restart=on-failure
+RestartSec=5s
+UMask=0077
+MemoryMax=256M
+TasksMax=128
+TimeoutStopSec=10s
+KillMode=control-group
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

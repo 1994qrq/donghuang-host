@@ -1,0 +1,428 @@
+/* 待处理: one row per matter, grouped by how urgent it is. The left bar and
+   icon carry the urgency; the primary button is the decision. */
+.inbox-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.inbox-head h1 {
+  font-size: 34px;
+}
+.inbox-head h1 em {
+  padding-right: 8px;
+  color: var(--brand);
+  font-family: var(--font-figure);
+  font-style: normal;
+  font-size: 1.24em;
+  font-weight: 500;
+}
+.inbox-head p {
+  margin-top: 8px;
+  color: var(--text-secondary);
+  font-size: 15px;
+}
+.inbox-group {
+  --tone: var(--text-muted);
+  --tone-soft: var(--surface-raised);
+}
+.inbox-group.danger,
+.inbox-detail.danger {
+  --tone: var(--danger);
+  --tone-soft: var(--danger-soft);
+}
+.inbox-group.attention,
+.inbox-detail.attention {
+  --tone: var(--brand);
+  --tone-soft: var(--brand-soft);
+}
+.inbox-group > h2 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 22px 0 12px;
+  color: var(--tone);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  letter-spacing: 3px;
+}
+.inbox-group > h2::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.inbox-card {
+  position: relative;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-panel);
+  transition: border-color 0.18s;
+}
+.inbox-card:hover,
+.inbox-card.open {
+  border-color: var(--border-strong);
+}
+.inbox-card::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 18px;
+  bottom: 18px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--tone);
+}
+.matter-main {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 18px 22px;
+}
+.matter-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--tone-soft);
+  color: var(--tone);
+}
+.matter-text {
+  flex: 1;
+  min-width: 0;
+}
+.matter-text h3 {
+  font-family: var(--font-display);
+  font-size: var(--title-sm);
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+.matter-text h3 small {
+  margin-left: 12px;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.matter-text p {
+  max-width: 50em;
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.65;
+}
+.inbox-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+.inbox-more:hover {
+  color: var(--link);
+}
+.inbox-more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.matter-acts {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.matter-more {
+  margin: 0 22px 0 86px;
+  padding: 16px 0 20px;
+  border-top: 1px solid var(--border);
+}
+.inbox-advice {
+  font-size: 14px;
+  line-height: 1.7;
+}
+.inbox-advice b {
+  margin-right: 10px;
+  color: var(--brand);
+  font-weight: 500;
+}
+.inbox-items {
+  display: flex;
+  flex-direction: column;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.inbox-items li {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.inbox-items code {
+  color: var(--text-secondary);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.inbox-items em {
+  font-style: normal;
+}
+.inbox-items li.quiet {
+  display: block;
+  padding: 9px 0 0;
+}
+.inbox-clear {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 90px 0 60px;
+  color: var(--success);
+}
+.inbox-clear p {
+  color: var(--text-secondary);
+  font-family: var(--font-display);
+  font-size: var(--title-md);
+  letter-spacing: 4px;
+}
+.inbox-foot {
+  margin-top: 26px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.inbox-foot .link-btn {
+  margin-left: 6px;
+}
+.inbox-sure {
+  padding: 12px 14px;
+  border: 1px solid var(--danger-border);
+  border-radius: 10px;
+  background: var(--danger-soft);
+}
+@media (max-width: 1100px) {
+  .matter-main {
+    flex-wrap: wrap;
+  }
+  .matter-acts {
+    width: 100%;
+    padding-left: 64px;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 640px) {
+  .inbox-head h1 {
+    font-size: 26px;
+  }
+  .matter-main {
+    gap: 14px;
+    padding: 16px;
+  }
+  .matter-icon {
+    width: 38px;
+    height: 38px;
+  }
+  .matter-acts {
+    padding-left: 0;
+  }
+  .matter-more {
+    margin: 0 16px;
+  }
+  .inbox-items li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .inbox-items li span,
+  .inbox-items li em {
+    display: none;
+  }
+  .inbox-head .tabs {
+    width: 100%;
+    overflow-x: auto;
+  }
+}
+
+.inbox-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.inbox-foot-gap {
+  width: 28px;
+}
+
+/* Wide enough for two things side by side: the list of matters, and all
+   there is to know about the one that is picked. The page measures itself,
+   not the screen, so half a wide window behaves like a narrow one. Below
+   that width the detail stays inside each card, as before. */
+.inbox-page {
+  container: inbox / inline-size;
+}
+.inbox-list {
+  container: matters / inline-size;
+}
+/* A row too narrow for its text and its buttons side by side puts the
+   buttons underneath, whatever made it narrow. */
+@container matters (max-width: 1000px) {
+  .matter-main {
+    flex-wrap: wrap;
+  }
+  .matter-acts {
+    width: 100%;
+    padding-left: 64px;
+    flex-wrap: wrap;
+  }
+}
+.inbox-detail,
+.inbox-more .when-wide {
+  display: none;
+}
+@container inbox (min-width: 1560px) {
+  .inbox-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(480px, 1fr);
+    gap: 0 32px;
+    align-items: start;
+  }
+  .inbox-split .matter-more,
+  .inbox-more .when-narrow {
+    display: none;
+  }
+  .inbox-more .when-wide {
+    display: inline;
+  }
+  .inbox-more svg,
+  .inbox-more[aria-expanded="true"] svg {
+    transform: rotate(-90deg);
+  }
+  .inbox-split .inbox-card {
+    cursor: pointer;
+  }
+  .inbox-split .inbox-card.selected {
+    border-color: var(--brand-border);
+    background: var(--surface-raised);
+  }
+  .inbox-detail {
+    --tone: var(--text-muted);
+    --tone-soft: var(--surface-raised);
+    position: sticky;
+    top: 92px;
+    display: block;
+    max-height: calc(100 * var(--vh) - 116px);
+    margin-top: 51px;
+    overflow-y: auto;
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    background: var(--surface-panel);
+  }
+}
+.inbox-detail > header {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  padding: 26px 30px 22px;
+  border-bottom: 1px solid var(--border);
+}
+.inbox-detail > header h3 {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  line-height: 1.4;
+}
+.inbox-detail > header small {
+  display: block;
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+.detail-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 26px 40px;
+  padding: 24px 30px;
+}
+.detail-col {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  min-width: 0;
+}
+.detail-body h4 {
+  margin-bottom: 10px;
+  color: var(--brand);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  letter-spacing: 3px;
+}
+.detail-body p {
+  max-width: 44em;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.8;
+}
+.detail-ai {
+  display: block;
+  padding: 16px 18px;
+  border: 1px solid var(--brand-border);
+  border-radius: 12px;
+  background: var(--brand-soft);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.18s;
+}
+a.detail-ai:hover {
+  border-color: var(--brand);
+}
+.detail-ai p {
+  color: var(--text-main);
+  white-space: pre-line;
+}
+.detail-ai small {
+  display: block;
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+.detail-ai.none {
+  border-style: dashed;
+  border-color: var(--border-strong);
+  background: none;
+}
+.detail-ai.none p {
+  margin-bottom: 12px;
+  color: var(--text-muted);
+}
+.detail-records {
+  grid-column: 1 / -1;
+}
+.detail-records .inbox-items {
+  margin: 0;
+}
+.detail-records .inbox-items code {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.inbox-detail > footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 18px 30px;
+  border-top: 1px solid var(--border);
+}

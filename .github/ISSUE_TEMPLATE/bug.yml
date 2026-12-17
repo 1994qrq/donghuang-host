@@ -1,0 +1,18 @@
+name: 使用问题（简体中文）
+description: 报告可公开、可复现的使用问题。安全问题请先看 SECURITY.md。
+body:
+  - type: markdown
+    attributes:
+      value: 请使用虚构数据，不要上传密钥、地址、真实日志、配置、状态或备份。请勿在公开 issue 披露漏洞细节。
+  - type: textarea
+    attributes:
+      label: 环境与版本
+      description: 发行版、内核、CPU 架构、程序版本、安装来源和运行模式。
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 复现步骤、预期结果与实际结果
+      description: 说明时间范围和采集状态。仅使用已脱敏内容。
+    validations:
+      required: true

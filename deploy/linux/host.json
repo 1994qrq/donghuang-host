@@ -1,0 +1,17 @@
+{
+  "mode": "observe",
+  "vulnerabilities": {
+    "enabled": true,
+    "online": true,
+    "recent_ai": true,
+    "feed_doh_fallback": false,
+    "interval_minutes": 360
+  },
+  "network_monitor": true,
+  "forward_monitor": true,
+  "management_allowlist": [],
+  "failure_threshold": 8,
+  "scan_ports": 16,
+  "window_seconds": 120,
+  "block_seconds": 600
+}

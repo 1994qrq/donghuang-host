@@ -1,0 +1,8 @@
+# Text is stored and checked out with LF on every platform: the Linux package
+# is built from this tree, and shell scripts with CRLF do not run.
+* text=auto eol=lf
+*.woff2 binary
+*.png binary
+*.ico binary
+*.gz binary
+*.bz2 binary
