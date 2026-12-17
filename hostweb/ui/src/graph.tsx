@@ -1,3 +1,4 @@
+import { tr, labelsForUI } from "./language";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowsOutIcon,
@@ -58,33 +59,33 @@ const GROUP_VULNERABILITIES_OVER = 3;
 // Past this size the whole graph no longer reads at once, so keep the node
 // text legible and let pan or the minimap reach the rest.
 const READABLE_NODES = 26;
-const names: Record<string, string> = {
-  source: "来源",
-  event: "行为",
-  asset: "服务",
-  vulnerability: "弱点",
-  inference: "AI 推断",
-  judgment: "系统判断",
-  strategy: "应对建议",
-  receipt: "执行结果",
-};
-const states: Record<string, string> = {
-  observed: "采集事实",
-  assessment: "规则关联",
-  suggested: "候选动作",
-  recorded: "执行记录",
-  inferred: "模型推测",
-};
+const names: Record<string, string> = labelsForUI(() => ({
+  source: tr("来源", "Source"),
+  event: tr("行为", "Activity"),
+  asset: tr("服务", "Service"),
+  vulnerability: tr("弱点", "Weakness"),
+  inference: tr("AI 推断", "AI inference"),
+  judgment: tr("系统判断", "Assessment"),
+  strategy: tr("应对建议", "Recommended response"),
+  receipt: tr("执行结果", "Outcome"),
+}));
+const states: Record<string, string> = labelsForUI(() => ({
+  observed: tr("采集事实", "Collected fact"),
+  assessment: tr("规则关联", "Rule correlation"),
+  suggested: tr("候选动作", "Candidate action"),
+  recorded: tr("执行记录", "Action record"),
+  inferred: tr("模型推测", "Model inference"),
+}));
 // Each column answers one plain question, read left to right.
-const columns = [
-  "谁来了",
-  "做了什么",
-  "碰到哪个服务",
-  "服务有什么弱点",
-  "系统怎么判断",
-  "可以怎么应对",
-  "实际做了什么",
-];
+const columns = labelsForUI(() => ([
+  tr("谁来了", "Who connected"),
+  tr("做了什么", "What happened"),
+  tr("碰到哪个服务", "Service reached"),
+  tr("服务有什么弱点", "Service weaknesses"),
+  tr("系统怎么判断", "Assessment"),
+  tr("可以怎么应对", "Response options"),
+  tr("实际做了什么", "Actual actions"),
+]));
 const severityOrder = ["critical", "high", "medium", "low", "info"];
 const rank = (s?: string) => {
   const i = severityOrder.indexOf(s || "");
@@ -129,11 +130,11 @@ function compact(graph: Graph): Graph {
     const group: Node = {
       ...risks[0],
       id: groupId,
-      title: `已知弱点 ×${risks.length}`,
-      subtitle: `${risks
+      title: tr("已知弱点 ×{0}", "Known weaknesses ×{0}", risks.length),
+      subtitle: tr("{0} 等", "{0} and others", risks
         .slice(0, 2)
         .map((r) => r.title)
-        .join("、")} 等`,
+        .join("、")),
       count: risks.length,
       evidence_ids: evidence,
       facts: {
@@ -190,26 +191,26 @@ function Story({ graph }: { graph: Graph }) {
       {event.title.split("；")[0]}
       {asset && (
         <>
-          ，碰到了服务 <b className="svc">{asset.title}</b>（
+          {tr("，碰到了服务 ", " reached service ")}<b className="svc">{asset.title}</b>（
           <span className="mono">{asset.subtitle}</span>）
         </>
       )}
       {risks > 0 && (
         <>
-          ，该服务有 <b className="weak">{risks} 项已知弱点</b>
+          {tr("，该服务有 ", " with ")}<b className="weak">{risks}{tr(" 项已知弱点", " known weaknesses")}</b>
         </>
       )}
       {judgment?.severity && (
         <>
-          。系统判定为 <Pill level={judgment.severity} />
+          {tr("。系统判定为 ", ". Assessment: ")}<Pill level={judgment.severity} />
         </>
       )}
       {plans.length > 0 && (
         <>
-          ，建议 {plans.map((p) => p.title).join("、")}
+          {tr("，建议 ", ". Recommendation: ")}{plans.map((p) => p.title).join("、")}
         </>
       )}
-      。{done ? `已执行 ${done} 项处置。` : "尚未执行处置。"}
+      。{done ? tr("已执行 {0} 项处置。", "{0} actions taken.", done) : tr("尚未执行处置。", "No actions taken yet.")}
     </p>
   );
 }
@@ -395,79 +396,79 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
   return (
     <>
       <PageTitle
-        title="攻防关系图"
-        subtitle="把线索、风险和动作放在同一张图上。每条关联都保留依据。"
+        title={tr("攻防关系图", "Incident graph")}
+        subtitle={tr("把线索、风险和动作放在同一张图上。每条关联都保留依据。", "Explore signals, risks and actions together. Every link retains its evidence.")}
       >
         <span className="graph-live">
           <i />
-          证据水位 {data?.watermark || 0}
+          {tr("证据水位 ", "Evidence coverage")}{data?.watermark || 0}
         </span>
       </PageTitle>
       <ErrorBox message={error} />
       <div className="graph-toolbar">
-        <div className="segmented" role="group" aria-label="范围">
+        <div className="segmented" role="group" aria-label={tr("范围", "Scope")}>
           <button
             className={focus ? "active" : ""}
             disabled={!storyId && !focus}
             onClick={() => scope(focus || storyId)}
           >
-            本场攻防
+            {tr("本场攻防", "This incident")}
           </button>
           <button className={!focus ? "active" : ""} onClick={() => scope("")}>
-            全景
+            {tr("全景", "All activity")}
           </button>
         </div>
         <label className="graph-search">
           <MagnifyingGlassIcon size={16} />
           <input
-            aria-label="搜索关系图"
-            placeholder="搜索来源、事件或摘要…"
+            aria-label={tr("搜索关系图", "Search graph")}
+            placeholder={tr("搜索来源、事件或摘要…", "Search source, event or summary…")}
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
         </label>
         {!focus && (
           <select
-            aria-label="处理状态"
+            aria-label={tr("处理状态", "Review status")}
             value={reviewStatus}
             onChange={(e) => setReviewStatus(e.target.value)}
           >
-            <option value="open">待处理</option>
-            <option value="">全部状态</option>
-            <option value="resolved">已处理</option>
-            <option value="false_positive">误报</option>
-            <option value="suppressed">已忽略</option>
+            <option value="open">{tr("待处理", "Inbox")}</option>
+            <option value="">{tr("全部状态", "All states")}</option>
+            <option value="resolved">{tr("已处理", "Resolved")}</option>
+            <option value="false_positive">{tr("误报", "False positive")}</option>
+            <option value="suppressed">{tr("已忽略", "Suppressed")}</option>
           </select>
         )}
-        <div className="segmented push" role="group" aria-label="视图">
+        <div className="segmented push" role="group" aria-label={tr("视图", "View")}>
           <button
             className={mode === "graph" ? "active" : ""}
             onClick={() => setMode("graph")}
           >
             <GraphIcon />
-            关系图
+            {tr("关系图", "Graph")}
           </button>
           <button
             className={mode === "list" ? "active" : ""}
             onClick={() => setMode("list")}
           >
             <ListBulletsIcon />
-            证据列表
+            {tr("证据列表", "Evidence list")}
           </button>
         </div>
       </div>
       <p className="graph-summary">
-        {focus ? "聚焦单场事件" : "主机活动全景"} · 展示{" "}
-        {data?.shown_alerts || 0} / {data?.total_alerts || 0} 条告警
+        {focus ? tr("聚焦单场事件", "Focus on incident") : tr("主机活动全景", "Host activity")}{tr(" · 展示", "· Showing ")}{" "}
+        {data?.shown_alerts || 0} / {data?.total_alerts || 0}{tr(" 条告警", " alerts")}
         {data && data.nodes.length < (raw?.nodes.length || 0)
-          ? ` · 已合并 ${(raw?.nodes.length || 0) - data.nodes.length} 个重复节点`
+          ? tr(" · 已合并 {0} 个重复节点", "· {0} duplicate nodes merged", (raw?.nodes.length || 0) - data.nodes.length)
           : ""}
       </p>
       {focus && data && <Story graph={data} />}
       {!data?.nodes.length ? (
         <Empty
-          title="暂无匹配关系"
-          detail="调整筛选，或等待采集器保存事件证据。"
+          title={tr("暂无匹配关系", "No matching links")}
+          detail={tr("调整筛选，或等待采集器保存事件证据。", "Adjust filters or wait for the collector to retain evidence.")}
         />
       ) : mode === "list" ? (
         <div className="graph-evidence-list">
@@ -476,7 +477,7 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
               <Pill>{names[n.kind]}</Pill>
               <strong>{n.title}</strong>
               <small>
-                {states[n.state]} · {n.evidence_ids.length} 条引用
+                {states[n.state]} · {n.evidence_ids.length}{tr(" 条引用", "references")}
                 {n.count && n.count > 1 ? ` · ×${n.count}` : ""}
               </small>
               <ArrowRightIcon />
@@ -489,7 +490,7 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
           className="evidence-canvas"
           style={{ height: Math.min(780, Math.max(420, model.height * 0.72 + 150)) }}
           tabIndex={0}
-          aria-label="可缩放拖动的攻防关系图"
+          aria-label={tr("可缩放拖动的攻防关系图", "Zoomable, draggable incident graph")}
           onKeyDown={(e) => {
             if (e.target !== e.currentTarget) return;
             const keys: Record<string, [number, number]> = {
@@ -553,7 +554,7 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
                 {names[k]}
               </span>
             ))}
-            <em>实线是采集到的事实，虚线是系统推断的关联</em>
+            <em>{tr("实线是采集到的事实，虚线是系统推断的关联", "Solid lines show collected facts. Dashed lines show inferred links.")}</em>
           </div>
           <div
             className="graph-world"
@@ -577,7 +578,7 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
               className={`graph-lines ${lit ? "tracing" : ""}`}
               width={model.width}
               height={model.height}
-              aria-label="关联连线"
+              aria-label={tr("关联连线", "Links")}
             >
               <defs>
                 <marker
@@ -667,7 +668,7 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
               >
                 <span className="node-top">
                   <span>{names[n.kind]}</span>
-                  {n.state === "inferred" && <small>模型推测</small>}
+                  {n.state === "inferred" && <small>{tr("模型推测", "Model inference")}</small>}
                 </span>
                 <strong title={n.title}>{n.title || names[n.kind]}</strong>
                 <span className="node-subtitle">{n.subtitle}</span>
@@ -675,25 +676,25 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
                   {n.severity ? (
                     <Pill level={n.severity} />
                   ) : (
-                    <small>{n.evidence_ids.length} 条引用</small>
+                    <small>{n.evidence_ids.length}{tr(" 条引用", "references")}</small>
                   )}
                   {n.count && n.count > 1 && n.kind !== "vulnerability" && (
                     <b className="fold">×{n.count}</b>
                   )}
-                  <span>依据 ↗</span>
+                  <span>{tr("依据 ↗", "Evidence ↗")}</span>
                 </span>
               </button>
             ))}
           </div>
           <div className="graph-controls">
-            <button aria-label="放大关系图" onClick={() => zoom(1.2)}>
+            <button aria-label={tr("放大关系图", "Zoom in")} onClick={() => zoom(1.2)}>
               <PlusIcon />
             </button>
             <span>{Math.round(view.scale * 100)}%</span>
-            <button aria-label="缩小关系图" onClick={() => zoom(1 / 1.2)}>
+            <button aria-label={tr("缩小关系图", "Zoom out")} onClick={() => zoom(1 / 1.2)}>
               <MinusIcon />
             </button>
-            <button aria-label="适应画布" onClick={() => fit()}>
+            <button aria-label={tr("适应画布", "Fit to view")} onClick={() => fit()}>
               <ArrowsOutIcon />
             </button>
           </div>
@@ -703,7 +704,7 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
               viewBox={`0 0 ${model.width} ${model.height}`}
               role="button"
               tabIndex={0}
-              aria-label="关系图缩略导航，点击定位，按回车适应画布"
+              aria-label={tr("关系图缩略导航，点击定位，按回车适应画布", "Graph minimap. Click to navigate, press Enter to fit.")}
               onKeyDown={(e) => {
                 if (e.key === "Enter") fit();
               }}
@@ -742,14 +743,14 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
             </svg>
           )}
           <span className="graph-help">
-            悬停高亮完整链路 · 拖动 / 方向键平移 · 点击查看依据
+            {tr("悬停高亮完整链路 · 拖动 / 方向键平移 · 点击查看依据", "Hover to highlight · Drag or use arrows to pan · Select for evidence")}
           </span>
         </div>
       )}
       <p className="chart-note">
-        {data?.missing_evidence || 0} 条引用证据已轮转；
+        {data?.missing_evidence || 0}{tr(" 条引用证据已轮转；", "references rotated out. ")}
         {data?.omitted_events || 0}{" "}
-        条保留事件在图中折叠。完整记录可在原始告警查看。图中关联不等于已确认失陷。
+        {tr("条保留事件在图中折叠。完整记录可在原始告警查看。图中关联不等于已确认失陷。", " retained events collapsed. See Raw alerts for the full record. A link does not prove compromise.")}
       </p>
       <Modal
         open={!!node || !!connection}
@@ -759,8 +760,8 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
             setEdgeId("");
           }
         }}
-        title={connection ? "关联依据" : "节点证据"}
-        description="按保存的身份、时间和证据引用核对关联。"
+        title={connection ? tr("关联依据", "Link evidence") : tr("节点证据", "Node evidence")}
+        description={tr("按保存的身份、时间和证据引用核对关联。", "Check links against saved identities, times and evidence references.")}
         drawer
       >
         <div className="drawer-body form-stack">
@@ -769,7 +770,7 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
               <Pill>{states[connection.state]}</Pill>
               <h2>{connection.relation}</h2>
               <p>{connection.basis}</p>
-              <h3>引用证据</h3>
+              <h3>{tr("引用证据", "Evidence references")}</h3>
               {connection.evidence_ids.map((id) => (
                 <code key={id} className="wrap-anywhere">
                   {id}
@@ -786,7 +787,7 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
                 <p>{node.subtitle}</p>
                 {node.count && node.count > 1 && !folded && (
                   <p className="muted">
-                    已把 {node.count} 个相同节点合并显示，引用证据取并集。
+                    {tr("已把 ", "Merged ")}{node.count}{tr(" 个相同节点合并显示，引用证据取并集。", " identical nodes and combined their evidence.")}
                   </p>
                 )}
                 {node.kind === "strategy" && (
@@ -811,7 +812,7 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
                     ))}
                   </ul>
                 )}
-                <h3>引用证据</h3>
+                <h3>{tr("引用证据", "Evidence references")}</h3>
                 {node.evidence_ids.map((id) => (
                   <code key={id} className="wrap-anywhere">
                     {id}
@@ -819,7 +820,7 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
                 ))}
                 {!folded && (
                   <details>
-                    <summary>采集与判断记录</summary>
+                    <summary>{tr("采集与判断记录", "Collection and assessment")}</summary>
                     <pre className="evidence-json">
                       {JSON.stringify(node.facts, null, 2)}
                     </pre>
@@ -831,7 +832,7 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
                       className="btn subtle"
                       onClick={() => openAlert(node.alert_id!)}
                     >
-                      查看事件详情
+                      {tr("查看事件详情", "Event details")}
                     </button>
                     <button
                       className="btn subtle"
@@ -840,7 +841,7 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
                         setPicked("");
                       }}
                     >
-                      聚焦此事件
+                      {tr("聚焦此事件", "Focus on this incident")}
                     </button>
                     {actionKind && (
                       <button
@@ -856,8 +857,8 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
                         }
                       >
                         {actionKind === "block"
-                          ? "预览来源限制"
-                          : "预览端口限制"}
+                          ? tr("预览来源限制", "Preview source restrictions")
+                          : tr("预览端口限制", "Preview port restrictions")}
                       </button>
                     )}
                   </div>

@@ -1,3 +1,4 @@
+import { tr } from "./language";
 export type ModelProtocol = "openai_chat" | "anthropic" | "openai_responses";
 
 export const protocols: { value: ModelProtocol; label: string }[] = [
@@ -11,14 +12,14 @@ const suffixes: Record<ModelProtocol, string> = {
   openai_responses: "/responses",
 };
 export const protocolLabel = (protocol?: ModelProtocol | "") =>
-  protocols.find((p) => p.value === protocol)?.label || "OpenAI Chat · 旧配置兼容";
+  protocols.find((p) => p.value === protocol)?.label || tr("OpenAI Chat · 旧配置兼容", "OpenAI Chat · Legacy");
 
 function address(value: string) {
   let u: URL;
   try { u = new URL(value.trim()); }
-  catch { throw Error("请填写以 https:// 或 http:// 开头的接口地址"); }
+  catch { throw Error(tr("请填写以 https:// 或 http:// 开头的接口地址", "Enter an endpoint beginning with https:// or http://")); }
   if (!["https:", "http:"].includes(u.protocol) || !u.hostname || u.username || u.password || u.search || u.hash || value.trim().includes("?") || value.trim().includes("#"))
-    throw Error("请填写不含账号、查询串或片段的 HTTP / HTTPS 接口地址");
+    throw Error(tr("请填写不含账号、查询串或片段的 HTTP / HTTPS 接口地址", "Enter an HTTP(S) URL without credentials, query or fragment"));
   return u;
 }
 
@@ -35,14 +36,14 @@ export function requestEndpoint(value: string, protocol?: ModelProtocol | ""): s
   const rawPath = value.trim().replace(/^[a-z][a-z\d+.-]*:\/\/[^/]+/i, "");
   let segments: string[];
   try { segments = rawPath.split("/").map((s) => decodeURIComponent(s)); }
-  catch { throw Error("接口路径的百分号编码无效，请重新粘贴服务商给出的地址"); }
+  catch { throw Error(tr("接口路径的百分号编码无效，请重新粘贴服务商给出的地址", "Invalid percent encoding. Paste the provider URL again.")); }
   if (value.includes("\\") || segments.some((s) => [".", ".."].includes(s)))
-    throw Error("接口路径不能包含点目录或反斜杠，请填写服务商给出的基础地址");
+    throw Error(tr("接口路径不能包含点目录或反斜杠，请填写服务商给出的基础地址", "Dot segments and backslashes are forbidden. Enter the provider base URL."));
   let path = u.pathname.replace(/\/+$/, "");
   const suffix = suffixes[protocol];
-  if (!suffix) throw Error("请选择受支持的接口协议");
+  if (!suffix) throw Error(tr("请选择受支持的接口协议", "Choose a supported protocol"));
   const known = ["/chat/completions", "/responses", "/messages", "/models", "/completions"].find((s) => path.endsWith(s));
-  if (known && known !== suffix) throw Error("完整接口地址与所选协议不一致，请选择对应协议或填写基础地址");
+  if (known && known !== suffix) throw Error(tr("完整接口地址与所选协议不一致，请选择对应协议或填写基础地址", "Endpoint and protocol differ. Select the matching protocol or use the base URL."));
   if (!known) {
     if (protocol === "anthropic" && !path.endsWith("/v1")) path += "/v1";
     else if (protocol !== "anthropic" && !path) path = "/v1";

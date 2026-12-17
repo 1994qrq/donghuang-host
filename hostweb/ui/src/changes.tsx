@@ -1,3 +1,4 @@
+import { tr, labelsForUI } from "./language";
 import { useState } from "react";
 import { useResource } from "./api";
 import {
@@ -29,36 +30,36 @@ type Change = {
   alert_id?: string;
   backup_id?: string;
 };
-const sources: Record<string, string> = {
-  autonomous: "AI 自主执行",
-  confirmed_ai: "AI 建议 · 管理员确认",
-  manual: "管理员操作",
-  rule: "自动防护规则",
-  unknown: "来源未记录",
-};
-const outcomes: Record<string, string> = {
-  applied: "已执行",
-  succeeded: "执行器报告成功",
-  pending: "已提交 · 结果待确认",
-  failed: "执行失败",
-  preflight_rejected: "预检未通过 · 未执行",
-  no_candidate: "当前软件源无可升级候选",
-  not_started: "执行失败 · 未写入",
-  failed_unknown: "执行失败 · 影响待核对",
-  partial: "未完整恢复",
-  restored: "执行器报告已自动恢复",
-  uncertain: "结果待核对",
-};
-const current: Record<string, string> = {
-  configured: "原规则仍在策略中",
-  released: "原规则已解除",
-  expired: "原规则期限已到",
-};
-const tabs = [
-  ["host", "主机处置"],
-  ["repairs", "修复执行"],
-  ["archive", "修复归档"],
-] as const;
+const sources: Record<string, string> = labelsForUI(() => ({
+  autonomous: tr("AI 自主执行", "Autonomous AI"),
+  confirmed_ai: tr("AI 建议 · 管理员确认", "AI proposal · Admin confirmation"),
+  manual: tr("管理员操作", "Administrator"),
+  rule: tr("自动防护规则", "Automatic rule"),
+  unknown: tr("来源未记录", "Origin unknown"),
+}));
+const outcomes: Record<string, string> = labelsForUI(() => ({
+  applied: tr("已执行", "Executed"),
+  succeeded: tr("执行器报告成功", "Executor reported success"),
+  pending: tr("已提交 · 结果待确认", "Submitted · Outcome pending"),
+  failed: tr("执行失败", "Execution failed"),
+  preflight_rejected: tr("预检未通过 · 未执行", "Preflight failed · No action"),
+  no_candidate: tr("当前软件源无可升级候选", "No upgrade candidate in configured repositories"),
+  not_started: tr("执行失败 · 未写入", "Failed · Nothing written"),
+  failed_unknown: tr("执行失败 · 影响待核对", "Failed · Check impact"),
+  partial: tr("未完整恢复", "Partial recovery"),
+  restored: tr("执行器报告已自动恢复", "Executor reports automatic recovery"),
+  uncertain: tr("结果待核对", "Result unverified"),
+}));
+const current: Record<string, string> = labelsForUI(() => ({
+  configured: tr("原规则仍在策略中", "Original rule still configured"),
+  released: tr("原规则已解除", "Original rule removed"),
+  expired: tr("原规则期限已到", "Original rule expired"),
+}));
+const tabs = labelsForUI(() => ([
+  ["host", tr("主机处置", "Host actions")],
+  ["repairs", tr("修复执行", "Repair jobs")],
+  ["archive", tr("修复归档", "Repair archive")],
+] as const));
 
 export function ChangesPage({
   api,
@@ -88,18 +89,18 @@ export function ChangesPage({
   return (
     <div className="fluid-page changes-page">
       <PageTitle
-        title="变更记录"
-        subtitle="查看 AI、管理员和防护规则对这台主机做过什么，以及执行之后发生了什么。"
+        title={tr("变更记录", "Changes")}
+        subtitle={tr("查看 AI、管理员和防护规则对这台主机做过什么，以及执行之后发生了什么。", "Review changes made by AI, administrators and rules, and what happened afterwards.")}
       >
         <button
           className="btn subtle"
           onClick={() => setRefresh((value) => value + 1)}
         >
-          刷新记录
+          {tr("刷新记录", "Refresh records")}
         </button>
       </PageTitle>
       <div className="changes-toolbar">
-        <nav aria-label="变更记录分类">
+        <nav aria-label={tr("变更记录分类", "Change categories")}>
           {tabs.map(([id, name]) => (
             <button
               key={id}
@@ -115,7 +116,7 @@ export function ChangesPage({
         </nav>
         {host && (
           <label>
-            操作来源{" "}
+            {tr("操作来源", "Origin")}{" "}
             <select
               value={origin}
               onChange={(event) => {
@@ -123,8 +124,8 @@ export function ChangesPage({
                 setPage(1);
               }}
             >
-              <option value="">全部来源</option>
-              <option value="ai">全部 AI 相关</option>
+              <option value="">{tr("全部来源", "All sources")}</option>
+              <option value="ai">{tr("全部 AI 相关", "All AI activity")}</option>
               {Object.entries(sources).map(([id, name]) => (
                 <option key={id} value={id}>
                   {name}
@@ -144,17 +145,17 @@ export function ChangesPage({
           }}
         >
           <label>
-            查找处置{" "}
+            {tr("查找处置", "Find action")}{" "}
             <input
               type="search"
               maxLength={100}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="端口、IP、文件路径或回执编号"
+              placeholder={tr("端口、IP、文件路径或回执编号", "Port, IP, path or receipt ID")}
             />
           </label>
           <button className="btn subtle" type="submit">
-            查找
+            {tr("查找", "Search")}
           </button>
           {query && (
             <button
@@ -166,35 +167,35 @@ export function ChangesPage({
                 setPage(1);
               }}
             >
-              清除筛选
+              {tr("清除筛选", "Reset filters")}
             </button>
           )}
         </form>
       )}
       <p className="quiet">
         {host
-          ? "列出最近 500 条处置回执中的系统操作，以及保留告警中的规则封禁。只采纳建议、标记告警或沿用旧规则，不算新变更。"
+          ? tr("列出最近 500 条处置回执中的系统操作，以及保留告警中的规则封禁。只采纳建议、标记告警或沿用旧规则，不算新变更。", "System actions in the last 500 receipts and rule blocks in retained alerts. Recommendations, labels and reused rules are excluded.")
           : section === "archive"
-            ? "按作业编号分批浏览已归档记录；每页只列执行请求。预检和只读观察不列入。"
-            : "按最近登记分批浏览修复作业。失败和未确认的执行也保留；移出近期队列后，可在修复归档中查找。"}
+            ? tr("按作业编号分批浏览已归档记录；每页只列执行请求。预检和只读观察不列入。", "Browse archived requests by job ID. Preflights and read-only observations are excluded.")
+            : tr("按最近登记分批浏览修复作业。失败和未确认的执行也保留；移出近期队列后，可在修复归档中查找。", "Recent jobs include failed and unconfirmed actions. Older jobs move to the archive.")}
       </p>
       <ErrorBox message={error} />
       {data && (
         <p className="quiet">
-          记录读取于 {time(data.captured_at)}
-          。此页不探测服务，也不包含在系统终端或其他工具所做的改动。
+          {tr("记录读取于 ", "Read at ")}{time(data.captured_at)}
+          {tr("。此页不探测服务，也不包含在系统终端或其他工具所做的改动。", ". No service probes or changes from other tools are included.")}
         </p>
       )}
-      {!data && !error && loading && <p role="status">正在读取变更记录…</p>}
+      {!data && !error && loading && <p role="status">{tr("正在读取变更记录…", "Loading changes…")}</p>}
       {data && !data.items.length && (
         <Empty
           title={
-            host ? "没有符合条件的主机处置记录" : "这一批中没有修复执行记录"
+            host ? tr("没有符合条件的主机处置记录", "No matching host actions") : tr("这一批中没有修复执行记录", "No repair executions in this batch")
           }
           detail={
             host
-              ? "可切换操作来源，或查看修复执行。"
-              : "预检不会改变系统。如果还有其他批次，可以继续翻页。"
+              ? tr("可切换操作来源，或查看修复执行。", "Change the origin filter or view repair jobs.")
+              : tr("预检不会改变系统。如果还有其他批次，可以继续翻页。", "Preflights make no changes. Continue to the next batch if available.")
           }
         />
       )}
@@ -208,18 +209,18 @@ export function ChangesPage({
                 <div>
                   <small>
                     {item.origin === "rule"
-                      ? "告警记录 "
+                      ? tr("告警记录 ", "Alert record")
                       : repair
-                        ? "作业登记 "
-                        : "处置登记 "}
+                        ? tr("作业登记 ", "Job record")
+                        : tr("处置登记 ", "Action record")}
                     {time(item.time)} ·{" "}
                     {sources[item.origin] || sources.unknown}
                   </small>
                   <h2>
                     {repair
                       ? item.kind === "unreadable"
-                        ? "作业待核对"
-                        : "修复执行"
+                        ? tr("作业待核对", "Job pending review")
+                        : tr("修复执行", "Repair jobs")
                       : actionNames[item.kind] || item.kind}{" "}
                     <span>{item.target}</span>
                   </h2>
@@ -233,40 +234,40 @@ export function ChangesPage({
                         : "medium"
                   }
                 >
-                  {outcomes[item.result] || "结果待核对"}
+                  {outcomes[item.result] || tr("结果待核对", "Result unverified")}
                 </Pill>
               </div>
               {item.current ? (
                 <p>
-                  <strong>当前记录：</strong>
-                  {current[item.current] || "待核对"}
+                  <strong>{tr("当前记录：", "Current record: ")}</strong>
+                  {current[item.current] || tr("待核对", "Review needed")}
                   {item.current === "configured" &&
-                    "；未据此验证公网拦截效果。"}
+                    tr("；未据此验证公网拦截效果。", ". External blocking effectiveness unverified.")}
                 </p>
               ) : (
                 success && (
                   <p className="quiet">
-                    这是当时的执行结果，未复核对象的当前状态。
+                    {tr("这是当时的执行结果，未复核对象的当前状态。", "Historical result only. Current state has not been verified.")}
                   </p>
                 )
               )}
               {item.detail && <p>{item.detail}</p>}
               <details>
-                <summary>查看依据与回执</summary>
+                <summary>{tr("查看依据与回执", "View evidence and receipt")}</summary>
                 <dl>
-                  <dt>{repair ? "作业编号" : "记录编号"}</dt>
+                  <dt>{repair ? tr("作业编号", "Job ID") : tr("记录编号", "Record ID")}</dt>
                   <dd>
                     <code>{item.id}</code>
                   </dd>
                   {item.receipt?.reason && (
                     <>
-                      <dt>处置原因</dt>
+                      <dt>{tr("处置原因", "Reason")}</dt>
                       <dd>{item.receipt.reason}</dd>
                     </>
                   )}
                   {item.related_receipt && (
                     <>
-                      <dt>关联回执</dt>
+                      <dt>{tr("关联回执", "Related receipt")}</dt>
                       <dd>
                         <code>{item.related_receipt}</code>
                       </dd>
@@ -274,7 +275,7 @@ export function ChangesPage({
                   )}
                   {item.backup_id && (
                     <>
-                      <dt>备份编号</dt>
+                      <dt>{tr("备份编号", "Backup ID")}</dt>
                       <dd>
                         <code>{item.backup_id}</code>
                       </dd>
@@ -283,7 +284,7 @@ export function ChangesPage({
                 </dl>
                 {item.receipt && (
                   <details>
-                    <summary>原始处置回执</summary>
+                    <summary>{tr("原始处置回执", "Raw action receipt")}</summary>
                     <pre>{JSON.stringify(item.receipt, null, 2)}</pre>
                   </details>
                 )}
@@ -294,7 +295,7 @@ export function ChangesPage({
                     className="link-btn"
                     href={`#chat/${encodeURIComponent(item.conversation_id)}`}
                   >
-                    原 AI 对话 →
+                    {tr("原 AI 对话 →", "Original AI chat →")}
                   </a>
                 )}
                 {item.alert_id && (
@@ -302,7 +303,7 @@ export function ChangesPage({
                     className="link-btn"
                     onClick={() => openAlert(item.alert_id!)}
                   >
-                    关联告警 →
+                    {tr("关联告警 →", "Related alert →")}
                   </button>
                 )}
                 {repair && (
@@ -310,7 +311,7 @@ export function ChangesPage({
                     className="link-btn"
                     href={`#repairs/${encodeURIComponent(item.id)}?from=${section}`}
                   >
-                    查看作业、备份与恢复条件 →
+                    {tr("查看作业、备份与恢复条件 →", "View job, backup and recovery requirements →")}
                   </a>
                 )}
                 {item.recovery && !error && (
@@ -318,7 +319,7 @@ export function ChangesPage({
                     className="btn subtle"
                     onClick={() => act(item.recovery!)}
                   >
-                    预览解除原规则
+                    {tr("预览解除原规则", "Preview removal of original rule")}
                   </button>
                 )}
               </div>
@@ -337,9 +338,9 @@ export function ChangesPage({
         ) : (
           <div className="pager">
             <span>
-              作业批次 {page} /{" "}
-              {Math.max(1, Math.ceil(data.total / data.limit))} · 本批{" "}
-              {data.items.length} 条执行或待核对记录
+              {tr("作业批次 ", "Job batch")}{page} /{" "}
+              {Math.max(1, Math.ceil(data.total / data.limit))}{tr(" · 本批", "· This batch: ")}{" "}
+              {data.items.length}{tr(" 条执行或待核对记录", " actions or pending checks")}
             </span>
             <div>
               <button
@@ -347,14 +348,14 @@ export function ChangesPage({
                 disabled={page <= 1}
                 onClick={() => setPage(page - 1)}
               >
-                上一批
+                {tr("上一批", "Previous batch")}
               </button>
               <button
                 className="btn subtle"
                 disabled={page * data.limit >= data.total}
                 onClick={() => setPage(page + 1)}
               >
-                下一批
+                {tr("下一批", "Next batch")}
               </button>
             </div>
           </div>

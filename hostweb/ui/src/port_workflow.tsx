@@ -1,3 +1,4 @@
+import { tr } from "./language";
 import { useState } from "react";
 import { useResource } from "./api";
 import type { API } from "./api";
@@ -47,18 +48,18 @@ export function PortInputs({
   return (
     <>
       <label>
-        查找监听服务
+        {tr("查找监听服务", "Find listening service")}
         <input
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
             setPage(1);
           }}
-          placeholder="服务名称或端口"
+          placeholder={tr("服务名称或端口", "Service or port")}
         />
       </label>
       <label>
-        目标监听资产
+        {tr("目标监听资产", "Target listener")}
         <select
           required
           value={form.asset_id || ""}
@@ -70,10 +71,10 @@ export function PortInputs({
             })
           }
         >
-          <option value="">请选择服务</option>
+          <option value="">{tr("请选择服务", "Select a service")}</option>
           {form.asset_id && !items.some((a) => a.id === form.asset_id) && (
             <option value={form.asset_id}>
-              已选告警关联资产（预览时重新核验）
+              {tr("已选告警关联资产（预览时重新核验）", "Asset linked to alert (rechecked at preview)")}
             </option>
           )}
           {items.map((a) => (
@@ -92,23 +93,23 @@ export function PortInputs({
             disabled={page <= 1}
             onClick={() => setPage(page - 1)}
           >
-            上一页
+            {tr("上一页", "Previous")}
           </button>
-          <span>第 {page} 页</span>
+          <span>{tr("第 ", "Page ")}{page}{tr(" 页", " ")}</span>
           <button
             type="button"
             className="btn subtle"
             disabled={page * 100 >= (data?.total || 0)}
             onClick={() => setPage(page + 1)}
           >
-            下一页
+            {tr("下一页", "Next")}
           </button>
         </div>
       )}
       <label>
         {form.kind === "limit_rate"
-          ? "豁免来源（不受限速，IP / CIDR，一行一项）"
-          : "额外允许来源（IP / CIDR，一行一项）"}
+          ? tr("豁免来源（不受限速，IP / CIDR，一行一项）", "Exempt from rate limit (IP / CIDR per line)")
+          : tr("额外允许来源（IP / CIDR，一行一项）", "Additional allowed sources (IP / CIDR per line)")}
         <textarea
           className="mono"
           value={allow}
@@ -121,8 +122,8 @@ export function PortInputs({
           }}
           placeholder={
             form.kind === "limit_rate"
-              ? "留空则只有管理来源与回环连接不受限速"
-              : "留空则只保留管理来源与回环连接"
+              ? tr("留空则只有管理来源与回环连接不受限速", "Leave blank to exempt only management and loopback sources")
+              : tr("留空则只保留管理来源与回环连接", "Leave blank to allow only management and loopback sources")
           }
         />
       </label>
@@ -134,36 +135,36 @@ export function PortImpact({ preview: p }: { preview: Preview }) {
   return (
     <>
       <p>
-        <strong>目标：</strong>
+        <strong>{tr("目标：", "Target: ")}</strong>
         {p.protocol?.toUpperCase()} / {p.port}
       </p>
       <p>
-        <strong>优先放行：</strong>本机回环，以及管理白名单中的来源：
-        {p.protected_sources?.join("、") || "无额外管理地址"}。即使从公网连接，命中管理白名单也不会被这条策略拦截。
+        <strong>{tr("优先放行：", "Always allowed: ")}</strong>{tr("本机回环，以及管理白名单中的来源：", "Loopback and management allowlist: ")}
+        {p.protected_sources?.join("、") || tr("无额外管理地址", "No additional management addresses")}{tr("。即使从公网连接，命中管理白名单也不会被这条策略拦截。", ". Allowlisted management sources are exempt even over the Internet.")}
       </p>
-      <p>范围仅限进入宿主机这个协议和端口的流量；其他端口、Docker 转发和云安全组不在这条规则内。</p>
+      <p>{tr("范围仅限进入宿主机这个协议和端口的流量；其他端口、Docker 转发和云安全组不在这条规则内。", "Only incoming host traffic for this protocol and port. Other ports, Docker forwarding and cloud security groups are unchanged.")}</p>
       {p.rate_per_second ? (
         <p>
-          <strong>限速：</strong>每个来源新连接 {p.rate_per_second} 次/秒
+          <strong>{tr("限速：", "Rate limit: ")}</strong>{tr("每个来源新连接 ", "New connections per source: ")}{p.rate_per_second}{tr(" 次/秒", "/s")}
         </p>
       ) : null}
       <p>
-        <strong>{p.rate_per_second ? "豁免来源：" : "额外允许："}</strong>
-        {p.allowed_sources?.join("、") || "无"}
+        <strong>{p.rate_per_second ? tr("豁免来源：", "Exempt: ") : tr("额外允许：", "Also allowed: ")}</strong>
+        {p.allowed_sources?.join("、") || tr("无", "None")}
       </p>
       <p>
-        <strong>{p.permanent ? "有效期：" : "自动恢复："}</strong>
-        {p.kind === "release_port" ? "立即解除当前策略" : p.permanent ? "直到管理员手动解除，不自动到期" : `${p.ttl_seconds} 秒后`}
+        <strong>{p.permanent ? tr("有效期：", "Duration: ") : tr("自动恢复：", "Automatic recovery: ")}</strong>
+        {p.kind === "release_port" ? tr("立即解除当前策略", "Remove policy now") : p.permanent ? tr("直到管理员手动解除，不自动到期", "Until removed by an administrator") : tr("{0} 秒后", "After {0}s", p.ttl_seconds)}
       </p>
-      <h4>最近访问与当前连接</h4>
+      <h4>{tr("最近访问与当前连接", "Recent access and current connections")}</h4>
       {p.recent_clients?.length ? (
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>来源</th>
-                <th>访问 / 连接</th>
-                <th>预计影响</th>
+                <th>{tr("来源", "Source")}</th>
+                <th>{tr("访问 / 连接", "Access / connections")}</th>
+                <th>{tr("预计影响", "Expected impact")}</th>
               </tr>
             </thead>
             <tbody>
@@ -176,10 +177,10 @@ export function PortImpact({ preview: p }: { preview: Preview }) {
                   <td>
                     <Pill level={c.allowed ? "success" : "high"}>
                       {c.protected
-                        ? "管理保护"
+                        ? tr("管理保护", "Management exemption")
                         : c.allowed
-                          ? "允许"
-                          : "将被限制"}
+                          ? tr("允许", "Allowed")
+                          : tr("将被限制", "Will be restricted")}
                     </Pill>
                   </td>
                 </tr>
@@ -189,7 +190,7 @@ export function PortImpact({ preview: p }: { preview: Preview }) {
         </div>
       ) : (
         <p className="muted">
-          当前没有可展示的来源记录；仍可能影响未观测到的客户端。
+          {tr("当前没有可展示的来源记录；仍可能影响未观测到的客户端。", "No sources to display. Unobserved clients may still be affected.")}
         </p>
       )}
     </>
@@ -213,22 +214,22 @@ export function RestrictionRows({
               {p.protocol.toUpperCase()} / {p.port}
               <Pill level={p.mode === "rate_limit" ? "medium" : "info"}>
                 {p.mode === "rate_limit"
-                  ? `限速 ${p.rate_per_second} 次/秒`
-                  : "仅允许指定来源"}
+                  ? tr("限速 {0} 次/秒", "Limit {0}/s", p.rate_per_second)
+                  : tr("仅允许指定来源", "Specified sources only")}
               </Pill>
             </strong>
             <small>
-              {p.mode === "rate_limit" ? "豁免" : "额外允许"}：
-              {p.allowed_sources.join("、") || "无"}
+              {p.mode === "rate_limit" ? tr("豁免", "Exempt") : tr("额外允许", "Also allowed")}：
+              {p.allowed_sources.join("、") || tr("无", "None")}
             </small>
-            <small>本机回环和管理白名单优先放行；白名单电脑从公网也能连接。</small>
+            <small>{tr("本机回环和管理白名单优先放行；白名单电脑从公网也能连接。", "Loopback and management addresses have priority, including over the Internet.")}</small>
             <details>
-              <summary>{p.mode === "rate_limit" ? "哪些来源免于限速？" : "哪些来源可以连接？"}</summary>
-              <p>管理白名单：{p.management_sources ? p.management_sources.join("、") || "未配置" : "此快照未记录"}。按服务器实际看到的来源地址匹配。<a className="link-btn" href="#allowlist">管理 IP 白名单 →</a></p>
-              <p>这条策略只管宿主机 {p.protocol.toUpperCase()} / {p.port}，不改变其他端口、SSH 隧道内的本机连接、Docker 转发或云安全组。规则已登记不等于已从外网复测。</p>
+              <summary>{p.mode === "rate_limit" ? tr("哪些来源免于限速？", "Which sources are exempt?") : tr("哪些来源可以连接？", "Which sources can connect?")}</summary>
+              <p>{tr("管理白名单：", "Management allowlist: ")}{p.management_sources ? p.management_sources.join("、") || tr("未配置", "Not configured") : tr("此快照未记录", "Absent from snapshot")}{tr("。按服务器实际看到的来源地址匹配。", ". Matches the source address seen by the server.")}<a className="link-btn" href="#allowlist">{tr("管理 IP 白名单 →", "Manage IP allowlist →")}</a></p>
+              <p>{tr("这条策略只管宿主机 ", "This policy covers only host ")}{p.protocol.toUpperCase()} / {p.port}{tr("，不改变其他端口、SSH 隧道内的本机连接、Docker 转发或云安全组。规则已登记不等于已从外网复测。", ". Other ports, local SSH tunnel traffic, Docker forwarding and cloud security groups are unchanged. Registration does not confirm external enforcement.")}</p>
             </details>
           </div>
-          {p.permanent ? <span className="mono">直到手动解除</span> : <Countdown expires={p.expires} now={now} />}
+          {p.permanent ? <span className="mono">{tr("直到手动解除", "Until manually removed")}</span> : <Countdown expires={p.expires} now={now} />}
           <button
             className="btn subtle"
             onClick={() =>
@@ -239,15 +240,15 @@ export function RestrictionRows({
               })
             }
           >
-            解除策略
+            {tr("解除策略", "Remove policy")}
           </button>
         </div>
       ))}
     </div>
   ) : (
     <Empty
-      title="没有生效中的端口策略"
-      detail="选择服务、核对访问影响后，可限制允许访问的来源并选择有效期，或临时限制每个来源的新连接速率。"
+      title={tr("没有生效中的端口策略", "No active port policies")}
+      detail={tr("选择服务、核对访问影响后，可限制允许访问的来源并选择有效期，或临时限制每个来源的新连接速率。", "Select a service and review impact, then choose allowed sources and duration or temporarily limit new connections per source.")}
     />
   );
 }
@@ -261,17 +262,17 @@ export function CorrelationEvidence({
   const c = data.correlation;
   if (!c?.assets?.length && !c?.at_event?.length) {
     if (!c || data.alert.asset_ids?.length || !["web_probe", "web_login_failure", "web_error_burst"].includes(data.alert.kind)) return null;
-    return <section className="evidence-summary"><h3>监听端口待确认</h3><p>这条访问日志没有唯一匹配的监听资产。要关联具体漏洞，可在设置中核对日志与监听资产的映射。</p></section>;
+    return <section className="evidence-summary"><h3>{tr("监听端口待确认", "Listener uncertain")}</h3><p>{tr("这条访问日志没有唯一匹配的监听资产。要关联具体漏洞，可在设置中核对日志与监听资产的映射。", "Access log does not map to a unique listener. Check listener mappings in settings to link specific vulnerabilities.")}</p></section>;
   }
   const exempt = data.alert.action === "protected" || data.source_protection?.protected === true;
   const status: Record<string, string> = {
-    affected: "受影响",
-    suspected: "疑似受影响",
-    unknown: "待核验",
+    affected: tr("受影响", "Affected"),
+    suspected: tr("疑似受影响", "Possibly affected"),
+    unknown: tr("待核验", "Pending verification"),
   };
   return (
     <section className="evidence-summary">
-      <h3>来源 → 服务 → 版本风险</h3>
+      <h3>{tr("来源 → 服务 → 版本风险", "Source → Service → Version risk")}</h3>
       <p className="mono">
         {sourceName(data.alert.source)}
       </p>
@@ -282,7 +283,7 @@ export function CorrelationEvidence({
           </strong>
           <p className="mono">{a.address}</p>
           {a.current === false && (
-            <small>事件时资产 · 当前已不在监听清单</small>
+            <small>{tr("事件时资产 · 当前已不在监听清单", "Historical asset · No longer listening")}</small>
           )}
           {!exempt && a.current !== false &&
             a.bind_scope !== "loopback" &&
@@ -297,7 +298,7 @@ export function CorrelationEvidence({
                   })
                 }
               >
-                预览端口来源限制
+                {tr("预览端口来源限制", "Preview port access")}
               </button>
             )}
           {!exempt && a.current !== false &&
@@ -316,14 +317,14 @@ export function CorrelationEvidence({
                   })
                 }
               >
-                预览按来源限速
+                {tr("预览按来源限速", "Preview per-source rate limit")}
               </button>
             )}
         </div>
       ))}
       {c.at_event?.length > 0 && (
         <>
-          <h4>告警发生时的漏洞证据</h4>
+          <h4>{tr("告警发生时的漏洞证据", "Vulnerability evidence at alert time")}</h4>
           {c.at_event.map((f) => (
             <div key={f.finding_id} className="receipt">
               <strong>
@@ -333,7 +334,7 @@ export function CorrelationEvidence({
                 {status[f.status] || f.status} · {f.installed_version}
               </p>
               <small>
-                {f.reason} · 判断于 {time(f.assessed_at)}
+                {f.reason}{tr(" · 判断于 ", "· Assessed ")}{time(f.assessed_at)}
               </small>
             </div>
           ))}

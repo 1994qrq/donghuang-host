@@ -4,6 +4,8 @@
 
 [Preflight](#before-installing) · [Local build](#install-a-local-build) · [Signed releases](#verify-a-signed-release-offline) · [First sign-in](#first-sign-in) · [Grants](#review-and-revoke-grants) · [Recovery](#upgrade-recover-and-uninstall)
 
+Use the [digest-pinned installer](../../README.md#install-on-linux). The reviewed `bootstrap.sh` binds `1994qrq/donghuang-releases`. Verify the stable channel with `sudo bash deploy/linux/bootstrap.sh --check`. Console checks may stage a package. Installation requires separate confirmation.
+
 ## Before installing
 
 Run `bash deploy/linux/bootstrap.sh --doctor` from the checkout, or `bash bootstrap.sh --doctor` in a verified package directory. This check requires neither root nor network access. Exit codes: `0` basic requirements met, `2` incompatible platform, `3` missing dependencies. It cannot prove that network rules load or all sensors work.

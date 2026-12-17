@@ -8,9 +8,19 @@ New installations **observe by default**. Detection and rule-based blocking work
 
 [Website](https://safe.anyroute.top/en/) · [Browser replay](https://safe.anyroute.top/en/#replay) · [Install command](https://safe.anyroute.top/en/#install)
 
+## Install on Linux
+
+Run in Bash on the target host. The command checks the installer digest. The installer verifies the signed manifest, architecture and package files. Requires root access and installs system services, privileged helpers and network rules. Starts in observe mode with a loopback-only console.
+
+```bash
+(set -eu; f=$(mktemp); trap 'rm -f -- "$f"' EXIT; curl -qfsS --proto '=https' https://safe.anyroute.top/install.sh -o "$f"; echo "664fadc85b63da30d5e09ee3e660ecc0a47c4c6c863ac9573c1a06c3d2a9b875  $f" | sha256sum -c -; if [ "$(id -u)" = 0 ]; then bash "$f"; else sudo bash "$f"; fi)
+```
+
+For amd64 / arm64. Review the [requirements](deploy/linux/README.md) and [release files](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.0). Check for updates in the version menu and confirm before installing. Use the same command to migrate `v0.2.0-local.1` to the signed channel.
+
 ## Fresh install from source
 
-Use Linux with systemd 235+, Bash, Git, Go 1.26.12, Python 3.10+ and nftables. Keep a recovery login available and review the [platform and recovery guide](deploy/linux/README.md). The website offers a one-line command pinned to a commit. From a clean, trusted clone you can also run:
+Use Linux with systemd 235+, Bash, Git, Go 1.26.12, Python 3.10+ and nftables. Keep a recovery login available and review the [platform and recovery guide](deploy/linux/README.md). From a clean, trusted clone you can also run:
 
 ```bash
 bash scripts/install-from-source.sh
@@ -30,7 +40,7 @@ python3 -I -B scripts/demo.py
 
 Open `http://127.0.0.1:18883` after startup. In a second trusted terminal, read the temporary token file named by the demo. Enter the token in **管理令牌**, then select **进入控制台**. Never put it in the URL. Press `Ctrl+C` in the original terminal to stop the demo and remove its temporary state.
 
-The **console is in Simplified Chinese**. The [bilingual console map](docs/CONSOLE.md) pairs the labels you see with the actions to take. If the demo runs on another host, use [SSH forwarding](deploy/linux/README.md#first-sign-in) with port `18883` at both ends.
+Switch between **English and Simplified Chinese** at sign-in or in the top bar. Evidence, server messages and AI replies retain their original language. The [bilingual console map](docs/CONSOLE.md) pairs the labels you see with the actions to take. If the demo runs on another host, use [SSH forwarding](deploy/linux/README.md#first-sign-in) with port `18883` at both ends.
 
 ### Follow one sign-in
 

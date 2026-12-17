@@ -1,3 +1,4 @@
+import { tr } from "./language";
 import { useState } from "react";
 import type { API } from "./api";
 import { RequestTimeoutError, useResource } from "./api";
@@ -75,14 +76,14 @@ export function AllowlistPage({
       const entries = current.config.management_allowlist;
       setReceipt(current);
       if (kind === "add" && entries.some((s) => sameSource(s, source))) {
-        setError("这个地址已在 IP 白名单中，无需重复添加。");
+        setError(tr("这个地址已在 IP 白名单中，无需重复添加。", "Already on the IP allowlist."));
         return;
       }
       if (
         kind === "remove" &&
         (index === undefined || entries[index] !== source)
       ) {
-        setError("名单已变化，请在最新列表中重新选择要移除的来源。");
+        setError(tr("名单已变化，请在最新列表中重新选择要移除的来源。", "The allowlist changed. Select the source again from the latest list."));
         return;
       }
       const next = {
@@ -100,7 +101,7 @@ export function AllowlistPage({
     } catch (e) {
       setError(
         e instanceof RequestTimeoutError
-          ? "预览超时，尚未提交修改。请重试。"
+          ? tr("预览超时，尚未提交修改。请重试。", "Preview timed out. No changes submitted. Try again.")
           : (e as Error).message,
       );
       config.retry();
@@ -112,7 +113,7 @@ export function AllowlistPage({
   function done(saved: ConfigSnapshot, kind: Edit["kind"], source: string) {
     setReceipt(saved);
     if (kind === "add") setInput("");
-    setNotice(`${source} 已${kind === "add" ? "加入" : "移出"} IP 白名单。`);
+    setNotice(tr("{0} 已{1} IP 白名单。", "{0} {1} the IP allowlist.", source, kind === "add" ? tr("加入", "added to") : tr("移出", "Remove")));
     refresh();
   }
 
@@ -158,24 +159,24 @@ export function AllowlistPage({
   return (
     <div className="allowlist-page">
       <PageTitle
-        title="IP 白名单"
-        subtitle="按服务器实际看到的来源 IP 匹配，例如办公室或运维跳板机的出口 IP。"
+        title={tr("IP 白名单", "IP allowlist")}
+        subtitle={tr("按服务器实际看到的来源 IP 匹配，例如办公室或运维跳板机的出口 IP。", "Use the source IP observed on the server, such as your office or bastion egress address.")}
       />
-      <p className="quiet">白名单来源不受东皇钟的封 IP、入站端口来源限制和限速影响。传感器仍会记录能识别的探测，可在告警详情查看证据。白名单不会修复服务漏洞，也不改变云安全组或其他防火墙的规则。</p>
-      {readOnly && <p className="quiet">离线回放：仅可查看已保存的名单。</p>}
+      <p className="quiet">{tr("白名单来源不受东皇钟的封 IP、入站端口来源限制和限速影响。传感器仍会记录能识别的探测，可在告警详情查看证据。白名单不会修复服务漏洞，也不改变云安全组或其他防火墙的规则。", "Allowlisted sources bypass Donghuang IP blocks, inbound port restrictions and rate limits. Recognised probes are still logged. This does not fix vulnerabilities or modify security groups or other firewalls.")}</p>
+      {readOnly && <p className="quiet">{tr("离线回放：仅可查看已保存的名单。", "Read-only replay. Only saved entries are available.")}</p>}
       <ErrorBox message={config.error} />
       {!sources ? (
         <p className="quiet" role="status">
-          {config.error ? "未能读取 IP 白名单。" : "正在读取 IP 白名单…"}{" "}
+          {config.error ? tr("未能读取 IP 白名单。", "Cannot read the IP allowlist.") : tr("正在读取 IP 白名单…", "Loading IP allowlist…")}{" "}
           {config.error && (
             <button className="btn subtle" onClick={config.retry}>
-              重新读取
+              {tr("重新读取", "Reload")}
             </button>
           )}
         </p>
       ) : (
         <>
-          <Panel title="添加管理来源">
+          <Panel title={tr("添加管理来源", "Add management source")}>
             <form
               className="panel-body"
               onSubmit={(e) => {
@@ -183,7 +184,7 @@ export function AllowlistPage({
                 void prepare("add", input);
               }}
             >
-              <label htmlFor="allowlist-source">IP 地址或网段</label>
+              <label htmlFor="allowlist-source">{tr("IP 地址或网段", "IP address or network")}</label>
               <div className="allowlist-entry">
                 <input
                   id="allowlist-source"
@@ -205,23 +206,21 @@ export function AllowlistPage({
                   className="btn primary"
                   disabled={!canEdit || !input.trim()}
                 >
-                  {working === "preview" ? "正在预览…" : "预览添加"}
+                  {working === "preview" ? tr("正在预览…", "Previewing…") : tr("预览添加", "Preview addition")}
                 </button>
               </div>
               <p className="help" id="allowlist-help">
-                单个 IPv4 或 IPv6 地址可直接填写；整个网段请用 CIDR，例如
-                192.0.2.0/24。加入名单不会授予控制台登录权限。
+                {tr("单个 IPv4 或 IPv6 地址可直接填写；整个网段请用 CIDR，例如 192.0.2.0/24。加入名单不会授予控制台登录权限。", "Enter one IPv4 or IPv6 address or a CIDR such as 192.0.2.0/24. This does not grant console access.")}
               </p>
             </form>
           </Panel>
           <ErrorBox message={error} />
           {shrink && (
             <div className="shrink-confirm" role="alert">
-              <strong>这一步会把一个管理地址锁在端口限制之外</strong>
+              <strong>{tr("这一步会把一个管理地址锁在端口限制之外", "A management address will lose access to a restricted port")}</strong>
               <p>{shrink.message}</p>
               <p className="quiet">
-                如果 {shrink.source} 已经是旧地址（比如换了办公室或换了云主机），可以确认移除；
-                如果这台机器还要用它管理服务，请先去防护页回滚对应的端口限制。
+                {tr("如果 ", "If ")}{shrink.source}{tr(" 已经是旧地址（比如换了办公室或换了云主机），可以确认移除； 如果这台机器还要用它管理服务，请先去防护页回滚对应的端口限制。", " is obsolete, confirm removal. If it is still needed, remove the relevant port restriction under Protection first.")}
               </p>
               <div className="shrink-actions">
                 <button
@@ -229,17 +228,17 @@ export function AllowlistPage({
                   disabled={!!working}
                   onClick={() => (location.hash = "protect")}
                 >
-                  去回滚端口限制
+                  {tr("去回滚端口限制", "Review port restrictions")}
                 </button>
                 <button
                   className="btn subtle"
                   disabled={!!working}
                   onClick={() => void confirmShrink()}
                 >
-                  {working === "save" ? "正在保存…" : "这是旧地址，仍然移除"}
+                  {working === "save" ? tr("正在保存…", "Saving…") : tr("这是旧地址，仍然移除", "Remove obsolete address")}
                 </button>
                 <button className="btn ghost" onClick={() => setShrink(undefined)}>
-                  先不改
+                  {tr("先不改", "Keep unchanged")}
                 </button>
               </div>
             </div>
@@ -250,8 +249,8 @@ export function AllowlistPage({
             </p>
           )}
           <Panel
-            title={config.error ? "上次读取的管理来源" : "已保存的管理来源"}
-            action={<span className="muted">{sources.length} 项</span>}
+            title={config.error ? tr("上次读取的管理来源", "Last known management sources") : tr("已保存的管理来源", "Saved management sources")}
+            action={<span className="muted">{sources.length}{tr(" 项", " entries")}</span>}
           >
             {sources.length ? (
               <ul className="allowlist-rows">
@@ -262,28 +261,28 @@ export function AllowlistPage({
                       <small>
                         {s.includes(":") ? "IPv6" : "IPv4"} ·{" "}
                         {s.endsWith(s.includes(":") ? "/128" : "/32")
-                          ? "单个地址"
-                          : "网段"}
+                          ? tr("单个地址", "Single IP")
+                          : tr("网段", "Network")}
                       </small>
                     </div>
                     <button
                       type="button"
                       className="btn subtle"
-                      aria-label={`移除 ${s}`}
+                      aria-label={tr("移除 {0}", "Remove {0}", s)}
                       disabled={!canEdit}
                       onClick={() => void prepare("remove", s, i)}
                     >
-                      移除
+                      {tr("移除", "Remove")}
                     </button>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="quiet">尚未添加自定义管理来源。</p>
+              <p className="quiet">{tr("尚未添加自定义管理来源。", "No custom management sources.")}</p>
             )}
             {config.error && (
               <button className="btn subtle" onClick={config.retry}>
-                重新读取
+                {tr("重新读取", "Reload")}
               </button>
             )}
           </Panel>
@@ -295,37 +294,37 @@ export function AllowlistPage({
           if (!v && !working) setEdit(undefined);
         }}
         title={
-          edit?.kind === "remove" ? "确认移出 IP 白名单" : "确认加入 IP 白名单"
+          edit?.kind === "remove" ? tr("确认移出 IP 白名单", "Confirm removal from IP allowlist") : tr("确认加入 IP 白名单", "Confirm addition to IP allowlist")
         }
-        description="预览不会修改规则，确认后才应用到当前主机。"
+        description={tr("预览不会修改规则，确认后才应用到当前主机。", "Preview leaves rules unchanged. Confirm to apply on this host.")}
       >
         {edit && (
           <div className="dialog-body">
             <p>
-              {edit.kind === "add" ? "加入" : "移除"}：
+              {edit.kind === "add" ? tr("加入", "added to") : tr("移除", "Remove")}：
               <strong className="mono">{edit.source}</strong>
             </p>
             <p>
               {edit.kind === "add"
-                ? "匹配此地址或网段的来源将免于东皇钟的封 IP、入站端口来源限制和限速。可识别的探测仍会留证。"
-                : "移除本身不会封禁地址。仍命中其他白名单网段的来源会继续受到保护。"}
+                ? tr("匹配此地址或网段的来源将免于东皇钟的封 IP、入站端口来源限制和限速。可识别的探测仍会留证。", "Matching sources bypass IP blocks, port restrictions and rate limits. Recognisable probes are still recorded.")
+                : tr("移除本身不会封禁地址。仍命中其他白名单网段的来源会继续受到保护。", "Removal does not block the address. Other matching allowlist ranges still protect it.")}
             </p>
             <p>
-              将撤销的现有来源封禁：
-              {edit.preview.withdrawn_sources.join("、") || "无"}
+              {tr("将撤销的现有来源封禁：", "Existing blocks to remove: ")}
+              {edit.preview.withdrawn_sources.join("、") || tr("无", "None")}
             </p>
             <details>
               <summary>
-                变更后的名单（{edit.preview.next.management_allowlist.length}{" "}
-                项）
+                {tr("变更后的名单（", "Updated allowlist (")}{edit.preview.next.management_allowlist.length}{" "}
+                {tr("项）", " entries)")}
               </summary>
               <p className="mono">
                 {edit.preview.next.management_allowlist.join("、") ||
-                  "无自定义管理来源"}
+                  tr("无自定义管理来源", "No custom management sources")}
               </p>
             </details>
             {snapshot?.revision !== edit.preview.revision && (
-              <ErrorBox message="配置已变化，请返回后重新预览。" />
+              <ErrorBox message={tr("配置已变化，请返回后重新预览。", "Configuration changed. Go back and preview again.")} />
             )}
             <div className="dialog-actions">
               <button
@@ -333,7 +332,7 @@ export function AllowlistPage({
                 disabled={!!working}
                 onClick={() => setEdit(undefined)}
               >
-                返回
+                {tr("返回", "Back")}
               </button>
               <button
                 className="btn primary"
@@ -342,7 +341,7 @@ export function AllowlistPage({
                 }
                 onClick={() => void confirm()}
               >
-                {working === "save" ? "正在应用…" : "确认应用"}
+                {working === "save" ? tr("正在应用…", "Applying…") : tr("确认应用", "Confirm and apply")}
               </button>
             </div>
           </div>

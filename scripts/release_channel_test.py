@@ -24,6 +24,19 @@ def load(name):
 
 
 class Channel(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('bash'), 'Bash required')
+    def test_only_public_source_baseline_can_migrate_to_signed_stable(self):
+        program = '''. ./bootstrap.sh
+installed_version_ok v0.1.67
+installed_version_ok v0.2.0-local.1
+if installed_version_ok v0.2.0-local.2 || installed_version_ok v0.2.1-rc.1; then exit 91; fi
+if version_ok v0.2.0-local.1; then exit 92; fi
+installed=v0.2.0-local.1
+if older v0.2.0 "${installed%-local.1}"; then exit 93; fi
+older v0.2.0 v0.2.1
+'''
+        subprocess.run(['bash','-c',program],cwd=LINUX,check=True,timeout=10)
+
     def setUp(self):
         self.store = load('release-store.py')
         temporary = tempfile.TemporaryDirectory()

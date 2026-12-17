@@ -1,3 +1,4 @@
+import { tr, labelsForUI } from "./language";
 import { useEffect, useState } from "react";
 import type { API } from "./api";
 import { useResource } from "./api";
@@ -89,20 +90,20 @@ type View = {
   cases: Case[];
   total: number;
 };
-const labels: Record<string, string> = {
-  investigating: "调查中",
-  submitting: "提交执行",
-  submitted: "执行器处理中",
-  succeeded: "计划验证通过",
-  failed: "未成功",
-  uncertain: "实际状态待核对",
-  needs_review: "需要处理能力或人工核对",
-  no_action: "本轮未执行动作",
-  sampled: "已抽查（未完整覆盖）",
-  stopped: "已停止",
-  not_submitted: "未提交执行",
-  closed_unknown: "按未知结案",
-};
+const labels: Record<string, string> = labelsForUI(() => ({
+  investigating: tr("调查中", "Investigating"),
+  submitting: tr("提交执行", "Submit action"),
+  submitted: tr("执行器处理中", "Executor busy"),
+  succeeded: tr("计划验证通过", "Plan verified"),
+  failed: tr("未成功", "Unsuccessful"),
+  uncertain: tr("实际状态待核对", "Verify actual state"),
+  needs_review: tr("需要处理能力或人工核对", "Needs a capability or manual review"),
+  no_action: tr("本轮未执行动作", "No action taken this round"),
+  sampled: tr("已抽查（未完整覆盖）", "Sampled only"),
+  stopped: tr("已停止", "Stopped"),
+  not_submitted: tr("未提交执行", "Not submitted"),
+  closed_unknown: tr("按未知结案", "Close as unknown"),
+}));
 
 export function AutonomyPanel({
   api,
@@ -195,7 +196,7 @@ export function AutonomyPanel({
       setAccepted(false);
       setLocalRevision((n) => n + 1);
     } catch (e) {
-      setProblem(e instanceof Error ? e.message : "设置失败");
+      setProblem(e instanceof Error ? e.message : tr("设置失败", "Settings failed"));
     } finally {
       setBusy(false);
     }
@@ -210,7 +211,7 @@ export function AutonomyPanel({
       });
       setLocalRevision((n) => n + 1);
     } catch (e) {
-      setProblem(e instanceof Error ? e.message : "记录失败");
+      setProblem(e instanceof Error ? e.message : tr("记录失败", "Record failed"));
     } finally {
       setBusy(false);
     }
@@ -243,7 +244,7 @@ export function AutonomyPanel({
       setUnknownProblem(
         failure instanceof Error
           ? failure.message
-          : "结案结果尚未确认，请核对最新记录。",
+          : tr("结案结果尚未确认，请核对最新记录。", "Closure unconfirmed. Check the latest record."),
       );
       setUnknownAccepted(false);
       // Refresh the authoritative record; never replay an uncertain POST.
@@ -256,19 +257,19 @@ export function AutonomyPanel({
     <section className="section-card form-stack">
       <div className="section-heading">
         <div>
-          <h2>AI 自主防护</h2>
-          <p>按授权范围调查。执行前核对能力和证据，操作结果以回执为准；暂停不会关闭独立紧急停服。</p>
+          <h2>{tr("AI 自主防护", "Autonomous AI protection")}</h2>
+          <p>{tr("按授权范围调查。执行前核对能力和证据，操作结果以回执为准；暂停不会关闭独立紧急停服。", "Investigate within authorised scopes. Verify capabilities and evidence before acting. Review receipts. Pausing does not disable independent emergency stops.")}</p>
         </div>
         <strong>
-          {!data || error || data.error ? "自主状态待核实" : data.control.enabled && data.execution_budget?.allowed === false ? "已授权 · 新自主处置暂缓" : data.effective_enabled
+          {!data || error || data.error ? tr("自主状态待核实", "Autonomy status unknown") : data.control.enabled && data.execution_budget?.allowed === false ? tr("已授权 · 新自主处置暂缓", "Authorised · New actions paused") : data.effective_enabled
             ? hostMode
-              ? "整机自主运行已开启"
-              : "自主运行已开启"
+              ? tr("整机自主运行已开启", "Host-wide autonomy enabled")
+              : tr("自主运行已开启", "Autonomy enabled")
             : data?.control.enabled
-              ? "已暂停：授权或执行器需核对"
+              ? tr("已暂停：授权或执行器需核对", "Paused: review grant or executor")
               : finishing
-                ? "已暂停新任务；已有作业等待收尾回执"
-                : "自主运行未开启"}
+                ? tr("已暂停新任务；已有作业等待收尾回执", "New tasks paused. Waiting for existing receipts.")
+                : tr("自主运行未开启", "Autonomy off")}
         </strong>
       </div>
       <ErrorBox message={problem || error || data?.error || ""} />
@@ -277,12 +278,12 @@ export function AutonomyPanel({
         <p role="status">{data.authorization.warning}</p>
       )}
       <p role="status" aria-live="polite">
-        {error ? "自主状态读取失败，请重新读取。" : data ? data.status || "尚无调度记录" : "读取自主运行状态…"}
+        {error ? tr("自主状态读取失败，请重新读取。", "Cannot read autonomy status. Retry.") : data ? data.status || tr("尚无调度记录", "No scheduling history") : tr("读取自主运行状态…", "Reading autonomy status…")}
       </p>
       {typeof data?.unknown_observation_count === "number" &&
         data.unknown_observation_count > 0 && (
           <p role="status">
-            历史未知作业后台核对 {data.unknown_observation_count} 条
+            {tr("历史未知作业后台核对 ", "Background review of unresolved jobs")}{data.unknown_observation_count}{tr(" 条", " records")}
             {data.unknown_observation_detail
               ? ` · ${data.unknown_observation_detail}`
               : ""}
@@ -302,49 +303,49 @@ export function AutonomyPanel({
           onClick={() => setAuthorizationOpen(true)}
         >
           {data?.authorization.available
-            ? "管理 / 续期自主授权"
-            : "配置授权并开启…"}
+            ? tr("管理 / 续期自主授权", "Manage or renew access")
+            : tr("配置授权并开启…", "Configure and enable…")}
         </button>
         <button
           className="btn subtle"
           onClick={() => setLocalRevision((value) => value + 1)}
         >
-          刷新自主状态
+          {tr("刷新自主状态", "Refresh autonomy")}
         </button>
       </div>
       {data && data.authorization.management?.version !== 1 && (
-        <p>控制台授权需要新版执行器，请先完成主机升级。</p>
+        <p>{tr("控制台授权需要新版执行器，请先完成主机升级。", "Console authorisation requires an updated executor. Upgrade first.")}</p>
       )}
       {!data ? null : !data.authorization.available ? (
         <p>
           {data?.authorization.error}
-          {" "}请先设置并核对授权。整机授权或包含 root 命令的授权只能由服务器管理员在可信终端安装。
+          {" "}{tr("请先设置并核对授权。整机授权或包含 root 命令的授权只能由服务器管理员在可信终端安装。", "Check grants first. Host-wide grants and grants with root commands require a server administrator at a trusted terminal.")}
         </p>
       ) : (
         <>
           <p>
-            root 授权 {policy?.revision} · 有效至{" "}
+            {tr("root 授权 ", "Root grant")}{policy?.revision}{tr(" · 有效至", "· Valid until ")}{" "}
             {policy?.mode === "host_all_in" &&
             policy.ttl_mode === "until_revoked" &&
             policy.expires_at === null
-              ? "撤销时"
+              ? tr("撤销时", "revocation")
               : policy?.expires_at
                 ? time(new Date(policy.expires_at * 1000).toISOString())
                 : "—"}{" "}
-            · 每小时最多 {policy?.max_per_hour ?? "待核实"} 次 / 每天最多{" "}
-            {policy?.max_per_day ?? "待核实"} 次执行
+            {tr("· 每小时最多 ", "· At most ")}{policy?.max_per_hour ?? tr("待核实", "Unverified")}{tr(" 次 / 每天最多", " per hour, up to ")}{" "}
+            {policy?.max_per_day ?? tr("待核实", "Unverified")}{tr(" 次执行", " actions per hour")}
           </p>
           {!!rootCommands && (
             <p>
-              <strong>所选范围包含 {rootCommands} 条固定 root 命令。</strong>
-              开启后会自动执行这些已锁定程序与参数的命令，可能涉及软件升级或业务中断；恢复边界按具体计划记录。
+              <strong>{tr("所选范围包含 ", "Selected scopes contain ")}{rootCommands}{tr(" 条固定 root 命令。", " fixed root commands.")}</strong>
+              {tr("开启后会自动执行这些已锁定程序与参数的命令，可能涉及软件升级或业务中断；恢复边界按具体计划记录。", "These locked programs and arguments run automatically once enabled. They can upgrade software or disrupt services. Check each plan’s recovery limits.")}
             </p>
           )}
           {hostMode ? (
             <section className="section-card form-stack">
-              <strong>调查范围：整台主机，包括以后新增的目标</strong>
+              <strong>{tr("调查范围：整台主机，包括以后新增的目标", "Scope: entire host, including future targets")}</strong>
               <p>
-                后台持续发现并纳入任务，不需要逐项再授权。不能执行、采集不完整或仍未检查的目标会分别保留状态。
+                {tr("后台持续发现并纳入任务，不需要逐项再授权。不能执行、采集不完整或仍未检查的目标会分别保留状态。", "Discovery and queueing continue automatically. Unavailable, partially collected and unchecked targets are tracked separately.")}
               </p>
               <AuthorityCapabilities
                 items={data.authorization.management?.capabilities}
@@ -355,7 +356,7 @@ export function AutonomyPanel({
               className="autonomy-scopes"
               disabled={busy || data.control.enabled}
             >
-              <legend>允许自主处理的业务范围</legend>
+              <legend>{tr("允许自主处理的业务范围", "Authorised application scopes")}</legend>
               {policy?.scopes?.map((scope) => (
                 <div className="section-card" key={scope.id}>
                   <label className="check autonomy-scope-label">
@@ -376,13 +377,13 @@ export function AutonomyPanel({
                     </span>
                   </label>
                   <p>
-                    文件：{scope.edit_paths?.join("、") || "未授权文件修改"}
-                    ；重启：{scope.restart_units?.join("、") || "无"}
-                    ；容器停止：
-                    {scope.containers?.length || 0} 个
+                    {tr("文件：", "Files: ")}{scope.edit_paths?.join("、") || tr("未授权文件修改", "File edits not granted")}
+                    {tr("；重启：", ". Restart: ")}{scope.restart_units?.join("、") || tr("无", "None")}
+                    {tr("；容器停止：", ". Stop containers: ")}
+                    {scope.containers?.length || 0}{tr(" 个", " items")}
                   </p>
                   <details>
-                    <summary>查看命令、验证与业务对照</summary>
+                    <summary>{tr("查看命令、验证与业务对照", "Compare commands, checks and service state")}</summary>
                     <pre className="wrap-anywhere">
                       {JSON.stringify(
                         {
@@ -401,7 +402,7 @@ export function AutonomyPanel({
             </fieldset>
           )}
           <label>
-            定期巡查间隔（分钟）
+            {tr("定期巡查间隔（分钟）", "Scheduled interval (minutes)")}
             <input
               type="number"
               min={5}
@@ -412,7 +413,7 @@ export function AutonomyPanel({
             />
           </label>
           <small>
-            新高风险事件会提前触发调查；同时只运行一件自主任务，模型和执行器各自遵守资源预算。
+            {tr("新高风险事件会提前触发调查；同时只运行一件自主任务，模型和执行器各自遵守资源预算。", "High-risk events can trigger early investigation. One autonomous job runs at a time, subject to separate model and executor budgets.")}
           </small>
         </>
       )}
@@ -425,10 +426,10 @@ export function AutonomyPanel({
             onClick={() => save(false)}
           >
             {!data?.control.enabled && hostActivationPending(data?.activation)
-              ? "取消本次开启"
+              ? tr("取消本次开启", "Cancel activation")
               : hostMode
-                ? "暂停整机自主运行"
-                : "停止自主运行"}
+                ? tr("暂停整机自主运行", "Pause host-wide autonomy")
+                : tr("停止自主运行", "Stop autonomous work")}
           </button>
         ) : (
           <button
@@ -447,32 +448,31 @@ export function AutonomyPanel({
               setConfirm(true);
             }}
           >
-            {hostMode ? "核对并恢复整机自主运行…" : "开启自主运行…"}
+            {hostMode ? tr("核对并恢复整机自主运行…", "Verify and resume host-wide autonomy…") : tr("开启自主运行…", "Enable autonomy…")}
           </button>
         )}
       </div>
       <small>
-        停止后不启动新的修复步骤；已运行命令会完成或超时，当前作业完成验证或恢复。本次修改的文件及已重启的原服务会按恢复条件处理。文件恢复、容器恢复运行和软件降级具有不同边界，按真实回执提供入口。
+        {tr("停止后不启动新的修复步骤；已运行命令会完成或超时，当前作业完成验证或恢复。本次修改的文件及已重启的原服务会按恢复条件处理。文件恢复、容器恢复运行和软件降级具有不同边界，按真实回执提供入口。", "No new repair steps start. Running commands finish or time out. Active jobs finish verification or recovery. Changed files and restarted services follow recovery conditions. File, container and package recovery have different limits. Check each receipt.")}
       </small>
       {(hostMode || data?.activation?.mode === "host_all_in") && (
         <small>
-          暂停或取消开启不会撤销已安装的授权；撤销需在“管理 /
-          续期自主授权”中提交并查看完成回执。
+          {tr("暂停或取消开启不会撤销已安装的授权；撤销需在“管理 / 续期自主授权”中提交并查看完成回执。", "Pausing or cancelling activation leaves grants installed. Use Manage or renew access to revoke and check the receipt.")}
         </small>
       )}
       <button className="link-btn" onClick={() => setHistory(true)}>
-        查看已归档的自主处理记录
+        {tr("查看已归档的自主处理记录", "View archived activity")}
       </button>
       {!!data?.cases.length && (
         <details open>
-          <summary>自主处理记录（最近 {data.cases.length} 条）</summary>
+          <summary>{tr("自主处理记录（最近 ", "Autonomous activity (last ")}{data.cases.length}{tr(" 条）", " records)")}</summary>
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>时间 / 调查起点或范围</th>
-                  <th>状态与结果</th>
-                  <th>证据及复核</th>
+                  <th>{tr("时间 / 调查起点或范围", "Time / trigger or scope")}</th>
+                  <th>{tr("状态与结果", "Status and result")}</th>
+                  <th>{tr("证据及复核", "Evidence and review")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -485,7 +485,7 @@ export function AutonomyPanel({
                       {c.target && (
                         <small>
                           {c.target.kind} ·{" "}
-                          {c.mode === "host_all_in" ? "整机自主" : "按范围自主"}
+                          {c.mode === "host_all_in" ? tr("整机自主", "Host-wide") : tr("按范围自主", "Scoped")}
                         </small>
                       )}
                     </td>
@@ -500,7 +500,7 @@ export function AutonomyPanel({
                           className="link-btn"
                           href={`#chat/${c.conversation_id}`}
                         >
-                          查看 AI 调查
+                          {tr("查看 AI 调查", "View AI investigation")}
                         </a>
                       )}
                       {c.job_id && (
@@ -508,12 +508,12 @@ export function AutonomyPanel({
                           className="link-btn"
                           onClick={() => openReceipt(c.job_id!)}
                         >
-                          实际处置对象 / 执行回执
+                          {tr("实际处置对象 / 执行回执", "Actual target / receipt")}
                         </button>
                       )}
                       {c.operation_kind === "action" && c.receipt && (
                         <details>
-                          <summary>处置回执与恢复边界</summary>
+                          <summary>{tr("处置回执与恢复边界", "Action receipt and recovery limits")}</summary>
                           <pre className="wrap-anywhere">
                             {JSON.stringify(c.receipt, null, 2)}
                           </pre>
@@ -531,18 +531,18 @@ export function AutonomyPanel({
                               setUnknownProblem("");
                             }}
                           >
-                            按未知结案…
+                            {tr("按未知结案…", "Close as unknown…")}
                           </button>
                         )}
                       {c.acknowledged && !c.acknowledged.startsWith("0001") ? (
-                        <small>已阅 {time(c.acknowledged)}</small>
+                        <small>{tr("已阅 ", "Reviewed")}{time(c.acknowledged)}</small>
                       ) : (
                         <button
                           className="btn subtle"
                           disabled={busy}
                           onClick={() => acknowledge(c.id)}
                         >
-                          认同并标记已阅
+                          {tr("认同并标记已阅", "Agree and mark reviewed")}
                         </button>
                       )}
                     </td>
@@ -551,13 +551,13 @@ export function AutonomyPanel({
               </tbody>
             </table>
           </div>
-          <small>“已阅”仅记录管理员复核，不更改执行或验证结果。</small>
+          <small>{tr("“已阅”仅记录管理员复核，不更改执行或验证结果。", "Review records your decision without changing execution or verification results.")}</small>
         </details>
       )}
       {unknownCase && (
         <Modal
-          title="按未知结案，不重放"
-          description="只结束这条记录的等待；不把未知结果记为执行成功。"
+          title={tr("按未知结案，不重放", "Close as unknown without replay")}
+          description={tr("只结束这条记录的等待；不把未知结果记为执行成功。", "Ends the wait for this record only. Unknown is not recorded as success.")}
           open
           onOpenChange={(open) => {
             if (!open && !unknownBusy) setUnknownCase(undefined);
@@ -571,20 +571,19 @@ export function AutonomyPanel({
               · {labels[unknownCase.state] || unknownCase.state}
             </p>
             <p>{unknownCase.detail}</p>
-            {unknownCase.job_id && <small>原作业 {unknownCase.job_id}</small>}
+            {unknownCase.job_id && <small>{tr("原作业 ", "Original job")}{unknownCase.job_id}</small>}
             <p>
-              系统会使这条记录的旧执行请求失效，并保留原作业、回执和备份。此操作不会重试或撤销动作，也不代表已恢复业务。
+              {tr("系统会使这条记录的旧执行请求失效，并保留原作业、回执和备份。此操作不会重试或撤销动作，也不代表已恢复业务。", "The old request expires. The job, receipt and backups remain. No retry or reversal occurs. Recovery is unconfirmed.")}
             </p>
             <p>
-              结案仅解除这条记录的等待，不清除执行器失败账本，也不保证恢复全部执行额度。若仍因失败预算暂停，请在“管理
-              / 续期自主授权”中复核现有失败记录。
+              {tr("结案仅解除这条记录的等待，不清除执行器失败账本，也不保证恢复全部执行额度。若仍因失败预算暂停，请在“管理 / 续期自主授权”中复核现有失败记录。", "Closing this record does not clear failures or restore all capacity. If paused for failures, review the failure history in Manage or renew access.")}
             </p>
             <ErrorBox
               message={
                 unknownProblem ||
                 error ||
                 (!loading && !unknownCurrent
-                  ? "记录状态已经变化，请关闭此窗口并核对最新记录；本次确认不会继续提交。"
+                  ? tr("记录状态已经变化，请关闭此窗口并核对最新记录；本次确认不会继续提交。", "Record changed. Close and check again. Nothing will be submitted.")
                   : "")
               }
             />
@@ -595,7 +594,7 @@ export function AutonomyPanel({
                 disabled={unknownBusy || loading || !unknownCurrent || !!error}
                 onChange={(event) => setUnknownAccepted(event.target.checked)}
               />
-              我已核对现有证据，按未知状态结案，不重放此动作。
+              {tr("我已核对现有证据，按未知状态结案，不重放此动作。", "I reviewed the evidence. Close as unknown without replaying the action.")}
             </label>
             <div className="dialog-actions">
               <button
@@ -603,7 +602,7 @@ export function AutonomyPanel({
                 disabled={unknownBusy}
                 onClick={() => setUnknownCase(undefined)}
               >
-                保留等待
+                {tr("保留等待", "Keep waiting")}
               </button>
               <button
                 className="btn primary"
@@ -617,7 +616,7 @@ export function AutonomyPanel({
                 }
                 onClick={() => void closeUnknown()}
               >
-                {unknownBusy ? "正在记录结案…" : "确认按未知结案"}
+                {unknownBusy ? tr("正在记录结案…", "Recording closure…") : tr("确认按未知结案", "Confirm closure as unknown")}
               </button>
             </div>
           </div>
@@ -625,23 +624,22 @@ export function AutonomyPanel({
       )}
       {confirm && (
         <Modal
-          title="开启授权范围内的自主防护"
-          description="核对本次生效的范围、可能中断的业务和无法撤销的影响。"
+          title={tr("开启授权范围内的自主防护", "Enable autonomous protection within granted scopes")}
+          description={tr("核对本次生效的范围、可能中断的业务和无法撤销的影响。", "Check the scope, possible service disruption and irreversible effects.")}
           open
           onOpenChange={setConfirm}
         >
           <div className="dialog-body form-stack">
             <p>
-              开启范围：<strong>{hostMode ? "整机及新发现的调查目标" : scopes.join("、")}</strong> · 巡查间隔 {interval} 分钟
+              {tr("开启范围：", "Enable for: ")}<strong>{hostMode ? tr("整机及新发现的调查目标", "Entire host and newly discovered targets") : scopes.join("、")}</strong>{tr(" · 巡查间隔 ", "· Interval ")}{interval}{tr(" 分钟", " minutes")}
             </p>
             {hostMode ? <>
-              <p>授权版本 {policy?.revision}。可按证据临时封禁来源、维护已安装的软件包、重启业务服务或停止本机容器，受执行器校验和额度限制。可能中断业务，不能保证降级软件或恢复内存与会话。</p>
-              <p>整机自主不会自动改写文件、撤防、隔离文件或结束进程。独立紧急停服仍以设置页的授权为准。</p>
+              <p>{tr("授权版本 ", "Grant revision")}{policy?.revision}{tr("。可按证据临时封禁来源、维护已安装的软件包、重启业务服务或停止本机容器，受执行器校验和额度限制。可能中断业务，不能保证降级软件或恢复内存与会话。", ". Evidence-based temporary blocks, package maintenance, service restarts and local container stops are subject to checks and quotas. Services may be interrupted. Downgrades, memory and session recovery are not guaranteed.")}</p>
+              <p>{tr("整机自主不会自动改写文件、撤防、隔离文件或结束进程。独立紧急停服仍以设置页的授权为准。", "Host-wide autonomy cannot automatically edit files, lift protections, quarantine files or terminate processes. Emergency stops have separate settings.")}</p>
             </> : <p>
-              AI
-              可以修改这些范围内的文件、运行已授权命令及重启指定服务；命令和重启可能中断业务。可恢复的文件计划在验证失败时尝试恢复；软件升级、数据库操作或外部命令不承诺通用回滚。容器停止是遏制措施。
+              {tr("AI 可以修改这些范围内的文件、运行已授权命令及重启指定服务；命令和重启可能中断业务。可恢复的文件计划在验证失败时尝试恢复；软件升级、数据库操作或外部命令不承诺通用回滚。容器停止是遏制措施。", "AI may edit authorised files, run approved commands and restart listed services. These actions can interrupt service. Eligible files may be restored on failed verification. Upgrades, database and external operations offer no general rollback. Container stops are for containment.")}
             </p>}
-            {!canConfirm && <p role="alert">授权或运行状态已变化，请取消后重新核对。</p>}
+            {!canConfirm && <p role="alert">{tr("授权或运行状态已变化，请取消后重新核对。", "Grant or runtime status changed. Cancel and verify again.")}</p>}
             {problem && <ErrorBox message={problem}/>}
             <label>
               <input
@@ -649,19 +647,18 @@ export function AutonomyPanel({
                 checked={accepted}
                 onChange={(e) => setAccepted(e.target.checked)}
               />
-              我已核对 root
-              授权范围和恢复边界，同意开启后持续自主执行，并查看处理记录。
+              {tr("我已核对 root 授权范围和恢复边界，同意开启后持续自主执行，并查看处理记录。", "I reviewed root permissions and recovery limits. I consent to ongoing autonomous execution and will review the records.")}
             </label>
             <div className="dialog-actions">
               <button className="btn subtle" onClick={() => setConfirm(false)}>
-                取消
+                {tr("取消", "Cancel")}
               </button>
               <button
                 className="btn danger"
                 disabled={!accepted || busy || !canConfirm}
                 onClick={() => save(true)}
               >
-                确认开启自主运行
+                {tr("确认开启自主运行", "Confirm activation")}
               </button>
             </div>
           </div>
@@ -700,16 +697,15 @@ export function AutonomyPanel({
 function LateReceipt({ record }: { record: Case }) {
   if (record.state !== "closed_unknown" || !record.late_receipt_state) return null;
   const states: Record<string, string> = {
-    succeeded: "成功回执",
-    failed: "失败回执",
-    applied: "已执行回执",
+    succeeded: tr("成功回执", "Success receipt"),
+    failed: tr("失败回执", "Failure receipt"),
+    applied: tr("已执行回执", "Execution receipt"),
   };
   return (
     <p className="authority-boundary" role="status">
-      结案后收到迟到回执：
-      {states[record.late_receipt_state] || "状态待核对"}
-      {record.late_receipt_at ? ` · ${time(record.late_receipt_at)}` : ""}。
-      保留“按未知结案”状态，请结合执行回执复核实际效果。
+      {tr("结案后收到迟到回执：", "Late receipt after closure: ")}
+      {states[record.late_receipt_state] || tr("状态待核对", "Status unverified")}
+      {record.late_receipt_at ? ` · ${time(record.late_receipt_at)}` : ""}{tr("。 保留“按未知结案”状态，请结合执行回执复核实际效果。", ". Closed as unknown. Review the receipt to confirm the actual effect.")}
     </p>
   );
 }
@@ -731,8 +727,8 @@ function AutonomyHistory({
   );
   return (
     <Modal
-      title="自主处理历史"
-      description="归档保留原执行结果；按归档时间倒序展示。"
+      title={tr("自主处理历史", "Autonomous history")}
+      description={tr("归档保留原执行结果；按归档时间倒序展示。", "Archived results retain their original status, newest archive first.")}
       open
       wide
       onOpenChange={(value) => {
@@ -754,12 +750,12 @@ function AutonomyHistory({
                 className="link-btn"
                 onClick={() => openReceipt(c.job_id!)}
               >
-                实际处置对象 / 执行回执
+                {tr("实际处置对象 / 执行回执", "Actual target / receipt")}
               </button>
             )}
             {c.operation_kind === "action" && c.receipt && (
               <details>
-                <summary>处置回执与恢复边界</summary>
+                <summary>{tr("处置回执与恢复边界", "Action receipt and recovery limits")}</summary>
                 <pre className="wrap-anywhere">
                   {JSON.stringify(c.receipt, null, 2)}
                 </pre>
@@ -767,24 +763,24 @@ function AutonomyHistory({
             )}
           </section>
         ))}
-        {data?.total === 0 && <p>尚无归档记录，最近的任务显示在主列表中。</p>}
+        {data?.total === 0 && <p>{tr("尚无归档记录，最近的任务显示在主列表中。", "No archives yet. Recent tasks are in the main list.")}</p>}
         <div className="dialog-actions">
           <button
             className="btn subtle"
             disabled={page <= 1}
             onClick={() => setPage((p) => p - 1)}
           >
-            上一页
+            {tr("上一页", "Previous")}
           </button>
           <span>
-            第 {page} 页 · {data?.total || 0} 条
+            {tr("第 ", "Page ")}{page}{tr(" 页 · ", " · ")}{data?.total || 0}{tr(" 条", " records")}
           </span>
           <button
             className="btn subtle"
             disabled={!data || page * 20 >= data.total}
             onClick={() => setPage((p) => p + 1)}
           >
-            下一页
+            {tr("下一页", "Next")}
           </button>
         </div>
       </div>

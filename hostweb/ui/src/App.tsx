@@ -1,3 +1,4 @@
+import { tr, labelsForUI, useLanguage, LanguageSwitch } from "./language";
 import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   HouseIcon,
@@ -46,12 +47,12 @@ class PageBoundary extends Component<{children: ReactNode; close?: () => void}, 
   state = {failed:false};
   static getDerivedStateFromError() { return {failed:true}; }
   render() {
-    if (!this.state.failed) return <Suspense fallback={<p className="loading" role="status">正在加载页面…</p>}>{this.props.children}</Suspense>;
+    if (!this.state.failed) return <Suspense fallback={<p className="loading" role="status">{tr("正在加载页面…", "Loading page…")}</p>}>{this.props.children}</Suspense>;
     return <div role="alert" className={this.props.close ? "toast" : "notice"}>
-      <strong>页面未能加载</strong>
-      <p>请检查连接或重新加载控制台。若刚提交过操作，先核对回执，不要重复提交。</p>
-      <button className="btn subtle" onClick={()=>location.reload()}>重新加载</button>
-      {this.props.close && <button className="link-btn" onClick={this.props.close}>关闭</button>}
+      <strong>{tr("页面未能加载", "Unable to load page")}</strong>
+      <p>{tr("请检查连接或重新加载控制台。若刚提交过操作，先核对回执，不要重复提交。", "Check your connection or reload. If you just requested an action, verify the receipt before trying again.")}</p>
+      <button className="btn subtle" onClick={()=>location.reload()}>{tr("重新加载", "Reload")}</button>
+      {this.props.close && <button className="link-btn" onClick={this.props.close}>{tr("关闭", "Off")}</button>}
     </div>;
   }
 }
@@ -65,72 +66,72 @@ type Section = {
   icon: typeof HouseIcon;
   pages: readonly (readonly [string, string])[];
 };
-const sections: Section[] = [
-  { id: "home", label: "首页", icon: HouseIcon, pages: [["overview", "首页"]] },
+const sections: Section[] = labelsForUI(() => ([
+  { id: "home", label: tr("首页", "Home"), icon: HouseIcon, pages: [["overview", tr("首页", "Home")]] },
   {
     id: "todo",
-    label: "待处理",
+    label: tr("待处理", "Inbox"),
     icon: ListChecksIcon,
-    pages: [["inbox", "待处理"]],
+    pages: [["inbox", tr("待处理", "Inbox")]],
   },
   {
     id: "history",
-    label: "变更记录",
+    label: tr("变更记录", "Changes"),
     icon: ClockCounterClockwiseIcon,
-    pages: [["changes", "变更记录"]],
+    pages: [["changes", tr("变更记录", "Changes")]],
   },
   {
     id: "protect",
-    label: "防护",
+    label: tr("防护", "Protection"),
     icon: ShieldCheckIcon,
     pages: [
-      ["actions", "处置"],
-      ["allowlist", "IP 白名单"],
-      ["strategies", "三十六计"],
-      ["repairs", "修复与备份"],
+      ["actions", tr("处置", "Actions")],
+      ["allowlist", tr("IP 白名单", "IP allowlist")],
+      ["strategies", tr("三十六计", "Strategies")],
+      ["repairs", tr("修复与备份", "Repairs & backups")],
     ],
   },
   {
     id: "estate",
-    label: "资产漏洞",
+    label: tr("资产漏洞", "Inventory"),
     icon: StackIcon,
     pages: [
-      ["assets", "资产"],
-      ["vulnerabilities", "漏洞"],
-      ["posture", "体检"],
+      ["assets", tr("资产", "Assets")],
+      ["vulnerabilities", tr("漏洞", "Vulnerabilities")],
+      ["posture", tr("体检", "Posture")],
     ],
   },
   {
     id: "assistant",
-    label: "AI 助手",
+    label: tr("AI 助手", "AI assistant"),
     icon: SparkleIcon,
     pages: [
-      ["chat", "对话"],
-      ["ai", "模型"],
+      ["chat", tr("对话", "Chat")],
+      ["ai", tr("模型", "Models")],
     ],
   },
-];
-const tools: Section[] = [
+]));
+const tools: Section[] = labelsForUI(() => ([
   {
     id: "pro",
-    label: "专业视图",
+    label: tr("专业视图", "Expert"),
     icon: RowsIcon,
     pages: [
-      ["alerts", "原始告警"],
-      ["chain", "关系图"],
+      ["alerts", tr("原始告警", "Raw alerts")],
+      ["chain", tr("关系图", "Graph")],
     ],
   },
   {
     id: "system",
-    label: "设置",
+    label: tr("设置", "Settings"),
     icon: GearSixIcon,
     pages: [
-      ["settings", "设置"],
-      ["about", "关于"],
+      ["settings", tr("设置", "Settings")],
+      ["about", tr("关于", "About")],
     ],
   },
-];
-const all = [...sections, ...tools];
+]));
+const all = labelsForUI(() => [...sections, ...tools]);
 
 function Login({
   onLogin,
@@ -154,9 +155,9 @@ function Login({
         <Mark size={132} />
         <Wordmark height={54} />
         <h1>
-          观全局，<span>守一机。</span>
+          {tr("观全局，", "See the whole picture.")}<span>{tr("守一机。", "Protect one host.")}</span>
         </h1>
-        <p>钟鸣则警，日出则明。看清这台服务器上发生了什么，再决定怎么做。</p>
+        <p>{tr("钟鸣则警，日出则明。看清这台服务器上发生了什么，再决定怎么做。", "Review what happened on this server before choosing how to respond.")}</p>
       </div>
       <form
         className="login-card"
@@ -173,16 +174,17 @@ function Login({
           }
         }}
       >
-        <h2>连接这台服务器</h2>
-        <p>请核对本机地址或自己的 SSH 隧道。不要在告警、邮件或聊天中的陌生链接里输入令牌。</p>
+        <LanguageSwitch />
+        <h2>{tr("连接这台服务器", "Connect to this server")}</h2>
+        <p>{tr("请核对本机地址或自己的 SSH 隧道。不要在告警、邮件或聊天中的陌生链接里输入令牌。", "Verify the local address or your SSH tunnel. Never enter a token on an unfamiliar link from an alert, email or chat.")}</p>
         <label>
-          管理令牌
+          {tr("管理令牌", "Admin token")}
           <input
             type="password"
             value={token}
             autoComplete="off"
             onChange={(e) => setToken(e.target.value)}
-            placeholder="粘贴主机管理令牌"
+            placeholder={tr("粘贴主机管理令牌", "Paste the host admin token")}
             required
             minLength={32}
           />
@@ -193,15 +195,15 @@ function Login({
             checked={remember}
             onChange={(e) => setRemember(e.target.checked)}
           />
-          仅在此标签页会话中记住
+          {tr("仅在此标签页会话中记住", "Remember for this tab only")}
         </label>
         <ErrorBox message={error} />
         <button className="btn primary full" disabled={busy}>
-          {busy ? "正在验证…" : "进入控制台"}
+          {busy ? tr("正在验证…", "Verifying…") : tr("进入控制台", "Open console")}
           <ArrowRightIcon />
         </button>
         <p className="help">
-          令牌由主机生成。技术支持和 AI 调查都不需要你提供令牌。在共享设备上请勿记住会话，离开时主动退出。
+          {tr("令牌由主机生成。技术支持和 AI 调查都不需要你提供令牌。在共享设备上请勿记住会话，离开时主动退出。", "The host generates this token. Support and AI investigations never need it. On a shared device, leave this option off and sign out when done.")}
         </p>
       </form>
     </main>
@@ -209,22 +211,22 @@ function Login({
 }
 // Five accents per ground. A colour that glows on black is unreadable on
 // white, so the two grounds get their own sets and remember their own choice.
-const ACCENTS = {
+const ACCENTS = labelsForUI(() => ({
   dark: [
-    { id: "cyan", label: "青", color: "#35d3e8" },
-    { id: "azure", label: "靛", color: "#6f8bff" },
-    { id: "emerald", label: "翠", color: "#2fd68a" },
-    { id: "amber", label: "金", color: "#f2a93b" },
-    { id: "rose", label: "绯", color: "#ff6b8a" },
+    { id: "cyan", label: tr("青", "Cyan"), color: "#35d3e8" },
+    { id: "azure", label: tr("靛", "Indigo"), color: "#6f8bff" },
+    { id: "emerald", label: tr("翠", "Green"), color: "#2fd68a" },
+    { id: "amber", label: tr("金", "Gold"), color: "#f2a93b" },
+    { id: "rose", label: tr("绯", "Rose"), color: "#ff6b8a" },
   ],
   light: [
-    { id: "indigo", label: "靛", color: "#1e46c8" },
-    { id: "teal", label: "松", color: "#0f766e" },
-    { id: "violet", label: "紫", color: "#6d28d9" },
-    { id: "amber", label: "金", color: "#b45309" },
-    { id: "rose", label: "绯", color: "#be123c" },
+    { id: "indigo", label: tr("靛", "Indigo"), color: "#1e46c8" },
+    { id: "teal", label: tr("松", "Teal"), color: "#0f766e" },
+    { id: "violet", label: tr("紫", "Purple"), color: "#6d28d9" },
+    { id: "amber", label: tr("金", "Gold"), color: "#b45309" },
+    { id: "rose", label: tr("绯", "Rose"), color: "#be123c" },
   ],
-} as const;
+} as const));
 type Ground = keyof typeof ACCENTS;
 const defaultAccent = (ground: string) =>
   ground === "light" ? "indigo" : "cyan";
@@ -251,6 +253,7 @@ function resolvePage(hash: string) {
 }
 
 export function App() {
+  useLanguage();
   const [theme, setTheme] = useState(() =>
     localStorage.getItem("dh-theme") === "light" ? "light" : "dark",
   );
@@ -272,7 +275,7 @@ export function App() {
   const expire = useCallback(() => {
     sessionStorage.removeItem("dh-token");
     setToken("");
-    setMessage("会话验证失败，请重新输入有效的管理令牌。");
+    setMessage(tr("会话验证失败，请重新输入有效的管理令牌。", "Session verification failed. Enter a valid admin token."));
   }, []);
   const currentToken = useRef(token);
   currentToken.current = token;
@@ -406,11 +409,11 @@ function Console({
   else if (summaryRead?.stale) snapshotState = "stale";
   else if (freshSummary) snapshotState = "fresh";
   const summaryPhase: Record<string, string> = {
-    starting: "启动汇总",
-    helpers: "读取执行器状态",
-    state_lock: "等待读取主机状态",
-    vulnerability_groups: "整理漏洞分组",
-    encoding: "生成完整总览",
+    starting: tr("启动汇总", "Preparing summary"),
+    helpers: tr("读取执行器状态", "Reading executor status"),
+    state_lock: tr("等待读取主机状态", "Waiting for host state"),
+    vulnerability_groups: tr("整理漏洞分组", "Grouping vulnerabilities"),
+    encoding: tr("生成完整总览", "Building full overview"),
   };
   const inbox = summary.data?.inbox;
   const item = (s: Section) => (
@@ -423,20 +426,20 @@ function Console({
       <s.icon size={22} weight={here.id === s.id ? "fill" : "regular"} />
       <span>{s.label}</span>
       {s.id === "todo" && page !== "inbox" && !!inbox?.needs_you && (
-        <b className={inbox.danger ? "" : "calm"} title={`快照中需要决定的事项${snapshotAt ? ` · 截至 ${time(snapshotAt)}` : ""}；以待处理页为准`} aria-label={`快照中 ${inbox.needs_you} 件事需要决定`}>{inbox.needs_you}</b>
+        <b className={inbox.danger ? "" : "calm"} title={tr("快照中需要决定的事项{0}；以待处理页为准", "Pending decisions in this snapshot{0}. See Inbox for details.", snapshotAt ? tr(" · 截至 {0}", " · As of {0}", time(snapshotAt)) : "")} aria-label={tr("快照中 {0} 件事需要决定", "{0} decisions pending in snapshot", inbox.needs_you)}>{inbox.needs_you}</b>
       )}
     </a>
   );
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">
-        跳转到主内容
+        {tr("跳转到主内容", "Skip to content")}
       </a>
       <aside className="dock">
-        <a href="#overview" className="dock-mark" aria-label="东皇钟 首页">
+        <a href="#overview" className="dock-mark" aria-label={tr("东皇钟 首页", "Donghuang home")}>
           <Mark size={40} />
         </a>
-        <nav aria-label="主导航">
+        <nav aria-label={tr("主导航", "Main navigation")}>
           {sections.map(item)}
           <i className="dock-gap" />
           {tools.map(item)}
@@ -453,7 +456,7 @@ function Console({
             <Wordmark height={24} />
           </a>
           {here.pages.length > 1 && (
-            <nav className="subnav" aria-label={`${here.label}内的页面`}>
+            <nav className="subnav" aria-label={tr("{0}内的页面", "{0} pages", here.label)}>
               {here.pages.map(([id, label]) => (
                 <a
                   key={id}
@@ -467,42 +470,43 @@ function Console({
             </nav>
           )}
           <div className="topline-status">
+            <LanguageSwitch />
             <VersionMenu api={api} />
             {summary.data?.status.replay && (
               <span className="state warn">
                 <i />
-                离线回放 · 只读
+                {tr("离线回放 · 只读", "Offline replay · Read only")}
               </span>
             )}
             <span className={`state ${live ? "ok" : "warn"}`}>
               <i />
-              {live ? "实时连接正常" : "正在重连"}
+              {live ? tr("实时连接正常", "Connected") : tr("正在重连", "Reconnecting")}
             </span>
             {!summary.data ? (
-              <span className="state warn"><i />防护模式待确认</span>
+              <span className="state warn"><i />{tr("防护模式待确认", "Mode unconfirmed")}</span>
             ) : enforcing || summary.data.status.replay ? (
-              <span className={`state ${snapshotPending ? "warn" : enforcing ? "ok" : "brand"}`} title={snapshotAt ? `总览快照生成于 ${time(snapshotAt)}` : "来自上次完整总览"}>
+              <span className={`state ${snapshotPending ? "warn" : enforcing ? "ok" : "brand"}`} title={snapshotAt ? tr("总览快照生成于 {0}", "Overview generated at {0}", time(snapshotAt)) : tr("来自上次完整总览", "From the last complete overview")}>
                 <i />
-                {snapshotPending && "上次快照："}
-                {enforcing ? "自动拦截已开启" : "观察模式 · 只提醒不拦截"}
+                {snapshotPending && tr("上次快照：", "Last snapshot: ")}
+                {enforcing ? tr("自动拦截已开启", "Automatic blocking on") : tr("观察模式 · 只提醒不拦截", "Observe · Alerts only")}
               </span>
             ) : (
               <button
                 className="state brand"
                 onClick={enable}
-                title="读取当前配置并预览开启自动拦截"
+                title={tr("读取当前配置并预览开启自动拦截", "Read the current configuration and preview automatic blocking")}
               >
                 <i />
-                {snapshotPending && "上次快照："}观察模式 · 只提醒不拦截
+                {snapshotPending && tr("上次快照：", "Last snapshot: ")}{tr("观察模式 · 只提醒不拦截", "Observe · Alerts only")}
               </button>
             )}
             <div className="accent-pick">
               <button
                 className="icon-btn"
-                aria-label="选择主题色"
+                aria-label={tr("选择主题色", "Choose accent colour")}
                 aria-expanded={accentOpen}
                 aria-haspopup="true"
-                title="主题色"
+                title={tr("主题色", "Accent colour")}
                 onClick={(e) => {
                   e.stopPropagation();
                   setAccentOpen((v) => !v);
@@ -514,10 +518,10 @@ function Console({
                 <div
                   className="accent-pop"
                   role="group"
-                  aria-label="主题色"
+                  aria-label={tr("主题色", "Accent colour")}
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <span className="accent-pop-label">主题色</span>
+                  <span className="accent-pop-label">{tr("主题色", "Accent colour")}</span>
                   <div className="accent-dots">
                     {ACCENTS[ground].map((a) => (
                       <button
@@ -525,7 +529,7 @@ function Console({
                         className={`accent-dot ${a.id === accent ? "on" : ""}`}
                         style={{ ["--c" as string]: a.color }}
                         title={a.label}
-                        aria-label={`主题色 ${a.label}`}
+                        aria-label={tr("主题色 {0}", "Accent colour: {0}", a.label)}
                         aria-pressed={a.id === accent}
                         onClick={() => {
                           onAccent(a.id);
@@ -539,7 +543,7 @@ function Console({
             </div>
             <button
               className="icon-btn"
-              aria-label={theme === "light" ? "切换深色主题" : "切换浅色主题"}
+              aria-label={theme === "light" ? tr("切换深色主题", "Switch to dark theme") : tr("切换浅色主题", "Switch to light theme")}
               onClick={toggleTheme}
             >
               {theme === "light" ? (
@@ -551,8 +555,8 @@ function Console({
             <button
               className="icon-btn"
               onClick={logout}
-              title="退出当前会话"
-              aria-label="退出当前会话"
+              title={tr("退出当前会话", "Sign out")}
+              aria-label={tr("退出当前会话", "Sign out")}
             >
               <SignOutIcon size={19} />
             </button>
@@ -560,17 +564,17 @@ function Console({
         </header>
         <main id="main-content" className="main-content" tabIndex={-1}>
           <ResourceStatus api={api} snapshotAt={snapshotAt} state={snapshotState}>
-            <p>{!summary.data ? "首份总览尚未就绪，当前防护状态待确认。" : summaryRead?.stale || readFailed ? "当前显示上次完整快照，不能据此确认此刻的防护或业务状态。" : "当前提醒独立更新。"}
-              {summary.retrying && " 页面会自动重新读取。"}</p>
-            {(summaryRead?.captured_at || summaryRead?.completed_at) && <p>采集于 {time(summaryRead.captured_at)} · 汇总完成于 {time(summaryRead.completed_at)}</p>}
-            {summaryRead?.phase && <p>汇总阶段：{summaryPhase[summaryRead.phase] || summaryRead.phase}{summaryRead.phase_since && ` · ${time(summaryRead.phase_since)}`}</p>}
-            {readFailed && <ErrorBox message={summaryRead?.last_error || summary.error || "未能读取总览，请稍后重试。"} />}
-            {summaryRead?.last_failure_at && <p>上次失败于 {time(summaryRead.last_failure_at)}</p>}
-            <button className="link-btn" disabled={summary.loading} onClick={summary.retry}>{readFailed || !summary.data || summaryRead?.stale ? "立即重试总览" : "重新读取总览"}</button>
+            <p>{!summary.data ? tr("首份总览尚未就绪，当前防护状态待确认。", "The first overview is not ready. Protection status is unknown.") : summaryRead?.stale || readFailed ? tr("当前显示上次完整快照，不能据此确认此刻的防护或业务状态。", "Showing the last complete snapshot. Current protection and service health are unverified.") : tr("当前提醒独立更新。", "Reminders update independently.")}
+              {summary.retrying && tr(" 页面会自动重新读取。", " This page retries automatically.")}</p>
+            {(summaryRead?.captured_at || summaryRead?.completed_at) && <p>{tr("采集于 ", "Collected ")}{time(summaryRead.captured_at)}{tr(" · 汇总完成于 ", "· Summary complete ")}{time(summaryRead.completed_at)}</p>}
+            {summaryRead?.phase && <p>{tr("汇总阶段：", "Summary phase: ")}{summaryPhase[summaryRead.phase] || summaryRead.phase}{summaryRead.phase_since && ` · ${time(summaryRead.phase_since)}`}</p>}
+            {readFailed && <ErrorBox message={summaryRead?.last_error || summary.error || tr("未能读取总览，请稍后重试。", "Overview unavailable. Try again later.")} />}
+            {summaryRead?.last_failure_at && <p>{tr("上次失败于 ", "Last failure ")}{time(summaryRead.last_failure_at)}</p>}
+            <button className="link-btn" disabled={summary.loading} onClick={summary.retry}>{readFailed || !summary.data || summaryRead?.stale ? tr("立即重试总览", "Retry overview") : tr("重新读取总览", "Refresh overview")}</button>
           </ResourceStatus>
           {summary.data?.maintenance && (
             <div>
-              {snapshotPending && <p className="quiet">维护状态来自 {snapshotAt ? time(snapshotAt) : "上次完整总览"} 的快照；变更前仍会读取当前配置。</p>}
+              {snapshotPending && <p className="quiet">{tr("维护状态来自 ", "Maintenance status from")}{snapshotAt ? time(snapshotAt) : tr("上次完整总览", "Last complete overview")}{tr(" 的快照；变更前仍会读取当前配置。", " snapshot. Current settings are rechecked before changes.")}</p>}
               <MaintenanceBar
                 window={summary.data.maintenance}
                 now={now}
@@ -615,7 +619,7 @@ function Console({
         api={api}
         onDone={() => {
           refresh();
-          setNotice("操作回执已保存");
+          setNotice(tr("操作回执已保存", "Action receipt saved"));
         }}
       /></PageBoundary>}
       <EnableProtection
@@ -624,7 +628,7 @@ function Console({
         close={() => setProtect(false)}
         onDone={() => {
           refresh();
-          setNotice("自动拦截已开启");
+          setNotice(tr("自动拦截已开启", "Automatic blocking on"));
         }}
       />
       {notice && (

@@ -8,15 +8,25 @@
 
 [官方网站](https://safe.anyroute.top/) · [浏览器回放](https://safe.anyroute.top/#replay) · [安装命令](https://safe.anyroute.top/#install)
 
+## 一键安装 · Linux
+
+在目标主机的 Bash 终端执行。安装入口先校验自身下载摘要，再验证签名清单、架构及包内每个文件。需要管理员权限，会安装系统服务、特权助手与网络规则。默认只观察，管理端口仅监听本机。
+
+```bash
+(set -eu; f=$(mktemp); trap 'rm -f -- "$f"' EXIT; curl -qfsS --proto '=https' https://safe.anyroute.top/install.sh -o "$f"; echo "664fadc85b63da30d5e09ee3e660ecc0a47c4c6c863ac9573c1a06c3d2a9b875  $f" | sha256sum -c -; if [ "$(id -u)" = 0 ]; then bash "$f"; else sudo bash "$f"; fi)
+```
+
+支持 amd64 / arm64。先核对 [系统要求](deploy/linux/README.zh-CN.md) 和 [正式包](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.0)。安装后从控制台版本菜单检查更新，确认后才升级。已有源码安装 `v0.2.0-local.1` 可通过同一命令切换至签名通道。
+
 ## 从源码首次安装
 
-适用于具备 systemd 235+、Bash、Git、Go 1.26.12、Python 3.10+ 和 nftables 的 Linux 主机。请准备备用管理通道，先看[平台要求与恢复](deploy/linux/README.zh-CN.md)。官网提供固定提交的单行命令。也可以在本仓库可信、干净的克隆目录中运行：
+适用于具备 systemd 235+、Bash、Git、Go 1.26.12、Python 3.10+ 和 nftables 的 Linux 主机。请准备备用管理通道，先看[平台要求与恢复](deploy/linux/README.zh-CN.md)。也可以在本仓库可信、干净的克隆目录中运行：
 
 ```bash
 bash scripts/install-from-source.sh
 ```
 
-建议用普通用户运行，安装阶段需要 sudo。脚本会预检主机、下载并校验 Go 依赖、按本机架构构建，再安装系统服务和网络集成。构建标记为 `v0.2.0-local.1`，未签发正式二进制包。只做离线预检可加 `--doctor`。已有安装请使用更新器。控制台默认只监听 `127.0.0.1:18083`，请通过 SSH 转发访问。
+建议用普通用户运行，安装阶段需要 sudo。脚本会预检主机、下载并校验 Go 依赖、按本机架构构建，再安装系统服务和网络集成。构建标记为 `v0.2.0-local.1`，不等同于签名正式包。只做离线预检可加 `--doctor`。已有安装请使用更新器。控制台默认只监听 `127.0.0.1:18083`，请通过 SSH 转发访问。
 
 ## 免安装体验
 
@@ -30,7 +40,7 @@ python3 -I -B scripts/demo.py
 
 启动成功后，打开 `http://127.0.0.1:18883`。在第二个可信终端读取演示程序提示的临时令牌文件，把令牌填入「管理令牌」，点击「进入控制台」。不要把令牌放进网址。回到原终端按 `Ctrl+C` 结束演示，程序会清理临时状态。
 
-控制台目前使用简体中文。参见[中英菜单对照与首次核对](docs/CONSOLE.zh-CN.md)。如果演示运行在另一台主机上，请按 [SSH 转发步骤](deploy/linux/README.zh-CN.md#登入与首次核对)操作，两端端口均改为 `18883`。
+登录页和控制台顶栏可随时切换中文与英文，原始证据、服务端消息和模型回复保留原文。参见[中英菜单对照与首次核对](docs/CONSOLE.zh-CN.md)。如果演示运行在另一台主机上，请按 [SSH 转发步骤](deploy/linux/README.zh-CN.md#登入与首次核对)操作，两端端口均改为 `18883`。
 
 ### 沿着一次登录看证据
 

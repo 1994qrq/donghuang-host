@@ -1,3 +1,4 @@
+import { tr } from "./language";
 import { useEffect, useRef, useState } from "react";
 import type { SummaryRead } from "./types";
 export type APIInit = RequestInit & { timeoutMs?: number };
@@ -12,8 +13,8 @@ export class RequestTimeoutError extends Error {
   constructor(public readonly outcomeUnknown: boolean) {
     super(
       outcomeUnknown
-        ? "操作响应超时，执行结果尚未确认。请先重新读取当前状态，不要重复提交。"
-        : "读取超时，保留上次结果，请重试。",
+        ? tr("操作响应超时，执行结果尚未确认。请先重新读取当前状态，不要重复提交。", "The request timed out and the result is unknown. Refresh status before retrying to avoid duplicate actions.")
+        : tr("读取超时，保留上次结果，请重试。", "Read timed out. Showing the last result. Try again."),
     );
     this.name = "RequestTimeoutError";
   }
@@ -44,7 +45,7 @@ export function client(token: string, onExpired: () => void): API {
       if (!response.ok) {
         if (response.status === 401) onExpired();
         const text = await response.text();
-        let message = `请求失败（HTTP ${response.status}），请重试。`;
+        let message = tr("请求失败（HTTP {0}），请重试。", "Request failed (HTTP {0}). Try again.", response.status);
         let serverError = false;
         let payload: Record<string, unknown> = {};
         try {
@@ -56,13 +57,13 @@ export function client(token: string, onExpired: () => void): API {
           }
         } catch {}
         if (!serverError && [502, 503, 504].includes(response.status))
-          message = `服务暂时未响应（HTTP ${response.status}），正在保留上次结果，请重试。`;
+          message = tr("服务暂时未响应（HTTP {0}），正在保留上次结果，请重试。", "Service unavailable (HTTP {0}). Keeping the last result. Try again.", response.status);
         const retrySeconds = Number(response.headers.get("Retry-After"));
         const retryAfterMs = Number.isFinite(retrySeconds) ? Math.max(0, Math.min(60000, retrySeconds * 1000)) : 0;
         throw new APIError(message.slice(0, 600), response.status, payload, retryAfterMs);
       }
       if (!response.headers.get("Content-Type")?.includes("application/json")) {
-        throw Error("服务返回了无法识别的数据，请重试。");
+        throw Error(tr("服务返回了无法识别的数据，请重试。", "Unrecognised response. Try again."));
       }
       return (await response.json()) as T;
     } catch (error) {
@@ -166,7 +167,7 @@ export function useResource<T>(api: API, path: string, revision = 0, minRefreshM
           setRecord({ api, path, data: v, receivedAt: new Date().toISOString(), receivedAtMonotonic,
             requestDurationMs: Math.max(0, receivedAtMonotonic - requestStarted) });
           setReadRecord({ api, path, data: read });
-          setError(read?.refresh_state === "failed" ? read.last_error || "总览刷新失败，保留上次完整快照。" : "");
+          setError(read?.refresh_state === "failed" ? read.last_error || tr("总览刷新失败，保留上次完整快照。", "Could not refresh the overview. Keeping the last complete snapshot.") : "");
           setDeferred(read?.refresh_state === "running");
           setBusySince("");
           if (refreshing) backoff(read?.retry_after_seconds);
@@ -192,10 +193,10 @@ export function useResource<T>(api: API, path: string, revision = 0, minRefreshM
             read?.refresh_state === "failed" && read.last_error
               ? read.last_error
               : c.signal.aborted
-              ? "读取超时，保留上次结果，请重试。"
+              ? tr("读取超时，保留上次结果，请重试。", "Read timed out. Showing the last result. Try again.")
               : e instanceof Error
                 ? e.message
-                : "读取失败，请重试。",
+                : tr("读取失败，请重试。", "Read failed. Try again."),
           );
         }
       } finally {

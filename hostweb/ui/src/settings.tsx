@@ -1,3 +1,4 @@
+import { tr } from "./language";
 import { useEffect, useState } from "react";
 import { CheckCircleIcon } from "@phosphor-icons/react";
 import { RequestTimeoutError, useResource } from "./api";
@@ -45,8 +46,8 @@ export function SettingsPage({ api, revision, refresh, summary, summarySnapshotA
   return (
     <>
       <PageTitle
-        title="设置"
-        subtitle="默认观察。启用规则封禁前，先核对管理来源、白名单和业务影响；AI 处置权限单独设置。"
+        title={tr("设置", "Settings")}
+        subtitle={tr("默认观察。启用规则封禁前，先核对管理来源、白名单和业务影响；AI 处置权限单独设置。", "Observe by default. Check management access, allowlists and business impact before enabling rule-based blocking. AI actions need separate permission.")}
       />
       {form ? (
         <form
@@ -62,7 +63,7 @@ export function SettingsPage({ api, revision, refresh, summary, summarySnapshotA
             } catch (e) {
               setError(
                 e instanceof RequestTimeoutError
-                  ? "预览超时，尚未提交配置。保留你的修改，请稍后重试。"
+                  ? tr("预览超时，尚未提交配置。保留你的修改，请稍后重试。", "Preview timed out. No changes were submitted. Your edits are still here. Try again later.")
                   : (e as Error).message,
               );
             } finally {
@@ -72,18 +73,18 @@ export function SettingsPage({ api, revision, refresh, summary, summarySnapshotA
           }}
         >
           <div className="settings-grid">
-            <Panel title="防护模式" action={<a href="#allowlist" className="link-btn" onClick={e => {
-              if (dirty && !e.ctrlKey && !e.metaKey && !e.shiftKey && !window.confirm("设置有未保存的修改。离开设置并打开 IP 白名单？")) e.preventDefault();
-            }}>管理 IP 白名单 →</a>}>
+            <Panel title={tr("防护模式", "Protection mode")} action={<a href="#allowlist" className="link-btn" onClick={e => {
+              if (dirty && !e.ctrlKey && !e.metaKey && !e.shiftKey && !window.confirm(tr("设置有未保存的修改。离开设置并打开 IP 白名单？", "You have unsaved settings. Leave this page and open the IP allowlist?"))) e.preventDefault();
+            }}>{tr("管理 IP 白名单 →", "Manage IP allowlist →")}</a>}>
               <div className="panel-body form-stack">
                 <label>
-                  自动处置
+                  {tr("自动处置", "Automatic response")}
                   <select
                     value={form.mode}
                     onChange={(e) => update({ mode: e.target.value })}
                   >
-                    <option value="observe">关闭 · 只提醒，不自动封禁</option>
-                    <option value="enforce">开启 · 自动临时封禁攻击来源</option>
+                    <option value="observe">{tr("关闭 · 只提醒，不自动封禁", "Off · Alert only, no automatic blocks")}</option>
+                    <option value="enforce">{tr("开启 · 自动临时封禁攻击来源", "On · Temporarily block attack sources")}</option>
                   </select>
                 </label>
                 <label className="check">
@@ -96,12 +97,11 @@ export function SettingsPage({ api, revision, refresh, summary, summarySnapshotA
                     }
                   />
                   <span>
-                    除了猜 SSH 密码的地址，也封禁扫描端口、反复试探网站、长时间踩点的公网地址
+                    {tr("除了猜 SSH 密码的地址，也封禁扫描端口、反复试探网站、长时间踩点的公网地址", "Also block public IPs that scan ports, repeatedly probe websites or conduct sustained reconnaissance")}
                   </span>
                 </label>
                 <p className="help">
-                  人工确认的封禁独立生效；关闭自动处置不会撤销人工封禁。网站前面有
-                  CDN 或其他主机上的反向代理时，不要勾选上面这一项。
+                  {tr("人工确认的封禁独立生效；关闭自动处置不会撤销人工封禁。网站前面有 CDN 或其他主机上的反向代理时，不要勾选上面这一项。", "Manual blocks remain in effect when automatic response is off. Leave the option above unchecked if a CDN or a reverse proxy on another host fronts your site.")}
                 </p>
                 <label className="check">
                   <input
@@ -115,7 +115,7 @@ export function SettingsPage({ api, revision, refresh, summary, summarySnapshotA
                       })
                     }
                   />
-                  采集本机入站连接线索
+                  {tr("采集本机入站连接线索", "Collect inbound connection signals")}
                 </label>
                 <label className="check">
                   <input
@@ -126,10 +126,10 @@ export function SettingsPage({ api, revision, refresh, summary, summarySnapshotA
                       update({ forward_monitor: e.target.checked })
                     }
                   />
-                  采集 FORWARD 转发路径线索
+                  {tr("采集 FORWARD 转发路径线索", "Collect FORWARD traffic signals")}
                 </label>
                 <label>
-                  管理来源白名单（IP 或网段，一行一项）
+                  {tr("管理来源白名单（IP 或网段，一行一项）", "Management allowlist (one IP or CIDR per line)")}
                   <textarea
                     className="mono"
                     value={allow}
@@ -142,18 +142,18 @@ export function SettingsPage({ api, revision, refresh, summary, summarySnapshotA
                   />
                 </label>
                 <p className="help">
-                  开启自动封禁前，必须填写真实管理来源。白名单会覆盖该来源的现有封禁。
+                  {tr("开启自动封禁前，必须填写真实管理来源。白名单会覆盖该来源的现有封禁。", "Enter your actual management source before enabling automatic blocks. An allowlist entry overrides existing blocks on that source.")}
                 </p>
               </div>
             </Panel>
-            <Panel title="检测阈值">
+            <Panel title={tr("检测阈值", "Detection thresholds")}>
               <div className="panel-body form-stack">
                 {(
                   [
-                    ["failure_threshold", "SSH 失败次数", 5, 100],
-                    ["scan_ports", "不同探测端口数", 8, 100],
-                    ["window_seconds", "检测窗口（秒）", 30, 3600],
-                    ["block_seconds", "第一次自动封禁时长（秒）", 30, 3600],
+                    ["failure_threshold", tr("SSH 失败次数", "SSH failures"), 5, 100],
+                    ["scan_ports", tr("不同探测端口数", "Distinct ports probed"), 8, 100],
+                    ["window_seconds", tr("检测窗口（秒）", "Detection window (seconds)"), 30, 3600],
+                    ["block_seconds", tr("第一次自动封禁时长（秒）", "First automatic block (seconds)"), 30, 3600],
                   ] as const
                 ).map(([k, label, min, max]) => (
                   <label key={k}>
@@ -176,7 +176,7 @@ export function SettingsPage({ api, revision, refresh, summary, summarySnapshotA
               onChange={(sensors) => update({ sensors })}
             />
           )}
-          <section id="settings-emergency" tabIndex={-1} aria-label="AI 紧急停服设置">
+          <section id="settings-emergency" tabIndex={-1} aria-label={tr("AI 紧急停服设置", "AI emergency stop settings")}>
           <EmergencyPanel
             enabled={!!form.emergency_stop}
             summary={summary}
@@ -184,13 +184,13 @@ export function SettingsPage({ api, revision, refresh, summary, summarySnapshotA
             onChange={(v) => update({ emergency_stop: v || undefined })}
           />
           </section>
-          <Panel title="AI 模型" className="spaced">
+          <Panel title={tr("AI 模型", "AI models")} className="spaced">
             <div className="panel-body">
               <p className="help">
-                模型、密钥、用途分配和数据外发授权已移到独立的「AI 模型」页面。
+                {tr("模型、密钥、用途分配和数据外发授权已移到独立的「AI 模型」页面。", "Models, keys, task assignments and data sharing are now on the AI models page.")}
               </p>
               <a className="link-btn" href="#ai">
-                前往 AI 模型
+                {tr("前往 AI 模型", "Go to AI models")}
               </a>
             </div>
           </Panel>
@@ -203,7 +203,7 @@ export function SettingsPage({ api, revision, refresh, summary, summarySnapshotA
           )}
           <div className="save-bar">
             <span>
-              {dirty ? "有未保存的修改" : "配置已同步"} · 版本 {base}
+              {dirty ? tr("有未保存的修改", "Unsaved changes") : tr("配置已同步", "Configuration synced")}{tr(" · 版本 ", "· Revision")}{base}
             </span>
             <div>
               <button
@@ -215,14 +215,14 @@ export function SettingsPage({ api, revision, refresh, summary, summarySnapshotA
                   refresh();
                 }}
               >
-                重新载入
+                {tr("重新载入", "Reload")}
               </button>
               <button className="btn primary" disabled={!dirty || busy}>
                 {busy
                   ? phase === "saving"
-                    ? "正在应用配置…"
-                    : "正在预览影响…"
-                  : "预览并保存"}
+                    ? tr("正在应用配置…", "Applying settings…")
+                    : tr("正在预览影响…", "Previewing impact…")
+                  : tr("预览并保存", "Preview and save")}
               </button>
             </div>
           </div>
@@ -231,19 +231,19 @@ export function SettingsPage({ api, revision, refresh, summary, summarySnapshotA
             onOpenChange={(v) => {
               if (!v) setPreview(undefined);
             }}
-            title="确认配置影响"
-            description="此变更会立即应用到当前主机。"
+            title={tr("确认配置影响", "Confirm impact")}
+            description={tr("此变更会立即应用到当前主机。", "This change takes effect immediately on this host.")}
           >
             <div className="dialog-body">
-              <p>自动处置：{preview?.mode === "enforce" ? "开启" : "关闭"}</p>
+              <p>{tr("自动处置：", "Automatic response:")}{preview?.mode === "enforce" ? tr("开启", "On") : tr("关闭", "Off")}</p>
               <p>
-                将撤销的来源限制：
+                {tr("将撤销的来源限制：", "Source restrictions to remove:")}
                 {preview?.withdrawn_sources.length
                   ? preview.withdrawn_sources.join("、")
-                  : "无"}
+                  : tr("无", "None")}
               </p>
               <p className="help">
-                关闭网络监测会撤销全部人工封禁和端口来源限制；只更新东皇钟管理的规则。
+                {tr("关闭网络监测会撤销全部人工封禁和端口来源限制；只更新东皇钟管理的规则。", "Disabling network monitoring removes all manual blocks and port restrictions managed by Donghuang. Other rules stay in place.")}
               </p>
               <div className="dialog-actions">
                 <button
@@ -251,7 +251,7 @@ export function SettingsPage({ api, revision, refresh, summary, summarySnapshotA
                   className="btn subtle"
                   onClick={() => setPreview(undefined)}
                 >
-                  返回编辑
+                  {tr("返回编辑", "Back to editing")}
                 </button>
                 <button
                   type="button"
@@ -269,7 +269,7 @@ export function SettingsPage({ api, revision, refresh, summary, summarySnapshotA
                       setAllow(saved.config.management_allowlist.join("\n"));
                       setDirty(false);
                       setPreview(undefined);
-                      setNotice("配置已保存并提交至主机执行器");
+                      setNotice(tr("配置已保存并提交至主机执行器", "Settings saved and submitted to the host executor"));
                       refresh();
                     } catch (e) {
                       setError((e as Error).message);
@@ -280,7 +280,7 @@ export function SettingsPage({ api, revision, refresh, summary, summarySnapshotA
                     }
                   }}
                 >
-                  {busy ? "正在应用，等待回执…" : "确认应用"}
+                  {busy ? tr("正在应用，等待回执…", "Applying, waiting for receipt…") : tr("确认应用", "Confirm and apply")}
                 </button>
               </div>
             </div>
@@ -288,8 +288,8 @@ export function SettingsPage({ api, revision, refresh, summary, summarySnapshotA
         </form>
       ) : null}
       <NotifyPanel api={api} />
-      {!form && (config.error ? <div><ErrorBox message={config.error} /><button className="btn" onClick={config.retry}>重新读取配置</button></div> : <div className="loading">正在读取配置…</div>)}
-      <section id="settings-sensors" tabIndex={-1} aria-label="核对采集状态"><SensorStatusPanel api={api} revision={revision} /></section>
+      {!form && (config.error ? <div><ErrorBox message={config.error} /><button className="btn" onClick={config.retry}>{tr("重新读取配置", "Reload settings")}</button></div> : <div className="loading">{tr("正在读取配置…", "Loading settings…")}</div>)}
+      <section id="settings-sensors" tabIndex={-1} aria-label={tr("核对采集状态", "Review sensor status")}><SensorStatusPanel api={api} revision={revision} /></section>
       <MaintenancePanel api={api} revision={revision} refresh={refresh} />
     </>
   );

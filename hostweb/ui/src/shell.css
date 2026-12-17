@@ -360,9 +360,52 @@
   backdrop-filter: blur(16px);
   box-shadow: 0 30px 100px var(--shadow);
 }
+.language-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  min-height: 34px;
+  padding: 0 9px;
+  flex: none;
+  font-size: 13px;
+  background: transparent;
+}
+.language-switch:hover, .language-switch:focus-visible {
+  color: var(--brand);
+  border-color: var(--brand);
+}
+.login-card .language-switch {
+  position: absolute;
+  right: 22px;
+  top: 24px;
+}
 .login-card h2 {
+  padding-right: 64px;
   font-size: 24px;
   margin-bottom: -12px;
+}
+:lang(en) .login-story h1 { letter-spacing: -.025em; line-height: 1.15; }
+:lang(en) .login-story h1 span { display: block; }
+:lang(en) .dock-item { letter-spacing: 0; font-size: 12px; text-align: center; }
+:lang(en) .subnav { min-width: 0; overflow-x: auto; }
+@media (max-width: 900px) {
+  .dock nav { overflow-x: auto; justify-content: safe space-around; }
+  :lang(en) .dock-item { min-width: max-content; font-size: 11px; padding-inline: 8px; }
+  .topline-status { gap: 7px; }
+}
+@media (max-width: 420px) {
+  .topline-status .language-switch { padding: 0 5px; }
+  .topline-status .language-switch svg { display: none; }
+  .login-card h2 { font-size: 20px; }
+}
+@media (max-width: 360px) {
+  .app-shell .topline { padding-inline: 8px; column-gap: 5px; }
+  .app-shell .topline-status { gap: 3px; }
+  .app-shell .topline-brand svg { height: 17px; }
 }
 .login-card > p {
   color: var(--text-secondary);

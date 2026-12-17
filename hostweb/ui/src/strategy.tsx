@@ -1,3 +1,4 @@
+import { tr, labelsForUI } from "./language";
 import { useState } from "react";
 import {
   ArrowRightIcon,
@@ -48,14 +49,14 @@ export type Catalog = {
 export function useCatalog(api: Props["api"], revision: number, minRefreshMs = 0) {
   return useResource<Catalog>(api, "/api/v1/strategies", revision, minRefreshMs);
 }
-const modeNames: Record<string, string> = {
-  unavailable: "规划中",
-  manual: "人工确认",
-  observation: "持续观察",
-  ssh_auto_and_manual: "SSH 自动 + 人工确认",
-  auto_and_manual: "自动拦截 + 人工确认",
-  ai_emergency_and_manual: "AI 紧急 + 人工确认",
-};
+const modeNames: Record<string, string> = labelsForUI(() => ({
+  unavailable: tr("规划中", "Planned"),
+  manual: tr("人工确认", "Manual confirmation"),
+  observation: tr("持续观察", "Observe"),
+  ssh_auto_and_manual: tr("SSH 自动 + 人工确认", "Automatic SSH + manual"),
+  auto_and_manual: tr("自动拦截 + 人工确认", "Automatic blocking + manual"),
+  ai_emergency_and_manual: tr("AI 紧急 + 人工确认", "AI emergency + manual"),
+}));
 
 export function StrategiesPage({
   api,
@@ -99,7 +100,7 @@ export function StrategiesPage({
         { method: "POST", body: JSON.stringify(config) },
       );
       if (p.revision !== saved.revision)
-        throw Error("配置已经变化，请重新预览。");
+        throw Error(tr("配置已经变化，请重新预览。", "Settings changed. Preview again."));
       setPreview({ ...p, config });
     } catch (e) {
       setProblem((e as Error).message);
@@ -110,8 +111,8 @@ export function StrategiesPage({
   return (
     <>
       <PageTitle
-        title="三十六计"
-        subtitle="能用来应对攻击的办法。每一计都写明管什么、怎么撤回。"
+        title={tr("三十六计", "Strategies")}
+        subtitle={tr("能用来应对攻击的办法。每一计都写明管什么、怎么撤回。", "Response options with their scope and recovery limits.")}
       />
       <ErrorBox message={error || problem} />
       <div className="arsenal-banner">
@@ -119,22 +120,22 @@ export function StrategiesPage({
           <ScrollIcon size={30} />
         </div>
         <div>
-          <h2>察其势，行其策</h2>
+          <h2>{tr("察其势，行其策", "Assess and respond")}</h2>
           <p>
-            {available.length} 项主机能力已接入 ·{" "}
-            {data ? 36 - available.length : "—"} 项按执行器逐步实现
+            {available.length}{tr(" 项主机能力已接入 ·", " host capabilities available · ")}{" "}
+            {data ? 36 - available.length : "—"}{tr(" 项按执行器逐步实现", "awaiting executor support")}
           </p>
         </div>
         <button className="btn primary" onClick={() => go("chain")}>
-          查看攻防关系图 <ArrowRightIcon />
+          {tr("查看攻防关系图 ", "Open incident graph")}<ArrowRightIcon />
         </button>
       </div>
       <div className="toolbar arsenal-filters">
-        <div className="tabs" aria-label="计策范围">
+        <div className="tabs" aria-label={tr("计策范围", "Strategy scope")}>
           {[
-            ["available", "已接入"],
-            ["all", "全部 36 计"],
-            ["planned", "规划中"],
+            ["available", tr("已接入", "Available")],
+            ["all", tr("全部 36 计", "All 36 strategies")],
+            ["planned", tr("规划中", "Planned")],
           ].map(([v, label]) => (
             <button
               key={v}
@@ -146,8 +147,8 @@ export function StrategiesPage({
           ))}
         </div>
         <input
-          aria-label="搜索计策"
-          placeholder="搜索计策或用途…"
+          aria-label={tr("搜索计策", "Find strategy")}
+          placeholder={tr("搜索计策或用途…", "Search by name or purpose…")}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
@@ -174,31 +175,31 @@ export function StrategiesPage({
                 <div className="arsenal-stats">
                   <div>
                     <strong>{s.runs}</strong>
-                    <small>保留使用记录</small>
+                    <small>{tr("保留使用记录", "Retained usage")}</small>
                   </div>
                   <div>
                     <strong>{s.applied}</strong>
-                    <small>执行成功</small>
+                    <small>{tr("执行成功", "Succeeded")}</small>
                   </div>
                   <div>
                     <strong>{s.active}</strong>
-                    <small>当前生效</small>
+                    <small>{tr("当前生效", "Active")}</small>
                   </div>
                 </div>
                 <p className="help">
-                  最近使用 {time(s.last_used)}
-                  {s.failed > 0 ? ` · ${s.failed} 条失败/待核对` : ""}
+                  {tr("最近使用 ", "Last used")}{time(s.last_used)}
+                  {s.failed > 0 ? tr(" · {0} 条失败/待核对", "· {0} failed or unverified", s.failed) : ""}
                 </p>
               </>
             ) : (
               <p className="arsenal-planned">
                 <LockKeyIcon />
-                执行器尚未接入
+                {tr("执行器尚未接入", "Executor unavailable")}
               </p>
             )}
             <div className="arsenal-card-actions">
               <button className="btn subtle" onClick={() => setSelected(s.id)}>
-                范围与记录
+                {tr("范围与记录", "Scope and records")}
               </button>
               {s.action_kinds.length > 0 && (
                 <button
@@ -206,17 +207,17 @@ export function StrategiesPage({
                   disabled={data?.read_only}
                   onClick={() => act({ kind: s.action_kinds[0] })}
                 >
-                  预览处置 <ArrowRightIcon />
+                  {tr("预览处置 ", "Preview action")}<ArrowRightIcon />
                 </button>
               )}
             </div>
             {s.id === 22 && (
               <label className="strategy-switch">
-                <span>SSH 连续失败自动封禁</span>
+                <span>{tr("SSH 连续失败自动封禁", "Block repeated SSH failures")}</span>
                 <button
                   type="button"
                   role="switch"
-                  aria-label="SSH 连续失败自动封禁"
+                  aria-label={tr("SSH 连续失败自动封禁", "Block repeated SSH failures")}
                   aria-checked={data?.mode === "enforce"}
                   disabled={busy || data?.read_only}
                   onClick={() => toggle(data?.mode !== "enforce")}
@@ -229,18 +230,18 @@ export function StrategiesPage({
         ))}
       </div>
       {!items.length && (
-        <Empty title="没有匹配计策" detail="调整搜索或范围。" />
+        <Empty title={tr("没有匹配计策", "No matching strategies")} detail={tr("调整搜索或范围。", "Change search or scope.")} />
       )}
       <p className="chart-note">
-        {data?.retention}。执行成功与复测确认有效分别记录。
+        {data?.retention}{tr("。执行成功与复测确认有效分别记录。", ". Execution success and verified effectiveness are separate.")}
       </p>
       <Modal
         open={!!capability}
         onOpenChange={(v) => {
           if (!v) setSelected(undefined);
         }}
-        title={capability ? `${capability.name} · 能力详情` : "能力详情"}
-        description="作用范围、授权前提与最近保留回执。"
+        title={capability ? tr("{0} · 能力详情", "{0} · Capability", capability.name) : tr("能力详情", "Capability details")}
+        description={tr("作用范围、授权前提与最近保留回执。", "Scope, authorisation and recent receipts.")}
         drawer
       >
         {capability && (
@@ -249,24 +250,24 @@ export function StrategiesPage({
               {modeNames[capability.mode]}
             </Pill>
             <h3>{capability.purpose}</h3>
-            <Panel title="作用范围">
+            <Panel title={tr("作用范围", "Scope")}>
               <p className="panel-body">{capability.scope}</p>
             </Panel>
-            <Panel title="恢复边界">
+            <Panel title={tr("恢复边界", "Recovery limits")}>
               <p className="panel-body">{capability.recovery}</p>
             </Panel>
-            <Panel title="授权与前提">
+            <Panel title={tr("授权与前提", "Prerequisites")}>
               <ul>
                 {capability.prerequisites.map((p) => (
                   <li key={p}>{p}</li>
                 ))}
               </ul>
             </Panel>
-            <Panel title="保留证据">
+            <Panel title={tr("保留证据", "Retained evidence")}>
               <p className="panel-body">{capability.evidence}</p>
             </Panel>
             {capability.last_receipt ? (
-              <Panel title="最近操作回执">
+              <Panel title={tr("最近操作回执", "Latest receipts")}>
                 <div className="panel-body form-stack">
                   <strong>
                     {actionNames[capability.last_receipt.kind]} ·{" "}
@@ -278,10 +279,10 @@ export function StrategiesPage({
                 </div>
               </Panel>
             ) : (
-              <p className="help">暂无保留的操作回执。</p>
+              <p className="help">{tr("暂无保留的操作回执。", "No retained receipts.")}</p>
             )}
             <button className="btn subtle" onClick={() => go("actions")}>
-              全部处置记录
+              {tr("全部处置记录", "All actions")}
             </button>
           </div>
         )}
@@ -291,19 +292,19 @@ export function StrategiesPage({
         onOpenChange={(v) => {
           if (!v) setPreview(undefined);
         }}
-        title="确认自动封禁配置"
-        description="此开关仅控制已有 SSH 连续认证失败的自动封禁。"
+        title={tr("确认自动封禁配置", "Confirm blocking settings")}
+        description={tr("此开关仅控制已有 SSH 连续认证失败的自动封禁。", "This setting covers repeated SSH login failures only.")}
       >
         <div className="dialog-body form-stack">
           <ShieldCheckIcon size={28} />
           <p>
             {automatic
-              ? "启用 SSH 连续认证失败自动封禁。来源仍须通过管理保护与阈值检查。"
-              : "关闭自动封禁；人工确认的限制继续独立生效。"}
+              ? tr("启用 SSH 连续认证失败自动封禁。来源仍须通过管理保护与阈值检查。", "Enable SSH blocking after management exemptions and thresholds are checked.")
+              : tr("关闭自动封禁；人工确认的限制继续独立生效。", "Disable automatic blocking. Manual restrictions remain active.")}
           </p>
           <p>
-            配置版本 {preview?.revision} · 将撤销{" "}
-            {preview?.withdrawn_sources.length || 0} 个自动来源限制。
+            {tr("配置版本 ", "Configuration version")}{preview?.revision}{tr(" · 将撤销", "· Will revoke ")}{" "}
+            {preview?.withdrawn_sources.length || 0}{tr(" 个自动来源限制。", " automatic source restrictions.")}
           </p>
           <ErrorBox message={problem} />
           <button
@@ -327,7 +328,7 @@ export function StrategiesPage({
               }
             }}
           >
-            确认保存
+            {tr("确认保存", "Confirm save")}
           </button>
         </div>
       </Modal>

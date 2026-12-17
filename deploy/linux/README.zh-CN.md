@@ -4,6 +4,8 @@
 
 [预检](#安装前) · [本地与签名包](#两种来源) · [验签](#离线核验正式包) · [首次登录](#登入与首次核对) · [授权](#查看与撤销自主授权) · [恢复](#升级恢复与卸载)
 
+推荐使用[已固定安装器摘要的命令](../../README.zh-CN.md#一键安装--linux)。已审阅的 `bootstrap.sh` 绑定 `1994qrq/donghuang-releases`，可用 `sudo bash deploy/linux/bootstrap.sh --check` 只核对稳定版签名。控制台检查更新可暂存包；安装需单独确认。
+
 ## 安装前
 
 在目标机执行 `bash deploy/linux/bootstrap.sh --doctor`，或在已核验的解压目录执行 `bash bootstrap.sh --doctor`。无需 root 或网络。退出码 0 表示基础依赖检查通过，2 表示平台不适用，3 表示需要补依赖。检查不能证明网络规则能装载或所有传感器已就绪。

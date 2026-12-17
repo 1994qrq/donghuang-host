@@ -1,8 +1,8 @@
 **English** · [简体中文](CONSOLE.zh-CN.md)　/　[Donghuang](../README.md)
 
-# Read the Chinese console
+# Console guide
 
-Use this map alongside the [local replay](../README.md#try-it-without-installing) or a [new installation](../deploy/linux/README.md#first-sign-in). The UI currently uses Simplified Chinese. The demo and an installed host use different ports, data and administrator tokens.
+Use this map alongside the [local replay](../README.md#try-it-without-installing) or a [new installation](../deploy/linux/README.md#first-sign-in). Use the language button at sign-in or in the top bar. The console follows your browser language until you choose English or Simplified Chinese. Only the language preference is saved locally by this control. Raw logs, server messages and AI replies stay in their original language. The demo and an installed host use different ports, data and administrator tokens.
 
 | On screen | English | First check |
 | --- | --- | --- |

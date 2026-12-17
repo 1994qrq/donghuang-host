@@ -1,3 +1,4 @@
+import { tr } from "./language";
 import { useEffect, useState } from "react";
 import { useResource } from "./api";
 import type { API } from "./api";
@@ -74,7 +75,7 @@ function ServiceFiles({ files }: { files: NonNullable<ServiceLogCoverage["files"
   const line = (f: (typeof order)[number]) => (
     <li key={f.path}>
       <span className="mono">{f.path}</span> · {f.service} ·{" "}
-      {f.state === "active" ? "采集中" : f.state} · 已读 {f.records} 条 / 未识别{" "}
+      {f.state === "active" ? tr("采集中", "Collecting") : f.state}{tr(" · 已读 ", "· Read ")}{f.records}{tr(" 条 / 未识别", " / Unrecognised ")}{" "}
       {f.unparsed}
       {f.detail ? ` · ${f.detail}` : ""}
     </li>
@@ -82,13 +83,13 @@ function ServiceFiles({ files }: { files: NonNullable<ServiceLogCoverage["files"
   return (
     <>
       <p className="muted">
-        在跟 {files.length} 个文件：{live.length} 个读到过登录记录，
-        {quiet.length} 个还没有。日志里没有记录，不等于没人试过密码。
+        {tr("在跟 ", "Tracking ")}{files.length}{tr(" 个文件：", " files: ")}{live.length}{tr(" 个读到过登录记录，", " with login records, ")}
+        {quiet.length}{tr(" 个还没有。日志里没有记录，不等于没人试过密码。", " without. Missing logs cannot exclude login guesses.")}
       </p>
       <ul>{shown.map(line)}</ul>
       {rest.length > 0 && (
         <details>
-          <summary>另外 {rest.length} 个还没读到记录的文件</summary>
+          <summary>{tr("另外 ", "Another ")}{rest.length}{tr(" 个还没读到记录的文件", "files without records")}</summary>
           <ul>{rest.map(line)}</ul>
         </details>
       )}
@@ -109,7 +110,7 @@ export function SensorFields({
       setRoots(o.web_roots.join("\n"));
   }, [o.web_roots]);
   return (
-    <Panel title="主机与日志传感器" className="spaced">
+    <Panel title={tr("主机与日志传感器", "Host and log sensors")} className="spaced">
       <div className="panel-body form-stack">
         <label className="check">
           <input
@@ -117,10 +118,10 @@ export function SensorFields({
             checked={o.web_logs}
             onChange={(e) => onChange({ ...o, web_logs: e.target.checked })}
           />
-          自动发现并读取网站访问日志
+          {tr("自动发现并读取网站访问日志", "Automatically discover and read website access logs")}
         </label>
         <label>
-          首次启动学习期（秒）
+          {tr("首次启动学习期（秒）", "Initial learning window (seconds)")}
           <input
             type="number"
             min={0}
@@ -132,10 +133,10 @@ export function SensorFields({
           />
         </label>
         <p className="help">
-          学习期仅首次初始化生效，重启或修改此值不会反复忽略告警。学习期间保留证据。
+          {tr("学习期仅首次初始化生效，重启或修改此值不会反复忽略告警。学习期间保留证据。", "Only applies at first setup. Restarting or editing does not repeat suppression. Evidence is retained.")}
         </p>
         <label>
-          Web 脚本目录（一行一项）
+          {tr("Web 脚本目录（一行一项）", "Web script directories (one per line)")}
           <textarea
             className="mono"
             value={roots}
@@ -149,13 +150,13 @@ export function SensorFields({
           />
         </label>
         <p className="help">
-          保存后审计适配器在约 30 秒内更新目录规则，实际覆盖以采集状态为准。
+          {tr("保存后审计适配器在约 30 秒内更新目录规则，实际覆盖以采集状态为准。", "Audit rules refresh in about 30 seconds. Check collection status for coverage.")}
         </p>
-        <h4>手动日志映射</h4>
+        <h4>{tr("手动日志映射", "Manual log mappings")}</h4>
         {o.manual_logs.map((s, i) => (
           <div className="form-stack receipt" key={i}>
             <label>
-              日志绝对路径
+              {tr("日志绝对路径", "Absolute log path")}
               <input
                 value={s.path}
                 onChange={(e) =>
@@ -169,10 +170,10 @@ export function SensorFields({
               />
             </label>
             <label>
-              监听资产 ID
+              {tr("监听资产 ID", "Listener asset ID")}
               <input
                 value={s.asset_id || ""}
-                placeholder="从资产详情复制"
+                placeholder={tr("从资产详情复制", "Copy from asset details")}
                 onChange={(e) =>
                   onChange({
                     ...o,
@@ -184,7 +185,7 @@ export function SensorFields({
               />
             </label>
             <label>
-              格式
+              {tr("格式", "Format")}
               <select
                 value={s.format || "auto"}
                 onChange={(e) =>
@@ -211,7 +212,7 @@ export function SensorFields({
                 })
               }
             >
-              删除映射
+              {tr("删除映射", "Remove mapping")}
             </button>
           </div>
         ))}
@@ -226,13 +227,13 @@ export function SensorFields({
             })
           }
         >
-          添加日志路径
+          {tr("添加日志路径", "Add log path")}
         </button>
-        <h4>已核对的服务外连依赖</h4>
+        <h4>{tr("已核对的服务外连依赖", "Verified outbound dependencies")}</h4>
         {(o.expected_egress || []).map((v, i) => (
           <div className="receipt form-stack" key={i}>
             <label>
-              监听资产 ID
+              {tr("监听资产 ID", "Listener asset ID")}
               <input
                 value={v.asset_id}
                 onChange={(e) =>
@@ -246,7 +247,7 @@ export function SensorFields({
               />
             </label>
             <label>
-              目标 IP
+              {tr("目标 IP", "Destination IP")}
               <input
                 value={v.destination}
                 onChange={(e) =>
@@ -260,7 +261,7 @@ export function SensorFields({
               />
             </label>
             <label>
-              目标端口
+              {tr("目标端口", "Destination port")}
               <input
                 type="number"
                 min={1}
@@ -286,7 +287,7 @@ export function SensorFields({
                 })
               }
             >
-              删除预期依赖
+              {tr("删除预期依赖", "Remove dependency")}
             </button>
           </div>
         ))}
@@ -303,7 +304,7 @@ export function SensorFields({
             })
           }
         >
-          登记外连依赖
+          {tr("登记外连依赖", "Add outbound dependency")}
         </button>
       </div>
     </Panel>
@@ -322,36 +323,36 @@ export function SensorStatusPanel({
     revision,
   );
   const names: Record<string, string> = {
-    active: "采集中",
-    disabled: "内核审计未启用",
-    error: "采集错误",
-    unavailable: "未接入",
-    stale: "状态过期",
-    ambiguous: "映射待确认",
-    backlog: "续读中",
-    format_unrecognized: "格式待适配",
+    active: tr("采集中", "Collecting"),
+    disabled: tr("内核审计未启用", "Kernel audit disabled"),
+    error: tr("采集错误", "Collection error"),
+    unavailable: tr("未接入", "Disconnected"),
+    stale: tr("状态过期", "Stale"),
+    ambiguous: tr("映射待确认", "Mapping uncertain"),
+    backlog: tr("续读中", "Resuming"),
+    format_unrecognized: tr("格式待适配", "Unsupported format"),
   };
   return (
-    <Panel title="传感器实际采集状态" className="spaced">
+    <Panel title={tr("传感器实际采集状态", "Actual sensor coverage")} className="spaced">
       <div className="panel-body">
         <ErrorBox message={error} />
         {d && (
           <>
-            <p className="muted">采集于 {time(d.captured_at)} · 下列缺口和丢失计数为累计值，不代表当前仍在丢失。</p>
+            <p className="muted">{tr("采集于 ", "Collected ")}{time(d.captured_at)}{tr(" · 下列缺口和丢失计数为累计值，不代表当前仍在丢失。", "· Gaps and losses below are cumulative, not necessarily ongoing.")}</p>
             <div className="receipt">
-              <strong>进程跟踪与文件监控</strong>
-              <p>进程跟踪：{names[d.kernel_events?.state ?? ""] ?? d.kernel_events?.state ?? "待核实"} · 已接入 CPU {d.kernel_events?.rings ?? "—"}/{d.kernel_events?.cpus ?? "—"} · 记录 {d.kernel_events?.events ?? "—"} · 丢失 {d.kernel_events?.dropped ?? "—"}</p>
-              <p>文件监控：{names[d.file_integrity?.state ?? ""] ?? d.file_integrity?.state ?? "待核实"} · 目标 {d.file_integrity?.watched ?? "—"} 个</p>
+              <strong>{tr("进程跟踪与文件监控", "Process and file monitoring")}</strong>
+              <p>{tr("进程跟踪：", "Process tracing: ")}{names[d.kernel_events?.state ?? ""] ?? d.kernel_events?.state ?? tr("待核实", "Unverified")}{tr(" · 已接入 CPU ", "· CPUs attached ")}{d.kernel_events?.rings ?? "—"}/{d.kernel_events?.cpus ?? "—"}{tr(" · 记录 ", "· Records ")}{d.kernel_events?.events ?? "—"}{tr(" · 丢失 ", "· Lost ")}{d.kernel_events?.dropped ?? "—"}</p>
+              <p>{tr("文件监控：", "File monitoring: ")}{names[d.file_integrity?.state ?? ""] ?? d.file_integrity?.state ?? tr("待核实", "Unverified")}{tr(" · 目标 ", "· Targets ")}{d.file_integrity?.watched ?? "—"}{tr(" 个", " items")}</p>
               {d.kernel_events?.detail && <small>{d.kernel_events.detail}</small>}
               {d.file_integrity?.detail && <small>{d.file_integrity.detail}</small>}
             </div>
             <p>
-              学习期截止：{time(d.learning_until)} · 审计拼接缺口{" "}
-              {d.incomplete_records} · 超长日志 {d.oversize_lines} · 轮转缺口{" "}
-              {d.rotation_gaps} · 旧日志游标淘汰 {d.cursor_evictions || 0}
+              {tr("学习期截止：", "Learning ends: ")}{time(d.learning_until)}{tr(" · 审计拼接缺口", "· Audit assembly gaps ")}{" "}
+              {d.incomplete_records}{tr(" · 超长日志 ", "· Oversized lines ")}{d.oversize_lines}{tr(" · 轮转缺口", "· Rotation gaps ")}{" "}
+              {d.rotation_gaps}{tr(" · 旧日志游标淘汰 ", "· Evicted log cursors ")}{d.cursor_evictions || 0}
             </p>
             <div className="receipt">
-              <strong>内核审计</strong>
+              <strong>{tr("内核审计", "Kernel audit")}</strong>
               <p>
                 <Pill
                   level={
@@ -361,50 +362,47 @@ export function SensorStatusPanel({
                       : "medium"
                   }
                 >
-                  {names[d.audit_health?.state] || "待检查"}
+                  {names[d.audit_health?.state] || tr("待检查", "To check")}
                 </Pill>{" "}
-                · 丢失数 {d.audit_health?.lost ?? "未读取"} · 规则{" "}
-                {d.audit_health?.rules ?? "未读取"} 条
+                {tr("· 丢失数 ", "· Lost ")}{d.audit_health?.lost ?? tr("未读取", "Unread")}{tr(" · 规则", "· Rules ")}{" "}
+                {d.audit_health?.rules ?? tr("未读取", "Unread")}{tr(" 条", " records")}
               </p>
-              <p>连接审计：{d.audit_health?.connect_filter === "ipv4_ipv6" ? "已按 IPv4 / IPv6 采集" : d.audit_health?.connect_filter === "broad_fallback" ? "已回退至宽规则，系统日志量可能增加" : "过滤方式待核实"}</p>
+              <p>{tr("连接审计：", "Connection audit: ")}{d.audit_health?.connect_filter === "ipv4_ipv6" ? tr("已按 IPv4 / IPv6 采集", "IPv4 / IPv6 only") : d.audit_health?.connect_filter === "broad_fallback" ? tr("已回退至宽规则，系统日志量可能增加", "Broad fallback. System log volume may rise.") : tr("过滤方式待核实", "Filter unknown")}</p>
               {d.audit_health?.connect_filter_detail && <small>{d.audit_health.connect_filter_detail}</small>}
               <p>
-                最近读取延迟 {d.journal_lag_seconds || 0} 秒 ·
-                超出运行态关联时限的片段 {d.stale_audit_records || 0}
+                {tr("最近读取延迟 ", "Last read delay ")}{d.journal_lag_seconds || 0}{tr(" 秒 · 超出运行态关联时限的片段 ", "s · Fragments beyond correlation window ")}{d.stale_audit_records || 0}
               </p>
               {!!d.stale_web_records && (
                 <p role="status">
-                  Web 日志有 {d.stale_web_records} 条记录超出实时检测时间窗，
-                  对应时段未完成实时检测，请结合日志积压核对防护覆盖。
+                  {tr("Web 日志有 ", "Web logs: ")}{d.stale_web_records}{tr(" 条记录超出实时检测时间窗， 对应时段未完成实时检测，请结合日志积压核对防护覆盖。", " records outside live detection window. Check backlog and coverage for this period.")}
                 </p>
               )}
               {!!d.web_client_overflow && (
                 <p role="status">
-                  来源状态表达到容量限制，{d.web_client_overflow} 条记录未完成来源窗口聚合；
-                  探测证据仍保留，部分速率检测覆盖不足。
+                  {tr("来源状态表达到容量限制，", "Source state at capacity. ")}{d.web_client_overflow}{tr(" 条记录未完成来源窗口聚合； 探测证据仍保留，部分速率检测覆盖不足。", " records missed per-source aggregation. Probe evidence retained but rate detection may be incomplete.")}
                 </p>
               )}
               <small>
                 {d.audit_health?.detail} · {time(d.audit_health?.updated)}
               </small>
             </div>
-            <div className="receipt"><strong>网站写入审计</strong>
-              <p>AI 主动 HTTP 核查：{d.assistant_http?.state === "configured" ? `仅允许主机登记的 ${d.assistant_http.targets} 项请求` : d.assistant_http?.state === "disabled" ? "已关闭，仍可核对配置和日志" : d.assistant_http?.state === "invalid" ? "主机清单有误，已停止主动请求" : "尚未取得状态"}。反向代理可能继续转发请求，请管理员核对上游。</p>
-              {!!d.web_surface_gaps?.length && <details><summary>站点清单有 {d.web_surface_gaps.length} 项缺口</summary><ul>{d.web_surface_gaps.map((gap,index)=><li key={index}>{gap}</li>)}</ul></details>}
-              <p>{d.audit_health?.web_readback && d.audit_health.state === 'active' ? `内核已回读 ${d.audit_health.web_roots?.length || 0} 个网站目录` : '没有当前内核回读证明'}</p>
-              {d.audit_health?.discovery_state && d.audit_health.discovery_state !== 'fresh' && <p>自动发现清单尚未就绪或已过期；以实际规则为准。</p>}
-              {!!d.audit_health?.web_coverage?.length && <details><summary>手工配置与自动发现的目录</summary>{d.audit_health.web_coverage.map(r=><p key={`${r.origin}:${r.path}`}><code>{r.path}</code> · {r.origin==='configured'?'手工配置':'自动发现'} · {r.state==='kernel_verified' && d.audit_health.state==='active'?'内核已回读':({missing:'目录不存在',out_of_scope:'超出自动监视范围',symlink:'符号链接待核实',not_loaded:'未在内核读回',untrusted_parent:'上级目录权限不符合要求',identity_changed:'目录身份在核验时发生变化，等待重新确认',identity_unavailable:'暂时无法安全核对真实目录'}[r.state]||'未确认')}</p>)}</details>}
-              {!!d.web_surfaces?.length && <details><summary>逐站点核对访问日志与写入审计（{d.web_surfaces.length}）</summary>{d.web_surfaces.map((s,i)=><p key={i}><strong>{s.names?.join('、') || s.config}</strong>{!!s.configured_listen_endpoints?.length && <> · 配置监听 {s.configured_listen_endpoints.join('、')}</>} · {s.watched?'本站专用日志已打开':s.log_state==='disabled'?'配置已关闭访问日志，此入口的 HTTP 请求内容未采集':'本站访问日志未确认'} · {!s.root?'未配置本地站点目录；反向代理目标需单独核对':s.audit_state==='kernel_verified'?'站点根目录审计已回读':'站点根目录审计未确认'}</p>)}</details>}
-              {!!d.exposure_check_overflow && <p>本机复核队列已满，本次运行有 {d.exposure_check_overflow} 次未入队；原始告警仍可核对。</p>}
+            <div className="receipt"><strong>{tr("网站写入审计", "Web write auditing")}</strong>
+              <p>{tr("AI 主动 HTTP 核查：", "AI active HTTP checks: ")}{d.assistant_http?.state === "configured" ? tr("仅允许主机登记的 {0} 项请求", "Only {0} host-approved requests", d.assistant_http.targets) : d.assistant_http?.state === "disabled" ? tr("已关闭，仍可核对配置和日志", "Off. Configuration and log checks available.") : d.assistant_http?.state === "invalid" ? tr("主机清单有误，已停止主动请求", "Invalid host list. Active requests stopped.") : tr("尚未取得状态", "Status unknown")}{tr("。反向代理可能继续转发请求，请管理员核对上游。", ". Reverse proxies may forward further. Review upstreams.")}</p>
+              {!!d.web_surface_gaps?.length && <details><summary>{tr("站点清单有 ", "Site inventory: ")}{d.web_surface_gaps.length}{tr(" 项缺口", " gaps")}</summary><ul>{d.web_surface_gaps.map((gap,index)=><li key={index}>{gap}</li>)}</ul></details>}
+              <p>{d.audit_health?.web_readback && d.audit_health.state === 'active' ? tr("内核已回读 {0} 个网站目录", "{0} web directories confirmed by kernel", d.audit_health.web_roots?.length || 0) : tr("没有当前内核回读证明", "No current kernel confirmation")}</p>
+              {d.audit_health?.discovery_state && d.audit_health.discovery_state !== 'fresh' && <p>{tr("自动发现清单尚未就绪或已过期；以实际规则为准。", "Discovery missing or stale. Verify actual rules.")}</p>}
+              {!!d.audit_health?.web_coverage?.length && <details><summary>{tr("手工配置与自动发现的目录", "Configured and discovered paths")}</summary>{d.audit_health.web_coverage.map(r=><p key={`${r.origin}:${r.path}`}><code>{r.path}</code> · {r.origin==='configured'?tr("手工配置", "Manual"):tr("自动发现", "Discovered")} · {r.state==='kernel_verified' && d.audit_health.state==='active'?tr("内核已回读", "Kernel confirmed"):({missing:tr("目录不存在", "Directory missing"),out_of_scope:tr("超出自动监视范围", "Outside discovery scope"),symlink:tr("符号链接待核实", "Symlink unverified"),not_loaded:tr("未在内核读回", "Missing from kernel readback"),untrusted_parent:tr("上级目录权限不符合要求", "Parent permissions unsuitable"),identity_changed:tr("目录身份在核验时发生变化，等待重新确认", "Directory identity changed. Awaiting confirmation."),identity_unavailable:tr("暂时无法安全核对真实目录", "Cannot safely verify actual path")}[r.state]||tr("未确认", "Unconfirmed"))}</p>)}</details>}
+              {!!d.web_surfaces?.length && <details><summary>{tr("逐站点核对访问日志与写入审计（", "Site access logs and write audit (")}{d.web_surfaces.length}）</summary>{d.web_surfaces.map((s,i)=><p key={i}><strong>{s.names?.join('、') || s.config}</strong>{!!s.configured_listen_endpoints?.length && <>{tr(" · 配置监听 ", "· Configured listener ")}{s.configured_listen_endpoints.join('、')}</>} · {s.watched?tr("本站专用日志已打开", "Dedicated site log open"):s.log_state==='disabled'?tr("配置已关闭访问日志，此入口的 HTTP 请求内容未采集", "Access logging disabled. Requests not collected here."):tr("本站访问日志未确认", "Site access log unconfirmed")} · {!s.root?tr("未配置本地站点目录；反向代理目标需单独核对", "No local root. Check proxy destinations separately."):s.audit_state==='kernel_verified'?tr("站点根目录审计已回读", "Root audit confirmed"):tr("站点根目录审计未确认", "Root audit unconfirmed")}</p>)}</details>}
+              {!!d.exposure_check_overflow && <p>{tr("本机复核队列已满，本次运行有 ", "Local review queue full. ")}{d.exposure_check_overflow}{tr(" 次未入队；原始告警仍可核对。", " items skipped this run. Raw alerts remain accessible.")}</p>}
             </div>
             <div className="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>日志路径</th>
-                    <th>状态</th>
-                    <th>本轮解析</th>
-                    <th>详情</th>
+                    <th>{tr("日志路径", "Log path")}</th>
+                    <th>{tr("状态", "Status")}</th>
+                    <th>{tr("本轮解析", "Parsed this run")}</th>
+                    <th>{tr("详情", "Details")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -419,11 +417,11 @@ export function SensorStatusPanel({
                         </Pill>
                       </td>
                       <td>
-                        {s.lines} / 未识别 {s.unparsed}
+                        {s.lines}{tr(" / 未识别 ", "/ Unknown ")}{s.unparsed}
                       </td>
                       <td>
                         {s.detail ||
-                          `${s.asset_ids?.length || 0} 个关联监听资产`}
+                          tr("{0} 个关联监听资产", "{0} linked listeners", s.asset_ids?.length || 0)}
                       </td>
                     </tr>
                   ))}
@@ -431,29 +429,28 @@ export function SensorStatusPanel({
               </table>
             </div>
             {!d.sources?.length && (
-              <p className="muted">尚未发现可读的服务日志；可添加手动映射。</p>
+              <p className="muted">{tr("尚未发现可读的服务日志；可添加手动映射。", "No readable service logs discovered. Add manual mappings.")}</p>
             )}
             {d.service_logs && (
               <div className="receipt">
-                <strong>服务自身日志（数据库 / FTP / 邮件）</strong>
+                <strong>{tr("服务自身日志（数据库 / FTP / 邮件）", "Service logs (database / FTP / mail)")}</strong>
                 {d.service_logs.files?.length ? (
                   <ServiceFiles files={d.service_logs.files} />
                 ) : (
                   <p className="muted">
                     {d.service_logs.detail ||
-                      "没有识别到受支持的服务日志；这不代表这些服务不存在。"}
+                      tr("没有识别到受支持的服务日志；这不代表这些服务不存在。", "No supported service logs detected. Services may still exist.")}
                   </p>
                 )}
                 {!!d.service_logs.not_found_on_this_host?.length && (
                   <p className="muted">
-                    受支持但未在本机识别到：{" "}
+                    {tr("受支持但未在本机识别到：", "Supported but not detected: ")}{" "}
                     {d.service_logs.not_found_on_this_host.join("、")}
                   </p>
                 )}
                 {!!d.service_logs.unsupported_formats?.length && (
                   <p className="muted">
-                    这些服务会记录登录失败但日志里没有来源地址，本版本不采集、
-                    也无法据此封禁：{d.service_logs.unsupported_formats.join("、")}
+                    {tr("这些服务会记录登录失败但日志里没有来源地址，本版本不采集、 也无法据此封禁：", "Failure logs lack source addresses. Not collected or used for blocking: ")}{d.service_logs.unsupported_formats.join("、")}
                   </p>
                 )}
               </div>
@@ -498,11 +495,10 @@ export function MaintenancePanel({
   const [busy, setBusy] = useState(false);
   const reset = () => setPreview(undefined);
   return (
-    <Panel title="部署维护登记" className="spaced">
+    <Panel title={tr("部署维护登记", "Deployment maintenance")} className="spaced">
       <div className="panel-body">
         <p className="help">
-          绑定部署进程及其后代、指定路径和期限。SSH
-          授权密钥变化始终保留告警，服务自身不能申请维护免报。
+          {tr("绑定部署进程及其后代、指定路径和期限。SSH 授权密钥变化始终保留告警，服务自身不能申请维护免报。", "Covers one deployment process, descendants, selected paths and duration. SSH key alerts remain. Services cannot exempt themselves.")}
         </p>
         <form
           className="form-stack"
@@ -546,7 +542,7 @@ export function MaintenancePanel({
           }}
         >
           <label>
-            部署根进程 PID
+            {tr("部署根进程 PID", "Deployment root PID")}
             <input
               required
               type="number"
@@ -559,7 +555,7 @@ export function MaintenancePanel({
             />
           </label>
           <label>
-            允许归类的目录（一行一项）
+            {tr("允许归类的目录（一行一项）", "Eligible paths (one per line)")}
             <textarea
               value={paths}
               onChange={(e) => {
@@ -569,7 +565,7 @@ export function MaintenancePanel({
             />
           </label>
           <label>
-            期限（秒）
+            {tr("期限（秒）", "Seconds")}
             <input
               type="number"
               min={30}
@@ -582,7 +578,7 @@ export function MaintenancePanel({
             />
           </label>
           <label>
-            维护原因
+            {tr("维护原因", "Reason")}
             <input
               maxLength={500}
               value={reason}
@@ -602,7 +598,7 @@ export function MaintenancePanel({
           )}
           <ErrorBox message={error || loadError} />
           <button className="btn primary" disabled={busy}>
-            {busy ? "处理中…" : preview ? "确认登记" : "预览维护范围"}
+            {busy ? tr("处理中…", "Working…") : preview ? tr("确认登记", "Confirm registration") : tr("预览维护范围", "Preview scope")}
           </button>
         </form>
         {data?.items.map((v) => (
@@ -610,7 +606,7 @@ export function MaintenancePanel({
             <div>
               <strong>PID {v.pid}</strong>
               <small>
-                {v.paths.join("、")} · 到期 {time(v.expires)}
+                {v.paths.join("、")}{tr(" · 到期 ", "· Expires ")}{time(v.expires)}
               </small>
             </div>
             <button
@@ -632,7 +628,7 @@ export function MaintenancePanel({
                 }
               }}
             >
-              撤销登记
+              {tr("撤销登记", "Revoke registration")}
             </button>
           </div>
         ))}

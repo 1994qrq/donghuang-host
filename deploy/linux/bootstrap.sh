@@ -5,7 +5,7 @@ set -euo pipefail
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # Bound in the reviewed source tree, never inherited from the environment.
 # A local build with no binding supports --doctor and offline installation.
-readonly RELEASE_REPOSITORY=''
+readonly RELEASE_REPOSITORY='1994qrq/donghuang-releases'
 fail() { echo "东皇钟：$*" >&2; exit 1; }
 release_repository() {
   local LC_ALL=C owner=${RELEASE_REPOSITORY%%/*}
@@ -27,6 +27,11 @@ trusted_command_paths() {
   done
 }
 version_ok() { [[ $1 =~ ^v(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$ ]]; }
+installed_version_ok() {
+  # The first public source installer used this exact local build ID. Accept it
+  # only as an installed baseline, never as a requested or signed release.
+  version_ok "$1" || [[ $1 == v0.2.0-local.1 ]]
+}
 older() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -1)" = "$1" ]; }
 fetch() { curl --disable --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 12 --max-time 240 --retry 2 --max-filesize "$3" -o "$2" "$1"; }
 python_runtime() {
@@ -144,7 +149,7 @@ install_main() {
   local installed='' actual workroot=/var/tmp
   if [ -e "$binary" ] || [ -e "$share/VERSION" ]; then
     [ ! -L "$binary" ] && [ -f "$share/VERSION" ] || fail '已有安装不完整，请先核对版本文件及程序路径'
-    installed=$(cat "$share/VERSION"); version_ok "$installed" || fail '原版本标记异常，未覆盖'
+    installed=$(cat "$share/VERSION"); installed_version_ok "$installed" || fail '原版本标记异常，未覆盖'
     $chosen && fail '已有安装请使用 sudo donghuang port 修改端口'
   fi
   if [ -L /usr/bin/donghuang ] || { [ -e /usr/bin/donghuang ] && { [ ! -f /usr/bin/donghuang ] || ! cmp -s /usr/bin/donghuang <(printf '#!/bin/sh\n# Donghuang system command\nexec /usr/local/bin/donghuang "$@"\n'); }; }; then fail '/usr/bin/donghuang 已由其他程序使用，未覆盖'; fi
@@ -184,7 +189,7 @@ KEY
   [ "$(wc -l < "$work/CHANNEL")" -eq 3 ] || fail '发布清单格式错误'
   mapfile -t lines < "$work/CHANNEL"; version=${lines[0]}; version_ok "$version" && ! older "$version" v0.2.0 || fail '版本低于公开发行下限'
   [ "$requested" = latest ] || [ "$requested" = "$version" ] || fail '固定版本与签名不符'
-  [ -z "$installed" ] || ! older "$version" "$installed" || fail '不允许自动降级，请使用本机备份恢复流程'
+  [ -z "$installed" ] || ! older "$version" "${installed%-local.1}" || fail '不允许自动降级，请使用本机备份恢复流程'
   for v in 1 2; do
     read -r name hash size manifest_hash extra <<< "${lines[v]}"
     [[ $name = "$([ "$v" = 1 ] && echo amd64 || echo arm64)" && $hash =~ ^[0-9a-f]{64}$ && $manifest_hash =~ ^[0-9a-f]{64}$ && $size =~ ^[1-9][0-9]{0,8}$ && -z ${extra:-} ]] && ((size <= 134217728)) || fail '签名清单字段无效'

@@ -1,3 +1,4 @@
+import { tr } from "./language";
 import { APIError, RequestTimeoutError, type API } from "./api";
 import type { Config } from "./types";
 
@@ -30,9 +31,9 @@ export async function previewConfig(
     },
   );
   if (impact.revision !== revision)
-    throw Error("配置已变化，请重新读取后再预览。");
+    throw Error(tr("配置已变化，请重新读取后再预览。", "Settings changed. Reload and preview again."));
   if (!Array.isArray(impact.withdrawn_sources))
-    throw Error("未取得完整的配置影响，不能应用本次修改。");
+    throw Error(tr("未取得完整的配置影响，不能应用本次修改。", "Incomplete impact assessment. Cannot apply changes."));
   return { ...impact, next };
 }
 
@@ -53,7 +54,7 @@ export async function applyConfig(
   }).catch((err: unknown) => {
     if (err instanceof APIError || err instanceof RequestTimeoutError)
       throw err;
-    throw Error("没有收到保存回执，修改结果尚未确认。请先重新读取名单。");
+    throw Error(tr("没有收到保存回执，修改结果尚未确认。请先重新读取名单。", "Save receipt missing. Refresh the list to check the outcome."));
   });
   if (
     saved?.saved !== true ||
@@ -62,6 +63,6 @@ export async function applyConfig(
     JSON.stringify(saved.config.management_allowlist) !==
       JSON.stringify(preview.next.management_allowlist)
   )
-    throw Error("未取得有效的保存回执，请重新读取配置核对结果。");
+    throw Error(tr("未取得有效的保存回执，请重新读取配置核对结果。", "Invalid save receipt. Reload settings and check."));
   return saved;
 }

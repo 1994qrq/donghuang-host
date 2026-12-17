@@ -1,3 +1,4 @@
+import { tr, labelsForUI } from "./language";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRightIcon,
@@ -39,16 +40,16 @@ type Protection = {
   problems: string[];
 };
 
-const durations: [number, string][] = [
-  [600, "10 分钟"],
-  [1800, "30 分钟"],
-  [3600, "1 小时"],
-];
+const durations: [number, string][] = labelsForUI(() => ([
+  [600, tr("10 分钟", "10 minutes")],
+  [1800, tr("30 分钟", "30 minutes")],
+  [3600, tr("1 小时", "1 hour")],
+]));
 
 // The ladder's first rung is whatever the owner picked here; the rest are
 // fixed. Say the pick in the same words the select uses.
 const secondsLabel = (seconds: number) =>
-  durations.find(([v]) => v === seconds)?.[1] || `${seconds} 秒`;
+  durations.find(([v]) => v === seconds)?.[1] || tr("{0} 秒", "{0}s", seconds);
 
 // The rungs after the first are the fixed steps that are actually longer, which
 // is what the kernel will use: picking a one-hour first block must not read as
@@ -155,39 +156,39 @@ export function EnableProtection({
       onOpenChange={(v) => {
         if (!v) close();
       }}
-      title="开启自动拦截"
-      description="有地址正在攻击这台服务器时，东皇钟直接把它临时封禁，不用等你来处理。"
+      title={tr("开启自动拦截", "Enable blocking")}
+      description={tr("有地址正在攻击这台服务器时，东皇钟直接把它临时封禁，不用等你来处理。", "Automatically block attacking addresses for a limited time.")}
       wide
     >
       <div className="dialog-body protect">
-        {!view && !loadError && <p className="quiet">正在读取登录记录…</p>}
+        {!view && !loadError && <p className="quiet">{tr("正在读取登录记录…", "Reading login records…")}</p>}
         <ErrorBox message={loadError} />
         {view && (
           <>
             <section>
               <h3>
-                <b>一</b>会封禁谁
+                <b>{tr("一", "1")}</b>{tr("会封禁谁", "Who gets blocked")}
               </h3>
               <label className="check">
                 <input type="checkbox" checked disabled />
                 <span>
-                  猜 SSH 密码的地址
+                  {tr("猜 SSH 密码的地址", "SSH password guessing")}
                   <small>
-                    {Math.round(view.window_seconds / 60)} 分钟内连续输错 {view.ssh_threshold} 次
+                    {Math.round(view.window_seconds / 60)}{tr(" 分钟内连续输错 ", " min, consecutive failures: ")}{view.ssh_threshold}{tr(" 次", " times")}
                   </small>
                 </span>
               </label>
               <label className="check">
                 <input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} />
                 <span>
-                  反复试探网站漏洞、扫描端口、长时间踩点的公网地址
+                  {tr("反复试探网站漏洞、扫描端口、长时间踩点的公网地址", "Public sources repeatedly probing sites, scanning ports or conducting prolonged reconnaissance")}
                   <small>
-                    一分钟内 {view.web_threshold} 次以上带攻击特征的请求；或短时间探测几十个端口；或长时间盯着一批敏感路径、上传接口。内网地址多半是反向代理，只提醒不封禁
+                    {tr("一分钟内 ", "Within a minute, ")}{view.web_threshold}{tr(" 次以上带攻击特征的请求；或短时间探测几十个端口；或长时间盯着一批敏感路径、上传接口。内网地址多半是反向代理，只提醒不封禁", " suspicious requests, dozens of ports probed quickly or persistent probing of sensitive paths or uploads. Private web sources may be proxies and only generate alerts.")}
                   </small>
                 </span>
               </label>
               <label className="protect-inline">
-                第一次封禁
+                {tr("第一次封禁", "First block")}
                 <select value={seconds} onChange={(e) => setSeconds(Number(e.target.value))}>
                   {durations.map(([v, label]) => (
                     <option key={v} value={v}>
@@ -196,22 +197,22 @@ export function EnableProtection({
                   ))}
                 </select>
                 <small>
-                  到期自动解除。一周内再犯就按阶梯加长：{[secondsLabel(seconds), ...ladderAfter(seconds)].join(" → ")}
-                  ，最长 24 小时；再犯第 4 次起不再到期（永久封禁该地址），你在「正在挡住」里可以随时解除。有证据被判为再犯才会加长，已经被挡住期间的新请求不算
+                  {tr("到期自动解除。一周内再犯就按阶梯加长：", "Expires automatically. Repeat offences within a week increase duration: ")}{[secondsLabel(seconds), ...ladderAfter(seconds)].join(" → ")}
+                  {tr("，最长 24 小时；再犯第 4 次起不再到期（永久封禁该地址），你在「正在挡住」里可以随时解除。有证据被判为再犯才会加长，已经被挡住期间的新请求不算", ", up to 24 hours. From the fourth repeat, blocks are permanent until manually lifted. Traffic during an active block does not count as a repeat.")}
                 </small>
               </label>
             </section>
 
             <section>
               <h3>
-                <b>二</b>永远不封禁谁
+                <b>{tr("二", "2")}</b>{tr("永远不封禁谁", "Who stays exempt")}
               </h3>
               <p className="protect-lead">
-                这一步最重要：把你自己的地址放进来，哪怕你连续输错密码，也不会被关在门外。
+                {tr("这一步最重要：把你自己的地址放进来，哪怕你连续输错密码，也不会被关在门外。", "Add your own address to prevent accidental lockout after failed logins.")}
               </p>
               {kept.length > 0 && (
                 <p className="protect-kept">
-                  已在名单里：
+                  {tr("已在名单里：", "Already listed: ")}
                   {kept.map((c) => (
                     <code key={c}>{c}</code>
                   ))}
@@ -232,9 +233,9 @@ export function EnableProtection({
                           <span>
                             <code>{s.source}</code>
                             <small>
-                              {s.user ? `账号 ${s.user} · ` : ""}
-                              最近登录 {time(s.last).slice(0, 11)}
-                              {s.count > 1 ? ` · 共 ${s.count} 次` : ""}
+                              {s.user ? tr("账号 {0} · ", "Account {0} ·", s.user) : ""}
+                              {tr("最近登录 ", "Last login")}{time(s.last).slice(0, 11)}
+                              {s.count > 1 ? tr(" · 共 {0} 次", "· {0} total", s.count) : ""}
                             </small>
                           </span>
                         </label>
@@ -244,16 +245,16 @@ export function EnableProtection({
               ) : (
                 !kept.length && (
                   <p className="protect-warn">
-                    还没有看到成功登录的记录。请在下面填上你自己电脑的公网 IP（用那台电脑打开 ip.sb 就能看到）。
+                    {tr("还没有看到成功登录的记录。请在下面填上你自己电脑的公网 IP（用那台电脑打开 ip.sb 就能看到）。", "No successful logins observed. Enter your computer’s public IP below.")}
                   </p>
                 )
               )}
               <label>
-                其他要保护的地址（选填）
+                {tr("其他要保护的地址（选填）", "Other addresses to protect (optional)")}
                 <input
                   className="mono"
                   value={extra}
-                  placeholder="例如 203.0.113.8，多个用逗号或空格分开"
+                  placeholder={tr("例如 203.0.113.8，多个用逗号或空格分开", "e.g. 203.0.113.8, separated by spaces or commas")}
                   onChange={(e) => setExtra(e.target.value)}
                 />
               </label>
@@ -261,12 +262,12 @@ export function EnableProtection({
 
             <section>
               <h3>
-                <b>三</b>如果早就开着
+                <b>{tr("三", "3")}</b>{tr("如果早就开着", "What would have been blocked")}
               </h3>
               {would.length ? (
                 <>
                   <p className="protect-lead">
-                    按现在保留的记录，这 {would.length} 个地址会被自动封禁：
+                    {tr("按现在保留的记录，这 ", "From retained records, ")}{would.length}{tr(" 个地址会被自动封禁：", " sources would qualify: ")}
                   </p>
                   <ul className="protect-replay">
                     {would.slice(0, 6).map((c) => (
@@ -274,7 +275,7 @@ export function EnableProtection({
                         <code>{c.source}</code>
                         <span>
                           {c.label}
-                          {c.count > 1 ? ` · ${c.count} 次` : ""}
+                          {c.count > 1 ? tr(" · {0} 次", "· {0} times", c.count) : ""}
                         </span>
                         <time>{time(c.last).slice(0, 11)}</time>
                       </li>
@@ -283,7 +284,7 @@ export function EnableProtection({
                 </>
               ) : (
                 <p className="protect-lead">
-                  现在保留的记录里，没有地址达到封禁条件。开启后，新的攻击来了会自动处理。
+                  {tr("现在保留的记录里，没有地址达到封禁条件。开启后，新的攻击来了会自动处理。", "No retained sources meet the threshold. New attacks will be evaluated after activation.")}
                 </p>
               )}
               {spared.length > 0 && (
@@ -293,9 +294,9 @@ export function EnableProtection({
                       <code>{c.source}</code>
                       <span>
                         {c.label}
-                        {c.count > 1 ? ` · ${c.count} 次` : ""}
+                        {c.count > 1 ? tr(" · {0} 次", "· {0} times", c.count) : ""}
                       </span>
-                      <em>不封禁：{c.spared}</em>
+                      <em>{tr("不封禁：", "Exempt: ")}{c.spared}</em>
                     </li>
                   ))}
                 </ul>
@@ -306,12 +307,12 @@ export function EnableProtection({
               <ErrorBox key={p} message={p} />
             ))}
             {!guarded && (
-              <p className="protect-warn">至少要有一个不封禁的地址，才能开启自动拦截。</p>
+              <p className="protect-warn">{tr("至少要有一个不封禁的地址，才能开启自动拦截。", "Add at least one exempt address before enabling blocking.")}</p>
             )}
             <ErrorBox message={error} />
             <div className="dialog-actions">
               <button className="btn subtle" type="button" onClick={close}>
-                暂不开启
+                {tr("暂不开启", "Skip for now")}
               </button>
               <button
                 className="btn primary"
@@ -320,11 +321,11 @@ export function EnableProtection({
                 onClick={enable}
               >
                 <ShieldCheckIcon />
-                {busy ? "正在开启…" : "开启自动拦截"}
+                {busy ? tr("正在开启…", "Enabling…") : tr("开启自动拦截", "Enable blocking")}
               </button>
             </div>
             <p className="help">
-              随时可以在「设置」里关闭。人工封禁、端口限制不受这个开关影响。
+              {tr("随时可以在「设置」里关闭。人工封禁、端口限制不受这个开关影响。", "Turn it off in Settings at any time. Manual blocks and port policies remain independent.")}
             </p>
           </>
         )}
@@ -360,50 +361,50 @@ export function SetupSteps({
 }) {
   const notify = useResource<Notify>(api, "/api/v1/notify", revision, 60000).data;
   if (data.status.replay || !notify || !data.protection) return null;
-  if (!ai) return <p className="quiet" role="status">AI 状态暂时无法读取，设置进度不会被当作已完成。<button className="link-btn" onClick={() => go("ai")}>检查 AI 设置</button></p>;
+  if (!ai) return <p className="quiet" role="status">{tr("AI 状态暂时无法读取，设置进度不会被当作已完成。", "AI status unavailable. Setup remains unconfirmed.")}<button className="link-btn" onClick={() => go("ai")}>{tr("检查 AI 设置", "Check AI settings")}</button></p>;
   const analysis = ai.purposes.find((p) => p.id === "analysis");
   const protection = data.protection;
   const steps = [
     {
       id: "block",
       icon: ShieldCheckIcon,
-      title: protectionSnapshotAt ? "自动拦截（快照）" : "自动拦截",
+      title: protectionSnapshotAt ? tr("自动拦截（快照）", "Automatic blocking (snapshot)") : tr("自动拦截", "Automatic blocking"),
       done: protection.automatic,
-      todo: protectionSnapshotAt ? "上次总览记录为只提醒模式；请读取当前配置后决定是否开启。" : "现在只提醒不拦截：有人猜密码、扫描网站时，要等你手动封禁。",
-      ok: protectionSnapshotAt ? "上次总览记录为已开启，当前状态仍需核对。" : `已开启：${protection.web ? "猜 SSH 密码和反复试探网站" : "猜 SSH 密码"}的地址会被自动临时封禁。`,
-      label: protectionSnapshotAt ? "检查设置" : "开启",
+      todo: protectionSnapshotAt ? tr("上次总览记录为只提醒模式；请读取当前配置后决定是否开启。", "Last snapshot: alert only. Read current settings before enabling.") : tr("现在只提醒不拦截：有人猜密码、扫描网站时，要等你手动封禁。", "Alert only. You must manually block sources guessing passwords or probing websites."),
+      ok: protectionSnapshotAt ? tr("上次总览记录为已开启，当前状态仍需核对。", "Enabled in last snapshot. Check current state.") : tr("已开启：{0}的地址会被自动临时封禁。", "Enabled: sources {0} will be temporarily blocked.", protection.web ? tr("猜 SSH 密码和反复试探网站", "guessing SSH passwords or repeatedly probing websites") : tr("猜 SSH 密码", "guessing SSH passwords")),
+      label: protectionSnapshotAt ? tr("检查设置", "Review settings") : tr("开启", "On"),
       act: enable,
     },
     {
       id: "notify",
       icon: BellRingingIcon,
-      title: "消息通知",
+      title: tr("消息通知", "Notifications"),
       done: notify.channels.some((c) => c.enabled),
-      todo: "出事时你不在控制台就不会知道。添加一个企业微信、钉钉或飞书群机器人。",
-      ok: "已开启：出现需要你处理的事，会发消息到群里。",
-      label: "去添加",
+      todo: tr("出事时你不在控制台就不会知道。添加一个企业微信、钉钉或飞书群机器人。", "Add a WeCom, DingTalk or Feishu bot to receive alerts away from the console."),
+      ok: tr("已开启：出现需要你处理的事，会发消息到群里。", "Enabled: items needing attention will be sent to the group."),
+      label: tr("去添加", "Add channel"),
       act: () => go("settings"),
     },
     {
       id: "ai",
       icon: SparkleIcon,
-      title: "AI 助手",
+      title: tr("AI 助手", "AI assistant"),
       done: analysis?.state === "ready" && ai.allow_evidence_export,
-      todo: "接上一个大模型后，每件事都可以让 AI 用大白话解释，并给出修复步骤。",
-      ok: "已就绪：每件事都可以让 AI 解释并给出修复步骤。",
-      label: "去配置",
+      todo: tr("接上一个大模型后，每件事都可以让 AI 用大白话解释，并给出修复步骤。", "Connect a model for explanations and remediation steps."),
+      ok: tr("已就绪：每件事都可以让 AI 解释并给出修复步骤。", "Ready for explanations and remediation guidance."),
+      label: tr("去配置", "Configure"),
       act: () => go("ai"),
     },
   ];
   const left = steps.filter((s) => !s.done).length;
   if (!left) return null;
   return (
-    <section className="setup" aria-label="防护设置进度">
+    <section className="setup" aria-label={tr("防护设置进度", "Protection setup")}>
       <header>
         <h2>
-          有<em>{left}</em>项设置可检查
+          {tr("有", "There are ")}<em>{left}</em>{tr("项设置可检查", " settings to review")}
         </h2>
-        <span className="muted">{protectionSnapshotAt ? "自动拦截状态来自总览快照，其余设置独立读取" : "做完后这一栏会自动消失"}</span>
+        <span className="muted">{protectionSnapshotAt ? tr("自动拦截状态来自总览快照，其余设置独立读取", "Blocking from overview snapshot. Other settings read separately.") : tr("做完后这一栏会自动消失", "This section closes when complete")}</span>
       </header>
       <ol>
         {steps.map((s) => (
@@ -422,7 +423,7 @@ export function SetupSteps({
           </li>
         ))}
       </ol>
-      {protectionSnapshotAt && <button className="link-btn" onClick={() => go("settings")}>检查防护设置</button>}
+      {protectionSnapshotAt && <button className="link-btn" onClick={() => go("settings")}>{tr("检查防护设置", "Check protection")}</button>}
     </section>
   );
 }

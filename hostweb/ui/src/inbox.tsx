@@ -1,3 +1,4 @@
+import { tr, labelsForUI } from "./language";
 import { useState } from "react";
 import {
   ArchiveIcon,
@@ -29,29 +30,29 @@ type Inbox = {
 
 // Closing reasons are written for the audit trail, so a later reviewer can
 // tell a confirmed test from an archived stale alert.
-const closeReasons: Record<string, string> = {
-  test_traffic: "管理员确认：来自保留测试地址的模拟攻击",
-  self: "管理员确认：本人或同事登录服务器后的操作",
-  stale: "旧提醒归档：证据已按容量清理，之后未再出现",
-  handled: "已自动封禁的攻击来源，确认归档",
-  background: "公网常见的扫描与猜密码，未见入侵迹象，确认归档",
-  assistant_check: "AI 巡检的验证请求引起，确认归档",
-};
+const closeReasons: Record<string, string> = labelsForUI(() => ({
+  test_traffic: tr("管理员确认：来自保留测试地址的模拟攻击", "Administrator confirmed simulation from a reserved test address"),
+  self: tr("管理员确认：本人或同事登录服务器后的操作", "Administrator confirmed team activity after login"),
+  stale: tr("旧提醒归档：证据已按容量清理，之后未再出现", "Old alert archived. Evidence expired and activity did not recur."),
+  handled: tr("已自动封禁的攻击来源，确认归档", "Confirmed archive of automatically blocked activity"),
+  background: tr("公网常见的扫描与猜密码，未见入侵迹象，确认归档", "Routine scanning or guessing, no signs of intrusion seen. Archive confirmed."),
+  assistant_check: tr("AI 巡检的验证请求引起，确认归档", "AI verification request. Archive confirmed."),
+}));
 
 function closeLabel(g: InboxGroup) {
-  if (g.risk === "stale") return "全部归档";
+  if (g.risk === "stale") return tr("全部归档", "Archive all");
   if (
     g.kind === "handled" ||
     g.kind === "background" ||
     g.kind === "assistant_check"
   )
-    return "知道了";
-  return "是我们做的";
+    return tr("知道了", "Acknowledge");
+  return tr("是我们做的", "Our activity");
 }
 
 async function closeGroup(api: API, g: InboxGroup) {
   const reason =
-    closeReasons[g.kind] || "管理员确认：已核对，属于本人或同事的操作";
+    closeReasons[g.kind] || tr("管理员确认：已核对，属于本人或同事的操作", "Administrator confirmed activity by the team");
   for (let i = 0; i < g.alert_ids.length; i += 200) {
     const { revision } = await api<{ revision: number }>(
       "/api/v1/suppressions",
@@ -92,14 +93,14 @@ function ConfirmClose({
       }}
       title={
         group.risk === "stale"
-          ? "归档这些旧提醒？"
+          ? tr("归档这些旧提醒？", "Archive these old reminders?")
           : group.kind === "handled" ||
               group.kind === "background" ||
               group.kind === "assistant_check"
-            ? "归档这些记录？"
-            : "确认是你们做的？"
+            ? tr("归档这些记录？", "Archive these records?")
+            : tr("确认是你们做的？", "Confirm this was your team?")
       }
-      description={`「${group.title}」共 ${group.alert_ids.length} 条提醒会标记为已处理。记录和证据都会保留，随时可以在「告警与事件」里重新打开。`}
+      description={tr("「{0}」共 {1} 条提醒会标记为已处理。记录和证据都会保留，随时可以在「告警与事件」里重新打开。", "Mark {1} reminders for “{0}” resolved. Evidence remains available and alerts can be reopened.", group.title, group.alert_ids.length)}
     >
       <div className="dialog-body form-stack">
         {risky && (
@@ -109,13 +110,13 @@ function ConfirmClose({
               checked={sure}
               onChange={(e) => setSure(e.target.checked)}
             />
-            <span>我清楚这是什么：这是我们自己在测试或操作，不是入侵。</span>
+            <span>{tr("我清楚这是什么：这是我们自己在测试或操作，不是入侵。", "I recognise this as our own test or operation, not an intrusion.")}</span>
           </label>
         )}
         <ErrorBox message={error} />
         <div className="dialog-actions">
           <button className="btn subtle" type="button" onClick={close}>
-            再想想
+            {tr("再想想", "Go back")}
           </button>
           <button
             className="btn primary"
@@ -134,7 +135,7 @@ function ConfirmClose({
               }
             }}
           >
-            {busy ? "处理中…" : closeLabel(group)}
+            {busy ? tr("处理中…", "Working…") : closeLabel(group)}
           </button>
         </div>
       </div>
@@ -155,18 +156,18 @@ const kindIcons: Record<string, typeof KeyIcon> = {
   test_traffic: FlaskIcon,
   stale: ArchiveIcon,
 };
-const sections: [InboxGroup["risk"], string][] = [
-  ["danger", "需要马上看"],
-  ["attention", "需要你确认"],
-  ["routine", "不用操心 · 确认后归档"],
-  ["stale", "旧提醒 · 建议归档"],
-];
-const filters: [string, string, InboxGroup["risk"][]][] = [
-  ["all", "全部", ["danger", "attention", "routine", "stale"]],
-  ["danger", "马上看", ["danger"]],
-  ["attention", "待确认", ["attention"]],
-  ["rest", "可归档", ["routine", "stale"]],
-];
+const sections: [InboxGroup["risk"], string][] = labelsForUI(() => ([
+  ["danger", tr("需要马上看", "Needs immediate attention")],
+  ["attention", tr("需要你确认", "Needs your decision")],
+  ["routine", tr("不用操心 · 确认后归档", "Review and archive")],
+  ["stale", tr("旧提醒 · 建议归档", "Older reminders · Consider archiving")],
+]));
+const filters: [string, string, InboxGroup["risk"][]][] = labelsForUI(() => ([
+  ["all", tr("全部", "All"), ["danger", "attention", "routine", "stale"]],
+  ["danger", tr("马上看", "Urgent"), ["danger"]],
+  ["attention", tr("待确认", "Pending"), ["attention"]],
+  ["rest", tr("可归档", "Can archive"), ["routine", "stale"]],
+]));
 
 type MatterProps = {
   api: API;
@@ -198,24 +199,24 @@ function MatterActs({ api, g, openAlert, onClose, act, enable }: MatterProps) {
             act({ kind: "start_service", unit: g.unit, alert_id: "" })
           }
         >
-          恢复服务
+          {tr("恢复服务", "Restore service")}
         </button>
       ) : g.risk === "danger" ? (
         <>
           <button className="btn subtle" onClick={onClose}>
-            是我们做的
+            {tr("是我们做的", "Our activity")}
           </button>
           <button className="btn danger" onClick={() => openAlert(g.lead)}>
-            查看并处置
+            {tr("查看并处置", "Review and act")}
           </button>
         </>
       ) : g.enable ? (
         <>
           <button className="btn subtle" onClick={onClose}>
-            知道了
+            {tr("知道了", "Acknowledge")}
           </button>
           <button className="btn primary" onClick={enable}>
-            开启自动拦截
+            {tr("开启自动拦截", "Enable blocking")}
           </button>
         </>
       ) : (
@@ -225,12 +226,12 @@ function MatterActs({ api, g, openAlert, onClose, act, enable }: MatterProps) {
               className="btn subtle"
               onClick={() => openAlert(g.lead)}
             >
-              查看来源防护…
+              {tr("查看来源防护…", "View source protection…")}
             </button>
           )}
           {g.risk === "attention" && !g.block && g.kind !== "source" && (
             <button className="btn subtle" onClick={() => openAlert(g.lead)}>
-              不认识
+              {tr("不认识", "Unrecognised")}
             </button>
           )}
           <button
@@ -261,11 +262,11 @@ function Records({
           <code>{it.text}</code>
           {it.count > 1 && <em>×{it.count}</em>}
           <button className="link-btn" onClick={() => openAlert(it.alert_id)}>
-            详情
+            {tr("详情", "Details")}
           </button>
         </li>
       ))}
-      {hidden > 0 && <li className="quiet">另有 {hidden} 条同类记录</li>}
+      {hidden > 0 && <li className="quiet">{tr("另有 ", "Plus ")}{hidden}{tr(" 条同类记录", " similar records")}</li>}
     </ul>
   );
 }
@@ -291,7 +292,7 @@ function Matter(props: MatterProps & { selected: boolean; pick: () => void }) {
           <h3>
             {g.title}
             <small>
-              {g.count > 1 ? `${g.count} 次 · ` : ""}
+              {g.count > 1 ? tr("{0} 次 · ", "{0} occurrences · ", g.count) : ""}
               {time(g.last).slice(0, 11)}
             </small>
           </h3>
@@ -305,9 +306,9 @@ function Matter(props: MatterProps & { selected: boolean; pick: () => void }) {
             }}
           >
             <span className="when-narrow">
-              {open ? "收起" : `建议与记录（${g.alert_ids.length} 条）`}
+              {open ? tr("收起", "Collapse") : tr("建议与记录（{0} 条）", "Suggestions and records ({0})", g.alert_ids.length)}
             </span>
-            <span className="when-wide">记录 {g.alert_ids.length} 条</span>
+            <span className="when-wide">{tr("记录 ", "Recorded ")}{g.alert_ids.length}{tr(" 条", " records")}</span>
             <CaretDownIcon size={13} />
           </button>
         </div>
@@ -318,7 +319,7 @@ function Matter(props: MatterProps & { selected: boolean; pick: () => void }) {
       {open && (
         <div className="matter-more">
           <p className="inbox-advice">
-            <b>建议</b>
+            <b>{tr("建议", "Suggestions")}</b>
             {g.advice}
           </p>
           <Records g={g} openAlert={openAlert} />
@@ -337,16 +338,15 @@ function MatterDetail(props: MatterProps) {
     <a className="detail-ai" href={`#chat/${g.chat.id}`}>
       <p>
         {g.chat.pending
-          ? "AI 正在解析这件事…"
-          : g.chat.answer || "AI 还没有给出结论。"}
+          ? tr("AI 正在解析这件事…", "AI is analysing this item…")
+          : g.chat.answer || tr("AI 还没有给出结论。", "No AI conclusion yet.")}
       </p>
-      <small>{time(g.chat.updated)} · 打开对话，可以继续追问</small>
+      <small>{time(g.chat.updated)}{tr(" · 打开对话，可以继续追问", "· Open chat to follow up")}</small>
     </a>
   ) : canAnalyze(g) ? (
     <div className="detail-ai none">
       <p>
-        还没有让 AI
-        看过这件事。它会自己查看相关的文件、进程和记录，再告诉你是什么、危险吗、该怎么做。
+        {tr("还没有让 AI 看过这件事。它会自己查看相关的文件、进程和记录，再告诉你是什么、危险吗、该怎么做。", "No AI assessment yet. AI can review related files, processes and records to assess risk and suggest next steps.")}
       </p>
       <AnalyzeButton
         api={api}
@@ -357,7 +357,7 @@ function MatterDetail(props: MatterProps) {
   return (
     <aside
       className={`inbox-detail ${g.risk}`}
-      aria-label={`「${g.title}」的详情`}
+      aria-label={tr("「{0}」的详情", "Details for “{0}”", g.title)}
     >
       <header>
         <span className="matter-icon">
@@ -367,7 +367,7 @@ function MatterDetail(props: MatterProps) {
           <h3>{g.title}</h3>
           <small>
             {g.count > 1
-              ? `${g.count} 次 · 最早 ${time(g.first)} · 最近 ${time(g.last)}`
+              ? tr("{0} 次 · 最早 {1} · 最近 {2}", "{0} times · First {1} · Last {2}", g.count, time(g.first), time(g.last))
               : time(g.last)}
           </small>
         </div>
@@ -375,24 +375,24 @@ function MatterDetail(props: MatterProps) {
       <div className="detail-body">
         <div className="detail-col">
           <section>
-            <h4>发生了什么</h4>
+            <h4>{tr("发生了什么", "What happened")}</h4>
             <p>{g.explain}</p>
           </section>
           <section>
-            <h4>建议</h4>
+            <h4>{tr("建议", "Suggestions")}</h4>
             <p>{g.advice}</p>
           </section>
         </div>
         {ai && (
           <div className="detail-col">
             <section>
-              <h4>AI 的判断</h4>
+              <h4>{tr("AI 的判断", "AI assessment")}</h4>
               {ai}
             </section>
           </div>
         )}
         <section className="detail-records">
-          <h4>记录（{g.alert_ids.length} 条）</h4>
+          <h4>{tr("记录（", "Records (")}{g.alert_ids.length}{tr(" 条）", " records)")}</h4>
           <Records g={g} openAlert={openAlert} />
         </section>
       </div>
@@ -448,26 +448,26 @@ export function InboxPage({
       <header className="inbox-head">
         <div>
           {!data || error ? (
-            <h1>{error ? "暂时读不到待处理事项" : "正在读取待处理事项…"}</h1>
+            <h1>{error ? tr("暂时读不到待处理事项", "Inbox unavailable") : tr("正在读取待处理事项…", "Loading inbox…")}</h1>
           ) : groups.length ? (
             <h1>
-              <em>{data.counts.needs_you}</em> 件事需要你决定
+              <em>{data.counts.needs_you}</em>{tr(" 件事需要你决定", " items need your decision")}
             </h1>
           ) : (
-            <h1>没有需要你处理的事</h1>
+            <h1>{tr("没有需要你处理的事", "Nothing needs your attention")}</h1>
           )}
           <p>
             {error
-              ? "读取失败，下方如有记录为上次结果，当前提醒尚未刷新。"
+              ? tr("读取失败，下方如有记录为上次结果，当前提醒尚未刷新。", "Could not refresh. Any records below are from the last read.")
               : !data
-                ? "正在读取已记录的提醒，无需等待 AI 研判。"
+                ? tr("正在读取已记录的提醒，无需等待 AI 研判。", "Reading recorded alerts independently of AI.")
                 : groups.length
-                  ? `${raw} 条告警已整理为 ${groups.length} 件事项；其中 ${data.counts.needs_you} 件需要决定，其余可查看或归档。`
-                  : "服务器上没有待确认的提醒，防护在持续运行。"}
+                  ? tr("{0} 条告警已整理为 {1} 件事项；其中 {2} 件需要决定，其余可查看或归档。", "{0} alerts grouped into {1} items. {2} need a decision. Review or archive the rest.", raw, groups.length, data.counts.needs_you)
+                  : tr("服务器上没有待确认的提醒，防护在持续运行。", "No pending decisions. Monitoring continues.")}
           </p>
         </div>
         {groups.length > 0 && (
-          <div className="tabs" role="tablist" aria-label="按紧急程度筛选">
+          <div className="tabs" role="tablist" aria-label={tr("按紧急程度筛选", "Filter by urgency")}>
             {filters.map(([id, label, risks]) => (
               <button
                 key={id}
@@ -485,18 +485,18 @@ export function InboxPage({
       <ErrorBox message={error} />
       {data?.chat_summary_state && data.chat_summary_state !== "available" && (
         <p className="muted" role="status">
-          AI 摘要暂不可用，事项和处置记录仍可查看。
+          {tr("AI 摘要暂不可用，事项和处置记录仍可查看。", "AI summary unavailable. Items and receipts remain accessible.")}
         </p>
       )}
       {error && (
         <button className="btn subtle" onClick={refresh}>
-          重新读取
+          {tr("重新读取", "Reload")}
         </button>
       )}
       {data && !error && !groups.length && (
         <div className="inbox-clear">
           <CheckCircleIcon size={40} weight="light" />
-          <p>钟声未起，一切安好。</p>
+          <p>{tr("钟声未起，一切安好。", "No pending alerts.")}</p>
         </div>
       )}
       <div className="inbox-split">
@@ -523,12 +523,12 @@ export function InboxPage({
             );
           })}
           <p className="inbox-foot">
-            想看全部原始记录？
+            {tr("想看全部原始记录？", "Want to see every alert?")}
             <button className="link-btn" onClick={() => go("alerts")}>
-              打开「原始告警」
+              {tr("打开「原始告警」", "Open raw alerts")}
             </button>
             <span className="inbox-foot-gap" />
-            要装软件或部署程序？
+            {tr("要装软件或部署程序？", "Installing or deploying software?")}
             <MaintenanceButton api={api} refresh={refresh} />
           </p>
         </div>

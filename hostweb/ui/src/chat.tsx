@@ -1,3 +1,4 @@
+import { tr, labelsForUI } from "./language";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowClockwiseIcon,
@@ -47,36 +48,36 @@ type Preview = {
   existing: { id: string; title: string; updated: string }[];
 };
 
-const refKinds: Record<string, string> = {
-  alert: "告警",
-  asset: "资产",
-  vulnerability: "漏洞",
-  inbox: "待处理事项",
-  host: "整台服务器",
-};
-const openQuestions = [
-  "这台服务器现在安全吗？",
-  "最需要我做的三件事是什么？",
-  "最近有人攻击我吗？",
-  "哪些漏洞要先修，怎么修？",
-];
+const refKinds: Record<string, string> = labelsForUI(() => ({
+  alert: tr("告警", "Alert"),
+  asset: tr("资产", "Assets"),
+  vulnerability: tr("漏洞", "Vulnerabilities"),
+  inbox: tr("待处理事项", "Inbox item"),
+  host: tr("整台服务器", "Entire host"),
+}));
+const openQuestions = labelsForUI(() => ([
+  tr("这台服务器现在安全吗？", "Is this server safe right now?"),
+  tr("最需要我做的三件事是什么？", "What three things need my attention first?"),
+  tr("最近有人攻击我吗？", "Has anyone attacked this server recently?"),
+  tr("哪些漏洞要先修，怎么修？", "Which vulnerabilities should I fix first, and how?"),
+]));
 
-const actionWords: Record<string, string> = {
-  block: "封禁来源",
-  release: "解除封禁",
-  resolve: "标记已处理",
-  false_positive: "标记误报",
-  restrict_port: "限制端口访问",
-  release_port: "解除端口限制",
-  limit_rate: "限制新连接速率",
-  stop_service: "停止服务",
-  start_service: "恢复服务",
-  quarantine_file: "隔离文件",
-  restore_file: "恢复隔离文件",
-  kill_process: "结束进程",
-  disable_unit: "禁用自启项",
-  enable_unit: "恢复自启项",
-};
+const actionWords: Record<string, string> = labelsForUI(() => ({
+  block: tr("封禁来源", "Block source"),
+  release: tr("解除封禁", "Unblock"),
+  resolve: tr("标记已处理", "Mark resolved"),
+  false_positive: tr("标记误报", "Mark false positive"),
+  restrict_port: tr("限制端口访问", "Restrict port access"),
+  release_port: tr("解除端口限制", "Remove port restrictions"),
+  limit_rate: tr("限制新连接速率", "Limit new connection rate"),
+  stop_service: tr("停止服务", "Stop service"),
+  start_service: tr("恢复服务", "Restore service"),
+  quarantine_file: tr("隔离文件", "Quarantine file"),
+  restore_file: tr("恢复隔离文件", "Restore quarantined file"),
+  kill_process: tr("结束进程", "Terminate process"),
+  disable_unit: tr("禁用自启项", "Disable startup item"),
+  enable_unit: tr("恢复自启项", "Restore startup item"),
+}));
 
 function openChat(id: string) {
   location.hash = "chat/" + id;
@@ -147,11 +148,11 @@ function StartDialog({
       onOpenChange={(v) => {
         if (!v) close();
       }}
-      title={subject.read_only ? "重新核查当前对象" : open ? "问问 AI" : "AI 解析"}
+      title={subject.read_only ? tr("重新核查当前对象", "Reassess this target") : open ? tr("问问 AI", "Ask AI") : tr("AI 解析", "AI analysis")}
       description={
-        subject.read_only ? "开始后会新建只读对话，重新读取当前证据。原自主调查及核查记录保留，不继承执行授权。" : open
-          ? "关于这台服务器的安全问题都可以直接问。AI 会先看一遍服务器此刻的情况，需要时自己去查文件、进程和记录，再回答。"
-          : "把这件事交给 AI：它会自己去查相关的文件、进程和记录（只读），查清楚再告诉你是什么、要不要紧、怎么办。"
+        subject.read_only ? tr("开始后会新建只读对话，重新读取当前证据。原自主调查及核查记录保留，不继承执行授权。", "Start a new read-only chat with fresh evidence. Keep the original investigation and checks without inheriting execution privileges.") : open
+          ? tr("关于这台服务器的安全问题都可以直接问。AI 会先看一遍服务器此刻的情况，需要时自己去查文件、进程和记录，再回答。", "Ask about this server’s security. AI reviews current state and may check files, processes and logs before responding.")
+          : tr("把这件事交给 AI：它会自己去查相关的文件、进程和记录（只读），查清楚再告诉你是什么、要不要紧、怎么办。", "AI can read related files, processes and logs to assess what happened, its significance and next steps.")
       }
     >
       <div className="dialog-body form-stack chat-start">
@@ -162,8 +163,8 @@ function StartDialog({
               maxLength={2000}
               autoFocus
               rows={3}
-              aria-label="你的问题"
-              placeholder="想问什么？例如：我的网站最近被人扫描了吗？"
+              aria-label={tr("你的问题", "Your question")}
+              placeholder={tr("想问什么？例如：我的网站最近被人扫描了吗？", "For example, has my website been scanned recently?")}
               onChange={(e) => setQuestion(e.target.value)}
             />
             <div className="chat-quick">
@@ -179,28 +180,28 @@ function StartDialog({
         {!preview && !error && (
           <p className="muted">
             {returning
-              ? "这件事之前解析过，正在回到那次对话…"
-              : "正在整理要发送的内容…"}
+              ? tr("这件事之前解析过，正在回到那次对话…", "Opening the existing analysis…")
+              : tr("正在整理要发送的内容…", "Preparing outgoing content…")}
           </p>
         )}
         {preview && (
           <>
             {preview.existing.length > 0 && (
               <div className="chat-existing">
-                <strong>之前已经解析过这件事</strong>
+                <strong>{tr("之前已经解析过这件事", "Already analysed")}</strong>
                 {preview.existing.slice(0, 3).map((c) => (
                   <button
                     key={c.id}
                     className="link-btn"
                     onClick={() => go(c.id)}
                   >
-                    继续「{c.title}」 · {time(c.updated)}
+                    {tr("继续「", "Continue “")}{c.title}」 · {time(c.updated)}
                   </button>
                 ))}
               </div>
             )}
             <div>
-              <strong className="chat-start-label">AI 会一起参考</strong>
+              <strong className="chat-start-label">{tr("AI 会一起参考", "Also referencing ")}</strong>
               <ul className="chat-start-refs">
                 {preview.refs.map((r) => (
                   <li key={r.kind + r.id}>
@@ -211,18 +212,17 @@ function StartDialog({
               </ul>
             </div>
             <p className="chat-privacy">
-              IP
-              地址和账号名会先替换成代号（如「外部地址A」「账号A」）再发送，界面上会还原成真实值；告警摘要、文件路径和程序名会原样发送。每次提问都会附上服务器当时的封禁、端口限制和待处理情况。
+              {tr("IP 地址和账号名会先替换成代号（如「外部地址A」「账号A」）再发送，界面上会还原成真实值；告警摘要、文件路径和程序名会原样发送。每次提问都会附上服务器当时的封禁、端口限制和待处理情况。", "Addresses and usernames use aliases in transit and are restored in the console. Alert summaries, paths and program names are sent as shown. Every question includes current blocks, port restrictions and pending items.")}
             </p>
             <details className="chat-payload">
-              <summary>查看将要发送的完整内容</summary>
+              <summary>{tr("查看将要发送的完整内容", "Review everything to be sent")}</summary>
               <pre>{JSON.stringify(preview.payload, null, 2)}</pre>
             </details>
             {!preview.ready && (
               <p className="chat-problem">
                 {preview.problem}
                 <a href="#ai" onClick={close}>
-                  去「AI 模型」页
+                  {tr("去「AI 模型」页", "Open AI models")}
                 </a>
               </p>
             )}
@@ -230,7 +230,7 @@ function StartDialog({
         )}
         <div className="dialog-actions">
           <button className="btn subtle" type="button" onClick={close}>
-            取消
+            {tr("取消", "Cancel")}
           </button>
           <button
             className="btn primary"
@@ -255,14 +255,14 @@ function StartDialog({
           >
             <SparkleIcon />
             {busy
-              ? "正在发起…"
+              ? tr("正在发起…", "Starting…")
               : open
                 ? question.trim()
-                  ? "发送"
-                  : "让 AI 做一次整体检查"
+                  ? tr("发送", "Send")
+                  : tr("让 AI 做一次整体检查", "Review the whole host")
                 : preview?.model
-                  ? `开始解析（${preview.model}）`
-                  : "开始解析"}
+                  ? tr("开始解析（{0}）", "Start analysis ({0})", preview.model)
+                  : tr("开始解析", "Start analysis")}
           </button>
         </div>
       </div>
@@ -275,7 +275,7 @@ export function AnalyzeButton({
   subject,
   onStarted,
   className = "btn subtle",
-  label = "AI 解析",
+  label = tr("AI 解析", "AI analysis"),
 }: {
   api: API;
   subject: ChatSubject;
@@ -309,7 +309,7 @@ function actionRequest(
   s: ChatSuggestion,
   alert?: string,
 ): Partial<ActionRequest> | undefined {
-  const reason = `采纳 AI 解析建议：${s.title}`.slice(0, 200);
+  const reason = tr("采纳 AI 解析建议：{0}", "Accept AI suggestion: {0}", s.title).slice(0, 200);
   const common = { kind: a.kind, alert_id: a.alert_id || alert || "", reason };
   switch (a.kind) {
     case "block":
@@ -359,24 +359,24 @@ function actionRequest(
   }
 }
 
-export const checkNames: Record<string, string> = {
-  read_file: "查看文件",
-  file_info: "文件属性",
-  list_dir: "列出目录",
-  process: "查看进程",
-  service: "查看服务",
-  scheduled_tasks: "定时任务",
-  logins: "登录记录",
-  events: "相关记录",
-  listeners: "监听端口",
-  account: "账号信息",
-  package: "软件包",
-  find_files: "查找文件",
-  search_text: "搜索内容",
-  http_get: "请求本机网站",
-  port_probe: "探测本机端口",
-  firewall_rules: "防火墙规则",
-};
+export const checkNames: Record<string, string> = labelsForUI(() => ({
+  read_file: tr("查看文件", "Read file"),
+  file_info: tr("文件属性", "File metadata"),
+  list_dir: tr("列出目录", "List directory"),
+  process: tr("查看进程", "Inspect process"),
+  service: tr("查看服务", "Inspect service"),
+  scheduled_tasks: tr("定时任务", "Scheduled jobs"),
+  logins: tr("登录记录", "Login record"),
+  events: tr("相关记录", "Related records"),
+  listeners: tr("监听端口", "Listening ports"),
+  account: tr("账号信息", "Account details"),
+  package: tr("软件包", "Package"),
+  find_files: tr("查找文件", "Find files"),
+  search_text: tr("搜索内容", "Search contents"),
+  http_get: tr("请求本机网站", "Request local website"),
+  port_probe: tr("探测本机端口", "Check local port"),
+  firewall_rules: tr("防火墙规则", "Firewall rules"),
+}));
 
 // What the assistant looked at on the server for a reply, so the owner can
 // see what the answer rests on.
@@ -384,13 +384,13 @@ function Checks({ items, live }: { items: ChatCheck[]; live?: boolean }) {
   return (
     <details className="chat-checks" open={live || items.length <= 4}>
       <summary>
-        {live ? "正在收集调查证据" : "本轮调查证据"} {items.length} 项
-        <small>只读，没有改动服务器</small>
+        {live ? tr("正在收集调查证据", "Gathering evidence") : tr("本轮调查证据", "Evidence this round")} {items.length}{tr(" 项", " entries")}
+        <small>{tr("只读，没有改动服务器", "Read only. No host changes.")}</small>
       </summary>
       <ul>
         {items.map((c, i) => (
           <li key={i} className={c.failed ? "failed" : ""}>
-            <b>{c.origin==="inventory_prefetch"?"系统预先读取 · ":"AI 请求 · "}{checkNames[c.tool] || c.tool}</b>
+            <b>{c.origin==="inventory_prefetch"?tr("系统预先读取 · ", "Preloaded ·"):tr("AI 请求 · ", "Requested by AI ·")}{checkNames[c.tool] || c.tool}</b>
             {c.target && <code>{c.target}</code>}
             <span>{c.result}</span>
           </li>
@@ -438,74 +438,74 @@ function Suggestion({
         <strong>{s.title}</strong>
         {s.detail && <p>{s.detail}</p>}
         {!!s.commands?.length && <Commands lines={s.commands} />}
-        {plainAdvice && <p className="muted" role="status">这是文字建议，尚无可执行方案；记录建议不会更改服务器。</p>}
-        {!actionSupported && <p className="muted" role="status">该动作类型尚未接入执行入口，未转换或执行其他动作。请让 AI 重新生成受支持的方案。</p>}
+        {plainAdvice && <p className="muted" role="status">{tr("这是文字建议，尚无可执行方案；记录建议不会更改服务器。", "Text suggestion only. Recording it does not change the host.")}</p>}
+        {!actionSupported && <p className="muted" role="status">{tr("该动作类型尚未接入执行入口，未转换或执行其他动作。请让 AI 重新生成受支持的方案。", "Unsupported action. No substitute was executed. Ask AI for a supported plan.")}</p>}
         {s.action && (
           <small className="chat-action-tag">
-            建议动作：{actionWords[s.action.kind] || s.action.kind} ·{" "}
+            {tr("建议动作：", "Suggested action: ")}{actionWords[s.action.kind] || s.action.kind} ·{" "}
             {s.action.target}
           </small>
         )}
-        {s.action?.network_scope === "private" && <small className="muted">来源范围：私有/共享及链路本地来源。预览中会列出具体 IP/CIDR，确认前可以调整。</small>}
+        {s.action?.network_scope === "private" && <small className="muted">{tr("来源范围：私有/共享及链路本地来源。预览中会列出具体 IP/CIDR，确认前可以调整。", "Sources: private, shared and link-local. Adjust the IPs and CIDRs in the preview before confirming.")}</small>}
         {s.note && s.status !== "open" && (
           <small className="muted">{s.note}</small>
         )}
         {execution && <p role="status">{execution.detail}</p>}
-        {execution?.receipt && <details><summary>查看执行回执</summary><p>{execution.receipt.detail}</p><small>{execution.receipt.time} · {execution.receipt.id}</small>{!!execution.receipt.related_alert_ids?.length && <p>已关联处理 {execution.receipt.related_alert_ids.length} 条记录</p>}</details>}
+        {execution?.receipt && <details><summary>{tr("查看执行回执", "View receipt")}</summary><p>{execution.receipt.detail}</p><small>{execution.receipt.time} · {execution.receipt.id}</small>{!!execution.receipt.related_alert_ids?.length && <p>{tr("已关联处理 ", "Related records resolved: ")}{execution.receipt.related_alert_ids.length}{tr(" 条记录", " records")}</p>}</details>}
         {protection && <SourceProtectionCard value={protection} stale={stale} refreshing={refreshing} retry={changed} choose={(req) => {
           if (req.kind === s.action?.kind && executable) recover({...req, conversation_id: conversationID, suggestion_id: s.id});
           else recover(req);
         }} />}
-        {s.repair_plan && <small>修复计划须单独预检并确认。软件升级、命令和重启没有通用撤销；结果请查看修复回执。</small>}
+        {s.repair_plan && <small>{tr("修复计划须单独预检并确认。软件升级、命令和重启没有通用撤销；结果请查看修复回执。", "Repairs need separate preflight and confirmation. There is no universal undo for upgrades, commands or restarts. Review the repair receipt.")}</small>}
       </div>
       <div className="chat-suggestion-actions">
         {protection ? null : (s.action || s.repair_plan) && !executable ? (
           <>
-            {execution?.repair_job_id && <button className="btn subtle" onClick={() => setRepair(true)}>查看修复回执</button>}
-            {execution?.settle && <button className="btn primary" onClick={() => recover(execution.settle!)}>关联处理已覆盖记录…</button>}
+            {execution?.repair_job_id && <button className="btn subtle" onClick={() => setRepair(true)}>{tr("查看修复回执", "View repair receipt")}</button>}
+            {execution?.settle && <button className="btn primary" onClick={() => recover(execution.settle!)}>{tr("关联处理已覆盖记录…", "Resolve covered records…")}</button>}
             {execution?.recovery && <button className="btn subtle" onClick={() => recover(execution.recovery!)}>{execution.recovery_label}</button>}
-            {!execution && actionSupported && <span>正在核对真实执行状态…</span>}
+            {!execution && actionSupported && <span>{tr("正在核对真实执行状态…", "Checking actual execution…")}</span>}
           </>
         ) : s.status === "open" || !!s.action ? (
           <>
             {s.repair_plan ? (
               <button className="btn primary" onClick={() => setRepair(true)}>
-                预览备份与修复…
+                {tr("预览备份与修复…", "Preview backup and repair…")}
               </button>
             ) : s.action ? (
               <button className="btn primary" onClick={run} disabled={pending}>
-                预览并确认执行…
+                {tr("预览并确认执行…", "Preview and confirm…")}
               </button>
             ) : (
               <button
                 className="btn primary"
                 disabled={pending}
-                onClick={() => decide("adopted", "仅记录建议，未执行系统操作")}
+                onClick={() => decide("adopted", tr("仅记录建议，未执行系统操作", "Recommendation recorded without execution"))}
               >
-                <CheckIcon /> 记录建议（不执行）
+                <CheckIcon />{tr(" 记录建议（不执行）", "Record only")}
               </button>
             )}
             <button
               className="btn subtle"
-              onClick={() => decide("dismissed", "管理员未采纳")}
+              onClick={() => decide("dismissed", tr("管理员未采纳", "Declined by administrator"))}
             >
-              不采纳
+              {tr("不采纳", "Decline")}
             </button>
           </>
         ) : (
           <>
             <span className={`chat-decision ${s.status}`}>
-              {s.status === "adopted" ? plainAdvice ? "已记录建议（未执行）" : "已采纳" : "未采纳"}
+              {s.status === "adopted" ? plainAdvice ? tr("已记录建议（未执行）", "Suggestion recorded without execution") : tr("已采纳", "Accepted") : tr("未采纳", "Declined")}
             </span>
             {!s.repair_plan && <button className="link-btn" onClick={() => decide("open")}>
-              重新考虑建议（不改变系统）
+              {tr("重新考虑建议（不改变系统）", "Reconsider without changing the host")}
             </button>}
           </>
         )}
         {(plainAdvice || !actionSupported) && requestPlan && <button className="btn primary" disabled={pending || planning} onClick={async () => {
           setPlanning(true);
           try { await requestPlan(); } finally { setPlanning(false); }
-        }}>{planning ? "正在请求执行方案…" : "让 AI 生成执行方案"}</button>}
+        }}>{planning ? tr("正在请求执行方案…", "Requesting a plan…") : tr("让 AI 生成执行方案", "Ask AI for an action plan")}</button>}
       </div>
       {repair && s.repair_plan && (
         <RepairDialog
@@ -520,26 +520,26 @@ function Suggestion({
   );
 }
 
-const quickPrompts = [
-  "这个危险吗？",
-  "我现在第一步该做什么？",
-  "如果不处理会怎样？",
-  "你再仔细查一遍",
-];
-const hostPrompts = [
-  "最需要先做哪件事？",
-  "哪些漏洞要先修？",
-  "最近有人攻击我吗？",
-  "还有哪些防护没开？",
-];
+const quickPrompts = labelsForUI(() => ([
+  tr("这个危险吗？", "Is this dangerous?"),
+  tr("我现在第一步该做什么？", "What should I do first?"),
+  tr("如果不处理会怎样？", "What happens if I leave it alone?"),
+  tr("你再仔细查一遍", "Please check again carefully."),
+]));
+const hostPrompts = labelsForUI(() => ([
+  tr("最需要先做哪件事？", "What is most urgent?"),
+  tr("哪些漏洞要先修？", "Which vulnerabilities need fixing first?"),
+  tr("最近有人攻击我吗？", "Has anyone attacked this server recently?"),
+  tr("还有哪些防护没开？", "Which protections are still off?"),
+]));
 
-const outcomeNames:Record<string,string>={investigating:"正在调查",submitting:"正在提交",submitted:"已提交，等待回执",succeeded:"执行器已完成",failed:"本次未成功",incomplete:"缺少证据",no_action:"没有提交处置",sampled:"已抽查，未提交处置",needs_review:"需要复核",unsupported:"缺少执行能力",uncertain:"实际结果待核对",blocked:"执行受阻",superseded:"证据已变化，原建议失效",stopped:"已停止",not_submitted:"未提交执行",closed_unknown:"已按未知结案",unavailable:"暂无匹配回执",loading:"正在读取案件"};
+const outcomeNames:Record<string,string>=labelsForUI(() => ({investigating:tr("正在调查", "Investigating"),submitting:tr("正在提交", "Submitting"),submitted:tr("已提交，等待回执", "Submitted, awaiting receipt"),succeeded:tr("执行器已完成", "Executor finished"),failed:tr("本次未成功", "Unsuccessful"),incomplete:tr("缺少证据", "Missing evidence"),no_action:tr("没有提交处置", "No action submitted"),sampled:tr("已抽查，未提交处置", "Sampled, no action submitted"),needs_review:tr("需要复核", "Review required"),unsupported:tr("缺少执行能力", "Executor unavailable"),uncertain:tr("实际结果待核对", "Verify actual result"),blocked:tr("执行受阻", "Action blocked"),superseded:tr("证据已变化，原建议失效", "Evidence changed. Suggestion expired."),stopped:tr("已停止", "Stopped"),not_submitted:tr("未提交执行", "Not submitted"),closed_unknown:tr("已按未知结案", "Closed as unknown"),unavailable:tr("暂无匹配回执", "No matching receipt"),loading:tr("正在读取案件", "Reading case")}));
 
 // Opens a conversation about the whole server from anywhere.
 export function AskButton({
   api,
   className = "btn primary",
-  label = "问问 AI",
+  label = tr("问问 AI", "Ask AI"),
   startOpen = false,
   question,
   onClose,
@@ -581,10 +581,10 @@ function ReplyFailure({ message, autonomous }: { message: ChatMessage; autonomou
   const correction = attempts.find(a => a.recovery);
   const legacy = autonomous && message.failure_code === "model_output" && !message.model && !attempts.length;
   return <>
-    <p>{legacy ? "旧版记录未包含模型调用，无法确认这次失败的具体原因。" : autonomous ? message.error?.replace(/，?请(?:点「重试」|重试).*$/, "。") : message.error}</p>
-    {!!message.checks?.length && <p>已保留 {message.checks.filter(c => !c.failed).length} 项核查结果，{message.checks.filter(c => c.failed).length} 项核查失败。本条没有生成处置结论。</p>}
-    {last && <details><summary>第 {last.round} 轮 · {attempts.length} 次调用{correction ? ` · 第 ${correction.round} 轮已自动纠正${correction.failure_code ? "（失败）" : "（成功）"}` : ""}</summary>
-      <ol>{attempts.map((a, i) => <li key={i}>第 {a.round} 轮 · {a.model} · {a.recovery ? "自动纠正" : "回答"}：{a.failure_code || "通过校验"}</li>)}</ol>
+    <p>{legacy ? tr("旧版记录未包含模型调用，无法确认这次失败的具体原因。", "This older record has no model history. The cause of failure is unknown.") : autonomous ? message.error?.replace(/，?请(?:点「重试」|重试).*$/, "。") : message.error}</p>
+    {!!message.checks?.length && <p>{tr("已保留 ", "Retained ")}{message.checks.filter(c => !c.failed).length}{tr(" 项核查结果，", "checks, ")}{message.checks.filter(c => c.failed).length}{tr(" 项核查失败。本条没有生成处置结论。", " checks failed. No action conclusion was produced.")}</p>}
+    {last && <details><summary>{tr("第 ", "Page ")}{last.round}{tr(" 轮 · ", " rounds ·")}{attempts.length}{tr(" 次调用", " calls")}{correction ? tr(" · 第 {0} 轮已自动纠正{1}", "· Round {0} corrected automatically{1}", correction.round, correction.failure_code ? tr("（失败）", " (failed)") : tr("（成功）", " (succeeded)")) : ""}</summary>
+      <ol>{attempts.map((a, i) => <li key={i}>{tr("第 ", "Page ")}{a.round}{tr(" 轮 · ", " rounds ·")}{a.model} · {a.recovery ? tr("自动纠正", "Automatic correction") : tr("回答", "Response")}：{a.failure_code || tr("通过校验", "Validated")}</li>)}</ol>
     </details>}
   </>;
 }
@@ -674,7 +674,7 @@ function Thread({
       });
   const lastFailed = data.messages[count - 1]?.error;
   const autonomous = !!(data.autonomy_task || data.autonomy_mode || data.autonomy_scope);
-  const freshSubject: ChatSubject = {kind: data.subject.kind, id: data.subject.id, label: data.subject.label,question:"按这个对象的当前证据核查是否需要处置。如有可行方案，请准备供我预览；不要依据旧调查宣称已执行。",
+  const freshSubject: ChatSubject = {kind: data.subject.kind, id: data.subject.id, label: data.subject.label,question:tr("按这个对象的当前证据核查是否需要处置。如有可行方案，请准备供我预览；不要依据旧调查宣称已执行。", "Use current evidence to assess whether this target needs action. Prepare any viable plan for review. Do not infer execution from earlier investigations."),
     ...(data.subject.kind === "inbox" ? {ids: (data.refs || []).filter(r => r.kind === "alert").map(r => r.id)} : {})};
   const firstAlert = (data.refs || []).find((r) => r.kind === "alert")?.id;
   const groups = ["alert", "asset", "vulnerability"].map((k) => ({
@@ -695,22 +695,22 @@ function Thread({
                     ? ""
                     : ` · ${data.subject.label}`}{" "}
                   {data.autonomy_task && data.subject.kind === "alert"
-                    ? <> · 原事件 {data.observed_at ? time(data.observed_at) : "时间未保留"} · 调查开始 {time(data.created)}</>
-                    : <> · 开始于 {time(data.created)}</>}
+                    ? <>{tr(" · 原事件 ", "· Original event")}{data.observed_at ? time(data.observed_at) : tr("时间未保留", "Time not retained")}{tr(" · 调查开始 ", "· Investigation started ")}{time(data.created)}</>
+                    : <>{tr(" · 开始于 ", "· Started ")}{time(data.created)}</>}
                 </small>
               </div>
               <button
                 className="icon-btn"
-                title="重命名"
-                aria-label="重命名对话"
+                title={tr("重命名", "Rename")}
+                aria-label={tr("重命名对话", "Rename chat")}
                 onClick={() => setRenaming(data.title)}
               >
                 <PencilSimpleIcon size={18} />
               </button>
               <button
                 className="icon-btn"
-                title="删除对话"
-                aria-label="删除对话"
+                title={tr("删除对话", "Delete chat")}
+                aria-label={tr("删除对话", "Delete chat")}
                 onClick={() => setDeleting(true)}
               >
                 <TrashSimpleIcon size={18} />
@@ -733,25 +733,25 @@ function Thread({
                 maxLength={24}
                 autoFocus
                 onChange={(e) => setRenaming(e.target.value)}
-                aria-label="对话名"
+                aria-label={tr("对话名", "Chat title")}
               />
-              <button className="btn primary">保存</button>
+              <button className="btn primary">{tr("保存", "Save")}</button>
               <button
                 type="button"
                 className="btn subtle"
                 onClick={() => setRenaming(null)}
               >
-                取消
+                {tr("取消", "Cancel")}
               </button>
             </form>
           )}
         </header>
-        {data.outcome && <div className="investigation-outcome" role="status"><strong>调查结果 · {outcomeNames[data.outcome.state] || data.outcome.state}</strong>
-          {data.outcome.component_scope && <small>共 {data.outcome.component_scope.total} 条漏洞记录，本轮选取 {data.outcome.component_scope.selected} 条；选取不等于已核实。{data.outcome.component_scope.source_gaps ? ` ${data.outcome.component_scope.source_gaps} 条的公告来源不完整。` : ""}</small>}
-          <p>{data.outcome.next}</p><details><summary>案件记录与依据</summary><p>{data.outcome.detail}</p>{data.outcome.verified && <small>已有执行器核验回执；漏洞是否修复以复测为准。</small>}</details>
-          {data.outcome.job_id && <div><small>作业 {data.outcome.job_id}</small> · <a href={data.outcome.operation_kind==="action"?"#changes":`#repairs/${encodeURIComponent(data.outcome.job_id)}`}>查看执行回执</a></div>}
+        {data.outcome && <div className="investigation-outcome" role="status"><strong>{tr("调查结果 · ", "Findings ·")}{outcomeNames[data.outcome.state] || data.outcome.state}</strong>
+          {data.outcome.component_scope && <small>{tr("共 ", "Total ")}{data.outcome.component_scope.total}{tr(" 条漏洞记录，本轮选取 ", " vulnerability records. Selected this round: ")}{data.outcome.component_scope.selected}{tr(" 条；选取不等于已核实。", ". Selection does not imply verification.")}{data.outcome.component_scope.source_gaps ? tr(" {0} 条的公告来源不完整。", "{0} records lack complete advisory sources.", data.outcome.component_scope.source_gaps) : ""}</small>}
+          <p>{data.outcome.next}</p><details><summary>{tr("案件记录与依据", "Case records and evidence")}</summary><p>{data.outcome.detail}</p>{data.outcome.verified && <small>{tr("已有执行器核验回执；漏洞是否修复以复测为准。", "Executor receipt verified. Retest to confirm remediation.")}</small>}</details>
+          {data.outcome.job_id && <div><small>{tr("作业 ", "Job")}{data.outcome.job_id}</small> · <a href={data.outcome.operation_kind==="action"?"#changes":`#repairs/${encodeURIComponent(data.outcome.job_id)}`}>{tr("查看执行回执", "View receipt")}</a></div>}
         </div>}
-        {data.parent_investigation && <p className="investigation-origin">这条追问只读取证据，不能发起处置。 <a href={`#chat/${data.parent_investigation}`}>返回原调查与回执</a></p>}
+        {data.parent_investigation && <p className="investigation-origin">{tr("这条追问只读取证据，不能发起处置。 ", "This follow-up is read only. It cannot initiate actions.")}<a href={`#chat/${data.parent_investigation}`}>{tr("返回原调查与回执", "Back to original investigation and receipts")}</a></p>}
         <div className="chat-messages" aria-live="polite">
           {data.messages.map((m) =>
             m.role === "user" ? (
@@ -769,7 +769,7 @@ function Thread({
               <div key={m.id} className="chat-bubble ai">
                 <div className="chat-ai-head">
                   <SparkleIcon weight="fill" />
-                  <span>AI 解析</span>
+                  <span>{tr("AI 解析", "AI analysis")}</span>
                   {m.model && <code>{m.model}</code>}
                   <small>{time(m.time)}</small>
                 </div>
@@ -779,10 +779,10 @@ function Thread({
                 ))}
                 {!!m.suggestions?.length && (
                   <>
-                    <h4>建议</h4>
+                    <h4>{tr("建议", "Suggestions")}</h4>
                     <ol className="chat-suggestions">
                       {m.suggestions.map((s) => autonomous ? (
-                        <li key={s.id}><strong>{s.title}</strong><p>{s.detail}</p><small>调查时的建议，执行情况见上方案件记录。</small></li>
+                        <li key={s.id}><strong>{s.title}</strong><p>{s.detail}</p><small>{tr("调查时的建议，执行情况见上方案件记录。", "Suggestions from this investigation. Check execution in the case above.")}</small></li>
                       ) : (
                         <Suggestion
                           conversationID={id}
@@ -793,12 +793,12 @@ function Thread({
                           key={s.id}
                           s={s}
                           pending={!!data.pending}
-                          requestPlan={data.read_only ? undefined : () => send(`请针对这条建议继续核查并生成可在控制台预览和确认的执行方案：${s.title}\n${s.detail.slice(0, 1200)}\n请使用工具确认真实资产、当前来源策略和业务影响，提供受支持的 action 或 repair_plan；保留所需允许来源。此次请求是生成方案，不是宣称操作已执行；如确实无法执行，请列出具体缺口。`)}
+                          requestPlan={data.read_only ? undefined : () => send(tr("请针对这条建议继续核查并生成可在控制台预览和确认的执行方案：{0}\n{1}\n请使用工具确认真实资产、当前来源策略和业务影响，提供受支持的 action 或 repair_plan；保留所需允许来源。此次请求是生成方案，不是宣称操作已执行；如确实无法执行，请列出具体缺口。", "Investigate this suggestion and prepare a plan for console preview and confirmation: {0} {1} Use tools to verify assets, current source rules and business impact. Keep required sources allowed. Provide a supported action or repair_plan, or state specific gaps. Do not claim execution.", s.title, s.detail.slice(0, 1200)))}
                           decide={decide(s)}
                           recover={(req) => setRunning({s, req})}
                           run={() => {
                             const request = s.action && actionRequest(s.action, s, firstAlert);
-                            if (!request) { setProblem("该建议尚无受支持的执行动作，请先生成执行方案。"); return; }
+                            if (!request) { setProblem(tr("该建议尚无受支持的执行动作，请先生成执行方案。", "No supported action yet. Generate a plan first.")); return; }
                             setRunning({ s, req: { ...request, conversation_id: id, suggestion_id: s.id } });
                           }}
                         />
@@ -819,12 +819,12 @@ function Thread({
                   <i />
                 </span>
                 {data.working?.some((c) => c.running)
-                  ? "正在核查文件，进度见上方…"
+                  ? tr("正在核查文件，进度见上方…", "Checking files. See progress above…")
                   : data.working?.length
-                  ? "AI 正在根据查到的内容分析…"
-                  : "AI 正在查看服务器上的情况…"}
+                  ? tr("AI 正在根据查到的内容分析…", "Analysing findings…")
+                  : tr("AI 正在查看服务器上的情况…", "Inspecting server state…")}
               </div>
-              <button className="btn subtle" onClick={() => call(`/api/v1/conversations/${id}/cancel`, { method: "POST" })}>停止本次分析</button>
+              <button className="btn subtle" onClick={() => call(`/api/v1/conversations/${id}/cancel`, { method: "POST" })}>{tr("停止本次分析", "Stop analysis")}</button>
             </div>
           )}
           {lastFailed && !data.pending && !autonomous && (
@@ -834,17 +834,17 @@ function Thread({
                 call(`/api/v1/conversations/${id}/retry`, { method: "POST" })
               }
             >
-              <ArrowClockwiseIcon /> 重试
+              <ArrowClockwiseIcon />{tr(" 重试", "Retry")}
             </button>
           )}
           <div ref={end} />
         </div>
         <ErrorBox message={problem} />
-        {autonomous && <div className="investigation-origin">在下方追问会保留本次调查上下文。 {data.followup_id && <a href={`#chat/${data.followup_id}`}>查看已有追问</a>}
-          {data.subject.kind!=="host" && <AnalyzeButton api={api} subject={freshSubject} label="按当前证据准备处置…" onStarted={bump}/>}</div>}
-        {data.read_only && !data.parent_investigation && <p className="muted">独立只读调查 · 不执行处置或修复</p>}
+        {autonomous && <div className="investigation-origin">{tr("在下方追问会保留本次调查上下文。 ", "Follow-ups below keep the investigation context.")}{data.followup_id && <a href={`#chat/${data.followup_id}`}>{tr("查看已有追问", "View follow-ups")}</a>}
+          {data.subject.kind!=="host" && <AnalyzeButton api={api} subject={freshSubject} label={tr("按当前证据准备处置…", "Prepare action from current evidence…")} onStarted={bump}/>}</div>}
+        {data.read_only && !data.parent_investigation && <p className="muted">{tr("独立只读调查 · 不执行处置或修复", "Separate read-only investigation · No actions or repairs")}</p>}
         <div className="chat-quick">
-          {(autonomous ? ["这次实际做了什么？","还差什么证据，下一步怎么办？"] : data.subject.kind === "host" ? hostPrompts : quickPrompts).map(
+          {(autonomous ? [tr("这次实际做了什么？", "What actually happened?"),tr("还差什么证据，下一步怎么办？", "What evidence is missing? What should I do next?")] : data.subject.kind === "host" ? hostPrompts : quickPrompts).map(
             (q) => (
               <button key={q} disabled={sending || (!autonomous && data.pending)} onClick={() => send(q)}>
                 {q}
@@ -863,11 +863,11 @@ function Thread({
             value={text}
             maxLength={2000}
             placeholder={
-              autonomous ? "追问这次调查（Enter 发送，Shift+Enter 换行）" : data.pending
-                ? "AI 回复后可以继续提问…"
-                : "继续追问，例如：这个地址还会再来吗？（Enter 发送，Shift+Enter 换行）"
+              autonomous ? tr("追问这次调查（Enter 发送，Shift+Enter 换行）", "Ask a follow-up (Enter to send, Shift+Enter for a new line)") : data.pending
+                ? tr("AI 回复后可以继续提问…", "You can follow up after the reply…")
+                : tr("继续追问，例如：这个地址还会再来吗？（Enter 发送，Shift+Enter 换行）", "Ask a follow-up, e.g. will this address return? Enter sends, Shift+Enter adds a line.")
             }
-            aria-label={autonomous ? "追问这次调查" : "继续对话"}
+            aria-label={autonomous ? tr("追问这次调查", "Follow up") : tr("继续对话", "Continue chat")}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (
@@ -883,16 +883,16 @@ function Thread({
           <button
             className="btn primary"
             disabled={sending || (!autonomous && data.pending) || !text.trim()}
-            aria-label="发送"
+            aria-label={tr("发送", "Send")}
           >
             <PaperPlaneRightIcon />
           </button>
         </form>
       </section>
       <aside className="chat-context">
-        <h3>本对话涉及</h3>
+        <h3>{tr("本对话涉及", "Related to this chat")}</h3>
         <p className="muted">
-          点开查看最新状态。AI 每次回答都会重新读取这些内容。
+          {tr("点开查看最新状态。AI 每次回答都会重新读取这些内容。", "Expand for current status. AI reads this again before replying.")}
         </p>
         {groups.map(
           ({ k, refs }) =>
@@ -922,13 +922,13 @@ function Thread({
       <Modal
         open={deleting}
         onOpenChange={setDeleting}
-        title="删除这个对话？"
-        description="对话内容会从服务器上删除，无法恢复。告警、漏洞等记录不受影响。"
+        title={tr("删除这个对话？", "Delete this chat?")}
+        description={tr("对话内容会从服务器上删除，无法恢复。告警、漏洞等记录不受影响。", "This permanently removes the conversation from the server. Alert and vulnerability records are unaffected.")}
       >
         <div className="dialog-body">
           <div className="dialog-actions">
             <button className="btn subtle" onClick={() => setDeleting(false)}>
-              取消
+              {tr("取消", "Cancel")}
             </button>
             <button
               className="btn primary"
@@ -938,7 +938,7 @@ function Thread({
                 location.hash = "chat";
               }}
             >
-              删除
+              {tr("删除", "Delete")}
             </button>
           </div>
         </div>
@@ -955,8 +955,8 @@ function Thread({
       <Modal
         open={!!asset}
         onOpenChange={(v) => !v && setAsset("")}
-        title="资产证据"
-        description="采集事实与 AI 解释分别展示。"
+        title={tr("资产证据", "Asset evidence")}
+        description={tr("采集事实与 AI 解释分别展示。", "Collected facts and AI explanations are shown separately.")}
         drawer
       >
         {asset && <AssetDetail id={asset} api={api} revision={tick} />}
@@ -1015,8 +1015,8 @@ export function ChatPage({
   return (
     <>
       <PageTitle
-        title="AI 对话"
-        subtitle="直接提问，或在任何一件事上点「AI 解析」。对话都保存在这里，服务重启后也不会丢失。"
+        title={tr("AI 对话", "AI conversations")}
+        subtitle={tr("直接提问，或在任何一件事上点「AI 解析」。对话都保存在这里，服务重启后也不会丢失。", "Ask directly or choose AI analysis on an item. Conversations persist across service restarts.")}
       >
         <AskButton
           key={asking ? "asking" : "idle"}
@@ -1030,10 +1030,10 @@ export function ChatPage({
       <ErrorBox message={error || tidyError} />
       {!!data?.duplicates && (
         <p className="chat-tidy">
-          同一件事有重复的对话，一共多出 {data.duplicates} 个。
+          {tr("同一件事有重复的对话，一共多出 ", "Duplicate conversations: ")}{data.duplicates}{tr(" 个。", " total.")}
           {tidying ? (
             <>
-              每件事保留最近的一个，其余删除，不能恢复。
+              {tr("每件事保留最近的一个，其余删除，不能恢复。", "Only the newest chat per item will remain. Deletion is permanent.")}
               <button
                 className="link-btn"
                 onClick={async () => {
@@ -1051,31 +1051,31 @@ export function ChatPage({
                   bump();
                 }}
               >
-                确认删除 {data.duplicates} 个
+                {tr("确认删除 ", "Confirm deletion")}{data.duplicates}{tr(" 个", " items")}
               </button>
               <button className="link-btn" onClick={() => setTidying(false)}>
-                取消
+                {tr("取消", "Cancel")}
               </button>
             </>
           ) : (
             <button className="link-btn" onClick={() => setTidying(true)}>
-              清理重复对话
+              {tr("清理重复对话", "Remove duplicates")}
             </button>
           )}
         </p>
       )}
       {data && !items.length ? (
         <Empty
-          title="还没有 AI 对话"
-          detail="点右上角的「问问 AI」直接提问；也可以在「待处理」、告警、漏洞或资产详情里点「AI 解析」。"
+          title={tr("还没有 AI 对话", "No conversations yet")}
+          detail={tr("点右上角的「问问 AI」直接提问；也可以在「待处理」、告警、漏洞或资产详情里点「AI 解析」。", "Choose Ask AI, or start AI analysis from Inbox, alerts, vulnerabilities or assets.")}
         >
           <a className="btn subtle" href="#inbox">
-            去待处理
+            {tr("去待处理", "Go to inbox")}
           </a>
         </Empty>
       ) : (
         <div className="chat-layout">
-          <nav className="chat-list" aria-label="对话列表">
+          <nav className="chat-list" aria-label={tr("对话列表", "Conversations")}>
             {items.map((c) => {
               const key=c.investigation_group, group=key?byGroup.get(key):undefined;
               const first=group?.[0].id===c.id;
@@ -1088,21 +1088,21 @@ export function ChatPage({
               >
                 <span className="chat-list-title">
                   {c.pending && (
-                    <i className="chat-live" aria-label="AI 回复中" />
+                    <i className="chat-live" aria-label={tr("AI 回复中", "AI is responding")} />
                   )}
                   {c.title}
                 </span>
                 <small>
-                  {refKinds[c.subject.kind]} · {c.autonomous ? "调查更新 " : ""}{time(c.updated)}
-                  {c.autonomous && <b>{key && !first ? "历史调查" : "自主调查"}</b>}
+                  {refKinds[c.subject.kind]} · {c.autonomous ? tr("调查更新 ", "Investigation updates") : ""}{time(c.updated)}
+                  {c.autonomous && <b>{key && !first ? tr("历史调查", "Past investigations") : tr("自主调查", "Autonomous investigations")}</b>}
                   {c.open_suggestions > 0 && (
-                    <b>{c.open_suggestions} 条建议待定</b>
+                    <b>{c.open_suggestions}{tr(" 条建议待定", " suggestions pending")}</b>
                   )}
                 </small>
-                {c.autonomous && c.subject.kind === "alert" && <small>原事件 {c.observed_at ? time(c.observed_at) : "时间未保留"} · 调查开始 {time(c.created)}</small>}
+                {c.autonomous && c.subject.kind === "alert" && <small>{tr("原事件 ", "Original event")}{c.observed_at ? time(c.observed_at) : tr("时间未保留", "Time not retained")}{tr(" · 调查开始 ", "· Investigation started ")}{time(c.created)}</small>}
                 {c.last && <em>{c.last}</em>}
               </a>
-              {first && key && group && group.length>1 && <button className="link-btn investigation-history" aria-expanded={!!expanded[key]} onClick={()=>setExpanded(v=>({...v,[key]:!v[key]}))}>{expanded[key]?"收起历史调查":`展开同组件历史（${group.length-1} 条）`}</button>}
+              {first && key && group && group.length>1 && <button className="link-btn investigation-history" aria-expanded={!!expanded[key]} onClick={()=>setExpanded(v=>({...v,[key]:!v[key]}))}>{expanded[key]?tr("收起历史调查", "Collapse history"):tr("展开同组件历史（{0} 条）", "Expand component history ({0})", group.length-1)}</button>}
               </div>;
             })}
           </nav>
@@ -1119,7 +1119,7 @@ export function ChatPage({
           ) : (
             <section className="chat-thread">
               <p className="muted">
-                <ChatsCircleIcon /> 选择左侧的对话
+                <ChatsCircleIcon />{tr(" 选择左侧的对话", "Select a conversation")}
               </p>
             </section>
           )}

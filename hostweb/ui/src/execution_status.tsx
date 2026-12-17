@@ -1,3 +1,4 @@
+import { tr } from "./language";
 import { useEffect, useState } from "react";
 import { useResource, type API } from "./api";
 import { time } from "./components";
@@ -12,11 +13,11 @@ export type ExecutionBudget = {
 
 export function ExecutionBudgetNotice({ value }: { value?: ExecutionBudget }) {
   if (!value || value.allowed) return null;
-  return <div className="notice" role="status" aria-label="自主执行受限">
-    <strong>已授权，但新的 AI 自主处置暂缓</strong>
+  return <div className="notice" role="status" aria-label={tr("自主执行受限", "Autonomous execution limited")}>
+    <strong>{tr("已授权，但新的 AI 自主处置暂缓", "Authorised, new AI actions paused")}</strong>
     <p>{value.detail}</p>
-    <p>小时额度 {value.hour_used}/{value.max_per_hour} · 日额度 {value.day_used}/{value.max_per_day} · 执行失败或影响未知 {value.failures}/{value.max_failures}</p>
-    <small>{value.retry_at ? `按当前记录最早 ${time(value.retry_at)} 重新检查额度；仍须通过执行器预检。` : "恢复时间尚不能确定，请在修复与备份中核对阻断原因。"}</small>
+    <p>{tr("小时额度 ", "Hourly quota")}{value.hour_used}/{value.max_per_hour}{tr(" · 日额度 ", "· Daily quota")}{value.day_used}/{value.max_per_day}{tr(" · 执行失败或影响未知 ", "· Failed or impact unknown")}{value.failures}/{value.max_failures}</p>
+    <small>{value.retry_at ? tr("按当前记录最早 {0} 重新检查额度；仍须通过执行器预检。", "Next quota check no earlier than {0}. Executor preflight still required.", time(value.retry_at)) : tr("恢复时间尚不能确定，请在修复与备份中核对阻断原因。", "Recovery time unknown. Check blockers in Repairs & backups.")}</small>
   </div>;
 }
 
@@ -28,15 +29,15 @@ export function HomeExecutionStatus({ api, go, summary, snapshotPending, revisio
   const emergency = summary?.emergency;
   const replay = summary?.status.replay;
   const blocked = summary && (!summary.status.storage_ok || summary.status.network !== "active" || summary.status.collector !== "connected");
-  return <section className="fs-card fs-authority" aria-label="处置权限">
-    <header className="fs-head"><h3>处置权限</h3><span className="fs-sub">{replay ? "离线回放，不执行处置" : snapshotPending ? "规则和紧急停服取自上次快照" : "三个开关互相独立"}</span></header>
+  return <section className="fs-card fs-authority" aria-label={tr("处置权限", "Action permissions")}>
+    <header className="fs-head"><h3>{tr("处置权限", "Action permissions")}</h3><span className="fs-sub">{replay ? tr("离线回放，不执行处置", "Offline replay · No actions") : snapshotPending ? tr("规则和紧急停服取自上次快照", "Rules and emergency stop reflect the last snapshot") : tr("三个开关互相独立", "Three independent controls")}</span></header>
     <div className="fs-permissions">
-      <button type="button" onClick={()=>go("settings")}><span>规则自动封禁</span><strong>{!summary ? "待核实" : replay ? "回放中" : summary.status.mode === "observe" ? "仅观察" : blocked ? "已开，运行受限" : summary.protection?.automatic ? "已开启" : "待核实"}</strong></button>
-      <button type="button" onClick={()=>go("repairs")}><span>AI 自主处置</span><strong>{!auto ? "待核实" : replay ? "回放中" : !auto.enabled ? "已暂停" : !auto.effective_enabled || auto.execution_budget?.allowed === false ? "已开，暂缓执行" : "已启用"}</strong></button>
-      <button type="button" onClick={()=>go("settings/emergency")} className={emergency?.enabled && !replay ? "is-sensitive" : ""}><span>AI 紧急停服</span><strong>{!emergency ? "待核实" : replay ? "回放中" : !emergency.enabled ? "已关闭" : emergency.available ? "已开启" : "已开，助手不可用"}</strong></button>
+      <button type="button" onClick={()=>go("settings")}><span>{tr("规则自动封禁", "Automatic rule block")}</span><strong>{!summary ? tr("待核实", "Unverified") : replay ? tr("回放中", "Replaying") : summary.status.mode === "observe" ? tr("仅观察", "Observe only") : blocked ? tr("已开，运行受限", "On, limited") : summary.protection?.automatic ? tr("已开启", "On") : tr("待核实", "Unverified")}</strong></button>
+      <button type="button" onClick={()=>go("repairs")}><span>{tr("AI 自主处置", "Autonomous AI actions")}</span><strong>{!auto ? tr("待核实", "Unverified") : replay ? tr("回放中", "Replaying") : !auto.enabled ? tr("已暂停", "Paused") : !auto.effective_enabled || auto.execution_budget?.allowed === false ? tr("已开，暂缓执行", "On, execution on hold") : tr("已启用", "Enabled")}</strong></button>
+      <button type="button" onClick={()=>go("settings/emergency")} className={emergency?.enabled && !replay ? "is-sensitive" : ""}><span>{tr("AI 紧急停服", "AI emergency stop")}</span><strong>{!emergency ? tr("待核实", "Unverified") : replay ? tr("回放中", "Replaying") : !emergency.enabled ? tr("已关闭", "Off") : emergency.available ? tr("已开启", "On") : tr("已开，助手不可用", "On, helper unavailable")}</strong></button>
     </div>
-    {emergency?.enabled && !replay && <p className="fs-permission-note">暂停自主处置不会关闭紧急停服。满足入侵证据和严重风险条件时，AI 仍可独立评估停服。<button className="link-btn" onClick={()=>go("settings/emergency")}>核对设置</button></p>}
-    {(read.error || read.data?.error) && <p className="quiet" role="status">暂时无法确认自主处置权限。<button className="link-btn" onClick={read.retry}>重新读取</button></p>}
+    {emergency?.enabled && !replay && <p className="fs-permission-note">{tr("暂停自主处置不会关闭紧急停服。满足入侵证据和严重风险条件时，AI 仍可独立评估停服。", "Pausing autonomous actions leaves emergency stops enabled. AI may independently assess stopping a service if intrusion evidence and severe risk coincide.")}<button className="link-btn" onClick={()=>go("settings/emergency")}>{tr("核对设置", "Review settings")}</button></p>}
+    {(read.error || read.data?.error) && <p className="quiet" role="status">{tr("暂时无法确认自主处置权限。", "Autonomous permissions are unconfirmed.")}<button className="link-btn" onClick={read.retry}>{tr("重新读取", "Reload")}</button></p>}
     {auto?.enabled && <ExecutionBudgetNotice value={auto.execution_budget}/>}
   </section>;
 }

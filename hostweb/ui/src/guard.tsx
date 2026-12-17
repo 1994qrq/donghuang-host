@@ -1,3 +1,4 @@
+import { tr, labelsForUI } from "./language";
 import { useState } from "react";
 import {
   BellRingingIcon,
@@ -69,7 +70,7 @@ export function MaintenanceBar({
     <div className="maint-bar" role="status">
       <WrenchIcon size={18} />
       <span>
-        <b>维护中</b>，还剩 {left} 分钟 · {window.reason}。这段时间你在服务器上装软件、改服务不会产生提醒；入侵迹象和网络攻击照常提醒。
+        <b>{tr("维护中", "Maintenance")}</b>{tr("，还剩 ", ", remaining: ")}{left}{tr(" 分钟 · ", " min · ")}{window.reason}{tr("。这段时间你在服务器上装软件、改服务不会产生提醒；入侵迹象和网络攻击照常提醒。", ". Routine maintenance alerts are muted. Intrusion and network attack alerts continue.")}
         {error && <em> {error}</em>}
       </span>
       <button
@@ -83,7 +84,7 @@ export function MaintenanceBar({
           }
         }}
       >
-        结束维护
+        {tr("结束维护", "End maintenance")}
       </button>
     </div>
   );
@@ -99,13 +100,13 @@ export function MaintenanceButton({ api, refresh }: { api: API; refresh: () => v
     <>
       <button className="link-btn" onClick={() => setOpen(true)}>
         <WrenchIcon size={15} />
-        我要维护服务器
+        {tr("我要维护服务器", "Start server maintenance")}
       </button>
       <Modal
         open={open}
         onOpenChange={setOpen}
-        title="开始维护"
-        description="告诉东皇钟：接下来一段时间，服务器上的改动是你自己做的。"
+        title={tr("开始维护", "Start maintenance")}
+        description={tr("告诉东皇钟：接下来一段时间，服务器上的改动是你自己做的。", "Tell Donghuang that planned changes will occur on this host.")}
       >
         <form
           className="dialog-body form-stack"
@@ -129,36 +130,36 @@ export function MaintenanceButton({ api, refresh }: { api: API; refresh: () => v
           }}
         >
           <label>
-            维护多久
+            {tr("维护多久", "Duration")}
             <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
-              <option value={15}>15 分钟</option>
-              <option value={30}>30 分钟</option>
-              <option value={60}>1 小时</option>
-              <option value={120}>2 小时</option>
-              <option value={240}>4 小时</option>
+              <option value={15}>{tr("15 分钟", "15 minutes")}</option>
+              <option value={30}>{tr("30 分钟", "30 minutes")}</option>
+              <option value={60}>{tr("1 小时", "1 hour")}</option>
+              <option value={120}>{tr("2 小时", "2 hours")}</option>
+              <option value={240}>{tr("4 小时", "4 hours")}</option>
             </select>
           </label>
           <label>
-            做什么（选填）
+            {tr("做什么（选填）", "Activity (optional)")}
             <input
               value={reason}
               maxLength={200}
-              placeholder="例如：升级网站程序"
+              placeholder={tr("例如：升级网站程序", "e.g. Upgrade website")}
               onChange={(e) => setReason(e.target.value)}
             />
           </label>
           <p className="help">
-            维护期间不提醒：新增或修改开机自启项、在临时目录里运行程序。
+            {tr("维护期间不提醒：新增或修改开机自启项、在临时目录里运行程序。", "Muted: startup additions and edits, execution in temporary directories.")}
             <br />
-            仍然提醒：网站程序启动命令行、网站目录出现新脚本、登录密钥被改、猜密码和网络攻击。到时间自动结束，也可以提前结束。
+            {tr("仍然提醒：网站程序启动命令行、网站目录出现新脚本、登录密钥被改、猜密码和网络攻击。到时间自动结束，也可以提前结束。", "Still reported: shells launched by web apps, new site scripts, login key changes, password guessing and network attacks. Ends automatically or manually.")}
           </p>
           <ErrorBox message={error} />
           <div className="dialog-actions">
             <button className="btn subtle" type="button" onClick={() => setOpen(false)}>
-              取消
+              {tr("取消", "Cancel")}
             </button>
             <button className="btn primary" disabled={busy}>
-              {busy ? "处理中…" : "开始维护"}
+              {busy ? tr("处理中…", "Working…") : tr("开始维护", "Start maintenance")}
             </button>
           </div>
         </form>
@@ -184,7 +185,7 @@ export function StoppedServices({
           <div>
             <strong className="mono">{s.unit}</strong>
             <small>
-              {s.origin === "ai" ? "AI 紧急停止" : "人工停止"} · {time(s.time)} · {s.reason}
+              {s.origin === "ai" ? tr("AI 紧急停止", "AI emergency stop") : tr("人工停止", "Manual stop")} · {time(s.time)} · {s.reason}
             </small>
           </div>
           <button
@@ -192,7 +193,7 @@ export function StoppedServices({
             onClick={() => act({ kind: "start_service", unit: s.unit, alert_id: "" })}
           >
             <PowerIcon />
-            预览启动服务…
+            {tr("预览启动服务…", "Preview service start…")}
           </button>
         </div>
       ))}
@@ -216,11 +217,11 @@ export function Remedies({
           <div>
             <strong className="mono">{f.path}</strong>
             <small>
-              已隔离 · {time(f.time)} · {f.reason}
+              {tr("已隔离 · ", "Quarantined ·")}{time(f.time)} · {f.reason}
             </small>
           </div>
           <button className="btn subtle" onClick={() => act({ kind: "restore_file", quarantine_id: f.id, alert_id: "" })}>
-            预览恢复文件…
+            {tr("预览恢复文件…", "Preview file restore…")}
           </button>
         </div>
       ))}
@@ -229,11 +230,11 @@ export function Remedies({
           <div>
             <strong className="mono">{u.unit}</strong>
             <small>
-              已禁用自启 · {time(u.time)} · {u.reason}
+              {tr("已禁用自启 · ", "Startup disabled ·")}{time(u.time)} · {u.reason}
             </small>
           </div>
           <button className="btn subtle" onClick={() => act({ kind: "enable_unit", unit: u.unit, alert_id: "" })}>
-            预览重新启用…
+            {tr("预览重新启用…", "Preview re-enabling…")}
           </button>
         </div>
       ))}
@@ -255,12 +256,12 @@ type Channel = {
 };
 type Notify = { level: string; channels: Channel[]; limit: number };
 
-const channelTypes: [string, string, string][] = [
-  ["wecom", "企业微信机器人", "群设置 → 群机器人 → 添加，复制 Webhook 地址"],
-  ["dingtalk", "钉钉机器人", "群设置 → 智能群助手 → 添加自定义机器人；安全设置选「加签」并把密钥填在下面，或选「自定义关键词」并填「东皇钟」"],
-  ["feishu", "飞书机器人", "群设置 → 群机器人 → 添加自定义机器人；如开启签名校验，把密钥填在下面"],
-  ["webhook", "通用 Webhook", "向这个地址 POST 一段 JSON，可以接到自己的系统里"],
-];
+const channelTypes: [string, string, string][] = labelsForUI(() => ([
+  ["wecom", tr("企业微信机器人", "WeCom bot"), tr("群设置 → 群机器人 → 添加，复制 Webhook 地址", "Group settings → Bots → Add. Copy the webhook address.")],
+  ["dingtalk", tr("钉钉机器人", "DingTalk bot"), tr("群设置 → 智能群助手 → 添加自定义机器人；安全设置选「加签」并把密钥填在下面，或选「自定义关键词」并填「东皇钟」", "Add a custom bot in group settings. Enable signatures and enter the key below, or set the custom keyword to 东皇钟.")],
+  ["feishu", tr("飞书机器人", "Feishu bot"), tr("群设置 → 群机器人 → 添加自定义机器人；如开启签名校验，把密钥填在下面", "Add a custom group bot. Enter the key below if signature verification is enabled.")],
+  ["webhook", tr("通用 Webhook", "Custom webhook"), tr("向这个地址 POST 一段 JSON，可以接到自己的系统里", "Send JSON by POST to your system.")],
+]));
 
 function ChannelForm({
   api,
@@ -310,7 +311,7 @@ function ChannelForm({
       }}
     >
       <label>
-        发到哪里
+        {tr("发到哪里", "Destination")}
         <select value={type} disabled={!!channel} onChange={(e) => setType(e.target.value)}>
           {channelTypes.map(([id, label]) => (
             <option key={id} value={id}>
@@ -321,44 +322,44 @@ function ChannelForm({
         <small className="help">{hint}</small>
       </label>
       <label>
-        名称
-        <input value={name} maxLength={40} placeholder="例如：运维群" onChange={(e) => setName(e.target.value)} />
+        {tr("名称", "Name")}
+        <input value={name} maxLength={40} placeholder={tr("例如：运维群", "e.g. Operations group")} onChange={(e) => setName(e.target.value)} />
       </label>
       <label>
-        Webhook 地址
+        {tr("Webhook 地址", "Webhook URL")}
         <input
           type="password"
           autoComplete="off"
           value={url}
           required={!channel}
-          placeholder={channel ? `已保存（${channel.url_hint}），留空则不修改` : "https://…"}
+          placeholder={channel ? tr("已保存（{0}），留空则不修改", "Saved ({0}). Leave blank to keep.", channel.url_hint) : "https://…"}
           onChange={(e) => setUrl(e.target.value)}
         />
-        <small className="help">地址相当于密码：保存后不再显示，只存在这台服务器上。</small>
+        <small className="help">{tr("地址相当于密码：保存后不再显示，只存在这台服务器上。", "Treat this URL as a password. Stored only on this host and hidden after saving.")}</small>
       </label>
       {(type === "dingtalk" || type === "feishu") && (
         <label>
-          加签密钥（选填）
+          {tr("加签密钥（选填）", "Signing secret (optional)")}
           <input
             type="password"
             autoComplete="off"
             value={secret}
-            placeholder={channel?.has_secret ? "已保存，留空则不修改" : "机器人安全设置里的密钥"}
+            placeholder={channel?.has_secret ? tr("已保存，留空则不修改", "Saved. Leave blank to keep.") : tr("机器人安全设置里的密钥", "Secret from bot security settings")}
             onChange={(e) => setSecret(e.target.value)}
           />
         </label>
       )}
       <label className="check">
         <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-        启用这个渠道
+        {tr("启用这个渠道", "Enable this channel")}
       </label>
       <ErrorBox message={error} />
       <div className="dialog-actions">
         <button className="btn subtle" type="button" onClick={close}>
-          取消
+          {tr("取消", "Cancel")}
         </button>
         <button className="btn primary" disabled={busy}>
-          {busy ? "保存中…" : "保存"}
+          {busy ? tr("保存中…", "Saving…") : tr("保存", "Save")}
         </button>
       </div>
     </form>
@@ -375,7 +376,7 @@ export function NotifyPanel({ api }: { api: API }) {
   const channels = data?.channels || [];
   return (
     <Panel
-      title="通知"
+      title={tr("通知", "Notifications")}
       className="spaced"
       action={
         <button
@@ -385,19 +386,19 @@ export function NotifyPanel({ api }: { api: API }) {
           onClick={() => setEditing("new")}
         >
           <PlusIcon />
-          添加通知渠道
+          {tr("添加通知渠道", "Add channel")}
         </button>
       }
     >
       <div className="panel-body form-stack">
         <p className="help">
-          出现需要你处理的事时，发消息到群里，不用一直盯着控制台。同一件事只通知一次；东皇钟自己做了重要操作（例如 AI 紧急停止服务）也会通知。
+          {tr("出现需要你处理的事时，发消息到群里，不用一直盯着控制台。同一件事只通知一次；东皇钟自己做了重要操作（例如 AI 紧急停止服务）也会通知。", "Send a group message when attention is needed. Each item triggers one notification. Important actions such as emergency stops can also be reported.")}
         </p>
         <ErrorBox message={error || problem} />
         {!channels.length && data && (
           <div className="empty-inline">
             <BellRingingIcon size={26} />
-            <p>还没有通知渠道。添加一个企业微信、钉钉或飞书的群机器人即可。</p>
+            <p>{tr("还没有通知渠道。添加一个企业微信、钉钉或飞书的群机器人即可。", "No channels yet. Add a WeCom, DingTalk or Feishu group bot.")}</p>
           </div>
         )}
         {channels.map((c) => (
@@ -405,14 +406,14 @@ export function NotifyPanel({ api }: { api: API }) {
             <div>
               <strong>
                 {c.name}
-                {!c.enabled && <span className="muted">（已停用）</span>}
+                {!c.enabled && <span className="muted">{tr("（已停用）", " (disabled)")}</span>}
               </strong>
               <small>
                 {c.type_name} · {c.url_hint}
                 {c.last && (
                   <span className={c.last.ok ? "notify-ok" : "notify-bad"}>
                     {" "}
-                    · {c.last.ok ? "上次发送成功" : `上次发送失败：${c.last.error}`} {time(c.last.time)}
+                    · {c.last.ok ? tr("上次发送成功", "Last send succeeded") : tr("上次发送失败：{0}", "Last send failed: {0}", c.last.error)} {time(c.last.time)}
                   </span>
                 )}
               </small>
@@ -426,7 +427,7 @@ export function NotifyPanel({ api }: { api: API }) {
                 setProblem("");
                 try {
                   const r = await api<{ ok: boolean; error?: string }>(`/api/v1/notify/channels/${c.id}/test`, { method: "POST", body: "{}" });
-                  if (!r.ok) setProblem(`「${c.name}」发送失败：${r.error}`);
+                  if (!r.ok) setProblem(tr("「{0}」发送失败：{1}", "Could not send to “{0}”: {1}", c.name, r.error));
                 } catch (e) {
                   setProblem((e as Error).message);
                 } finally {
@@ -435,10 +436,10 @@ export function NotifyPanel({ api }: { api: API }) {
                 }
               }}
             >
-              {testing === c.id ? "发送中…" : "发一条测试"}
+              {testing === c.id ? tr("发送中…", "Sending…") : tr("发一条测试", "Send test")}
             </button>
             <button className="btn subtle" type="button" onClick={() => setEditing(c)}>
-              编辑
+              {tr("编辑", "Edit")}
             </button>
             <button
               className="btn subtle"
@@ -448,13 +449,13 @@ export function NotifyPanel({ api }: { api: API }) {
                 bump();
               }}
             >
-              删除
+              {tr("删除", "Delete")}
             </button>
           </div>
         ))}
         {channels.length > 0 && (
           <label>
-            什么时候通知
+            {tr("什么时候通知", "When to notify")}
             <select
               value={data?.level || "danger"}
               onChange={async (e) => {
@@ -462,8 +463,8 @@ export function NotifyPanel({ api }: { api: API }) {
                 bump();
               }}
             >
-              <option value="danger">只在「需要马上看」时通知</option>
-              <option value="attention">「需要马上看」和「需要你确认」都通知</option>
+              <option value="danger">{tr("只在「需要马上看」时通知", "Urgent only")}</option>
+              <option value="attention">{tr("「需要马上看」和「需要你确认」都通知", "Urgent items and decisions")}</option>
             </select>
           </label>
         )}
@@ -473,8 +474,8 @@ export function NotifyPanel({ api }: { api: API }) {
         onOpenChange={(v) => {
           if (!v) setEditing(null);
         }}
-        title={editing === "new" ? "添加通知渠道" : "编辑通知渠道"}
-        description="消息只包含事情的标题、说明和建议，不包含令牌或密钥。"
+        title={editing === "new" ? tr("添加通知渠道", "Add channel") : tr("编辑通知渠道", "Edit notification channel")}
+        description={tr("消息只包含事情的标题、说明和建议，不包含令牌或密钥。", "Messages contain a title, description and advice, without tokens or keys.")}
       >
         {editing && (
           <ChannelForm
@@ -505,7 +506,7 @@ export function EmergencyPanel({
 }) {
   const info = summary?.emergency;
   return (
-    <Panel title="AI 紧急停止服务" className="spaced">
+    <Panel title={tr("AI 紧急停止服务", "AI emergency service stop")} className="spaced">
       <div className="panel-body form-stack">
         <label className="check">
           <input
@@ -515,18 +516,18 @@ export function EmergencyPanel({
             onChange={(e) => onChange(e.target.checked)}
           />
           <span>
-            允许 AI 在出现入侵证据且存在严重风险时，不等我确认就停止相关服务
+            {tr("允许 AI 在出现入侵证据且存在严重风险时，不等我确认就停止相关服务", "Allow AI to stop the affected service without waiting for confirmation when intrusion evidence and severe risk coincide")}
           </span>
         </label>
-        <p className="help">此权限独立于 AI 自主处置和规则封禁。暂停自主处置不会关闭紧急停服，停服会中断该服务的正常访问。</p>
-        {snapshotAt && <p className="help">助手状态与规则来自{snapshotAt === "unknown" ? "时间未知的旧快照" : ` ${time(snapshotAt)} 的快照`}；开关读取当前配置，提交前重新预览。</p>}
+        <p className="help">{tr("此权限独立于 AI 自主处置和规则封禁。暂停自主处置不会关闭紧急停服，停服会中断该服务的正常访问。", "This permission is independent of autonomous actions and rule blocking. Pausing autonomy leaves emergency stops enabled. Stopping a service interrupts access.")}</p>
+        {snapshotAt && <p className="help">{tr("助手状态与规则来自", "Helper status and rules from ")}{snapshotAt === "unknown" ? tr("时间未知的旧快照", "a snapshot of unknown age") : tr(" {0} 的快照", "snapshot at {0}", time(snapshotAt))}{tr("；开关读取当前配置，提交前重新预览。", ". The switch reflects current settings. Preview again before submission.")}</p>}
         {info && !info.available && (
           <p className="notify-bad">
-            {snapshotAt ? "旧快照中的停服务助手不可用，当前状态待核对；请以提交前的配置预览为准。" : "停服务助手还没有安装，这个开关暂时不能打开。用新版安装包重新安装一次即可（sudo bash install.sh）。"}
+            {snapshotAt ? tr("旧快照中的停服务助手不可用，当前状态待核对；请以提交前的配置预览为准。", "The stop helper was unavailable in the previous snapshot. Verify it in the current preview.") : tr("停服务助手还没有安装，这个开关暂时不能打开。用新版安装包重新安装一次即可（sudo bash install.sh）。", "The service-stop helper is missing. Reinstall from a verified updated package before enabling this setting.")}
           </p>
         )}
         <div>
-          <p className="help">开启后的规则（写在程序里，AI 不能改变）：</p>
+          <p className="help">{tr("开启后的规则（写在程序里，AI 不能改变）：", "Rules after activation (fixed in the program):")}</p>
           <ul className="rule-list">
             {(info?.rules || []).map((r) => (
               <li key={r}>{r}</li>
@@ -534,7 +535,7 @@ export function EmergencyPanel({
           </ul>
         </div>
         <p className="help">
-          关闭时，AI 只会在对话里建议「停止服务」，要你预览影响并确认后才执行。
+          {tr("关闭时，AI 只会在对话里建议「停止服务」，要你预览影响并确认后才执行。", "When disabled, AI can only recommend a stop. An administrator must preview and confirm it.")}
         </p>
       </div>
     </Panel>

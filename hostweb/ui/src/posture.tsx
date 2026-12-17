@@ -1,3 +1,4 @@
+import { tr, labelsForUI } from "./language";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowsClockwiseIcon,
@@ -35,13 +36,13 @@ type Props = {
   act: (a: Partial<ActionRequest>) => void;
 };
 
-const stateWord: Record<PostureCheck["state"], string> = {
-  pass: "通过",
-  fail: "要处理",
-  covered: "临时挡住",
-  accepted: "有意的设置",
-  unknown: "无法判断",
-};
+const stateWord: Record<PostureCheck["state"], string> = labelsForUI(() => ({
+  pass: tr("通过", "Pass"),
+  fail: tr("要处理", "Action required"),
+  covered: tr("临时挡住", "Temporarily restricted"),
+  accepted: tr("有意的设置", "Intentional"),
+  unknown: tr("无法判断", "Unknown"),
+}));
 
 function Commands({ lines }: { lines: string[] }) {
   const [copied, setCopied] = useState(false);
@@ -61,12 +62,12 @@ function Commands({ lines }: { lines: string[] }) {
         }}
       >
         <CopyIcon />
-        {copied ? "已复制" : "复制命令"}
+        {copied ? tr("已复制", "Copied") : tr("复制命令", "Copy command")}
       </button>
       <small>
         {failed
-          ? "复制失败，请手动选择命令文本。"
-          : "命令需要你自己在服务器上运行。东皇钟只检查，不会替你改设置。"}
+          ? tr("复制失败，请手动选择命令文本。", "Copy failed. Select the command manually.")
+          : tr("命令需要你自己在服务器上运行。东皇钟只检查，不会替你改设置。", "Run this command yourself on the server. Donghuang only checks the settings.")}
       </small>
     </div>
   );
@@ -92,22 +93,22 @@ function Finding({
         <p>
           {time(f.accepted)}{" "}
           {f.review_decision === "resolved"
-            ? "管理员人工核验已修复（未经系统独立验证）"
+            ? tr("管理员人工核验已修复（未经系统独立验证）", "Fix verified by an administrator only")
             : f.review_decision === "false_positive"
-              ? "管理员确认误报"
-              : "记为有意的设置"}
+              ? tr("管理员确认误报", "Confirmed false positive by administrator")
+              : tr("记为有意的设置", "Mark intentional")}
           ：{f.accept_reason}
         </p>
         <button className="link-btn" onClick={reopen}>
-          撤回，恢复提醒
+          {tr("撤回，恢复提醒", "Undo and resume alerts")}
         </button>
       </div>
     );
   return (
     <div className="posture-finding">
       <h4>
-        {f.evidence_level === "inferred" && <small>AI 推断 · 待验证</small>}
-        {f.lifecycle === "unreviewed" && <small>本轮未复核</small>}
+        {f.evidence_level === "inferred" && <small>{tr("AI 推断 · 待验证", "AI inference · Unverified")}</small>}
+        {f.lifecycle === "unreviewed" && <small>{tr("本轮未复核", "Not rechecked this round")}</small>}
         {f.title}
         <Pill level={f.severity} />
       </h4>
@@ -115,11 +116,11 @@ function Finding({
       {f.covered && (
         <p className="posture-covered">
           <ShieldCheckIcon size={17} />
-          现在有一条临时的端口限制挡着，外面连不上。限制会到期，请在那之前把设置改掉。
+          {tr("现在有一条临时的端口限制挡着，外面连不上。限制会到期，请在那之前把设置改掉。", "A temporary port restriction blocks external access. Correct the settings before it expires.")}
         </p>
       )}
       <dl>
-        <dt>依据</dt>
+        <dt>{tr("依据", "Evidence")}</dt>
         <dd className="mono">
           {f.evidence}
           {!!f.items?.length && (
@@ -130,10 +131,10 @@ function Finding({
             </ul>
           )}
         </dd>
-        <dt>发现于</dt>
+        <dt>{tr("发现于", "Detected ")}</dt>
         <dd>{time(f.first_seen)}</dd>
       </dl>
-      <h5>怎么改</h5>
+      <h5>{tr("怎么改", "How to fix")}</h5>
       <ol>
         {f.steps.map((s) => (
           <li key={s}>{s}</li>
@@ -153,30 +154,30 @@ function Finding({
               })
             }
           >
-            临时只允许指定地址
+            {tr("临时只允许指定地址", "Temporarily allow selected addresses")}
           </button>
         )}
         <AskButton
           api={api}
           className="btn subtle"
-          label="让 AI 带我改"
-          question={`体检发现「${f.title}」。请一步一步带我改掉，并告诉我每一步怎么确认做对了。`}
+          label={tr("让 AI 带我改", "Guide me with AI")}
+          question={tr("体检发现「{0}」。请一步一步带我改掉，并告诉我每一步怎么确认做对了。", "Security check found “{0}”. Walk me through fixing it and verifying each step.", f.title)}
         />
         {f.check === "ai_assessment" && (
           <>
             <button className="btn subtle" onClick={() => accept("resolved")}>
-              我已核验修复
+              {tr("我已核验修复", "I verified the fix")}
             </button>
             <button
               className="btn subtle"
               onClick={() => accept("false_positive")}
             >
-              确认误报
+              {tr("确认误报", "Confirm false positive")}
             </button>
           </>
         )}
         <button className="btn subtle" onClick={() => accept("intentional")}>
-          这是有意的
+          {tr("这是有意的", "Intentional")}
         </button>
       </div>
     </div>
@@ -221,7 +222,7 @@ function Check({
               {c.title}
               <small>
                 {c.id === "ai_assessment" && c.state === "accepted"
-                  ? "已人工审核"
+                  ? tr("已人工审核", "Manually reviewed")
                   : stateWord[c.state]}
               </small>
             </h3>
@@ -233,7 +234,7 @@ function Check({
               aria-expanded={open}
               onClick={() => setOpen(!open)}
             >
-              {open ? "收起" : `展开 ${c.findings.length} 项`}
+              {open ? tr("收起", "Collapse") : tr("展开 {0} 项", "Expand {0} items", c.findings.length)}
               <CaretDownIcon size={13} />
             </button>
           )}
@@ -316,24 +317,22 @@ function AssessCard({ api, onDone }: { api: API; onDone: () => void }) {
           </span>
           <div className="matter-text">
             <h3>
-              AI 巡检
+              {tr("AI 巡检", "AI inspection")}
               <small>
                 {running
-                  ? "正在进行"
+                  ? tr("正在进行", "In progress")
                   : last
-                    ? `上次 ${time(last.finished)}`
-                    : "还没有做过"}
+                    ? tr("上次 {0}", "Last: {0}", time(last.finished))
+                    : tr("还没有做过", "Never run")}
               </small>
             </h3>
             <p>
-              下面的固定检查只认得事先想到的几类问题。让 AI
-              自己查看配置、进程和端口，并主动请求本机网站，寻找清单之外的问题。网络请求可能触发业务行为；发现中的
-              AI 推断与系统验证分别标注，一般需要几分钟。
+              {tr("下面的固定检查只认得事先想到的几类问题。让 AI 自己查看配置、进程和端口，并主动请求本机网站，寻找清单之外的问题。网络请求可能触发业务行为；发现中的 AI 推断与系统验证分别标注，一般需要几分钟。", "AI can look beyond fixed checks at configuration, processes, ports and local websites. Requests can trigger application behaviour. AI inferences and system verification are labelled separately. Allow several minutes.")}
             </p>
           </div>
           {running ? (
             <button className="btn subtle" onClick={() => call("DELETE")}>
-              停止
+              {tr("停止", "Stop")}
             </button>
           ) : (
             <button
@@ -342,7 +341,7 @@ function AssessCard({ api, onDone }: { api: API; onDone: () => void }) {
               onClick={() => call("POST")}
             >
               <SparkleIcon />
-              {last ? "再巡检一遍" : "让 AI 巡检一遍"}
+              {last ? tr("再巡检一遍", "Inspect again") : tr("让 AI 巡检一遍", "Start AI inspection")}
             </button>
           )}
         </div>
@@ -352,16 +351,15 @@ function AssessCard({ api, onDone }: { api: API; onDone: () => void }) {
             {data && !data.ready && (
               <p className="chat-problem">
                 {data.problem}
-                <a href="#ai">去「AI 模型」页</a>
+                <a href="#ai">{tr("去「AI 模型」页", "Open AI models")}</a>
               </p>
             )}
             {running && (
               <>
                 <p className="assess-state" role="status">
-                  <i className="chat-live" />第 {Math.max(running.rounds, 1)} 轮
-                  · 已查看 {running.lookups} 处
+                  <i className="chat-live" />{tr("第 ", "Page ")}{Math.max(running.rounds, 1)}{tr(" 轮 · 已查看 ", " rounds · Reviewed ")}{running.lookups}{tr(" 处", " targets")}
                   {running.findings.length > 0 &&
-                    ` · 已发现 ${running.findings.length} 个问题`}
+                    tr(" · 已发现 {0} 个问题", "· {0} findings", running.findings.length)}
                   {running.model && <small>{running.model}</small>}
                 </p>
                 <Looked items={running.log.slice(-6)} />
@@ -369,42 +367,42 @@ function AssessCard({ api, onDone }: { api: API; onDone: () => void }) {
             )}
             {!running && attempt && (
               <p className="assess-state warn">
-                上一次巡检没有完成：{attempt.error}
+                {tr("上一次巡检没有完成：", "Last inspection incomplete: ")}{attempt.error}
               </p>
             )}
             {!running && last && (
               <>
                 <p className="assess-state">
-                  {last.model} 用 {last.rounds} 轮查看了 {last.lookups} 处，
+                  {last.model}{tr(" 用 ", "In ")}{last.rounds}{tr(" 轮查看了 ", " rounds, inspected ")}{last.lookups}{tr(" 处，", " targets, ")}
                   {last.findings.length
-                    ? `保留 ${last.findings.length} 条 AI 风险线索，证据等级与未复核状态列在下面`
+                    ? tr("保留 {0} 条 AI 风险线索，证据等级与未复核状态列在下面", "{0} AI signals retained. Evidence quality and review status below", last.findings.length)
                     : last.state === "done" && !last.error
-                      ? "本次查看范围内没有新增发现"
-                      : "巡检未完成，尚不能排除风险"}
+                      ? tr("本次查看范围内没有新增发现", "No new findings in inspected scope")
+                      : tr("巡检未完成，尚不能排除风险", "Inspection incomplete. Risk remains unknown")}
                   {(last.state !== "done" || last.error) &&
-                    `（${last.error || "中途中断"}，结果可能不全；旧发现未复核时继续保留）`}
+                    tr("（{0}，结果可能不全；旧发现未复核时继续保留）", " ({0}, possibly incomplete. Unreviewed prior findings remain)", last.error || tr("中途中断", "Interrupted"))}
                   。
                 </p>
                 {last.summary && (
                   <p className="assess-summary">
-                    <small>模型总结（未独立验证）</small>
+                    <small>{tr("模型总结（未独立验证）", "Model summary (not independently verified)")}</small>
                     <br />
                     {last.summary}
                   </p>
                 )}
                 {!!last.unverified_runtime?.length && (
                   <p className="assess-summary">
-                    待逐项核对：{last.unverified_runtime.join("；")}
+                    {tr("待逐项核对：", "Review individually: ")}{last.unverified_runtime.join("；")}
                   </p>
                 )}
                 {!!last.dropped && (
                   <p className="assess-summary">
-                    另有 {last.dropped} 条说法没有对应的查看记录，没有采用。
+                    {tr("另有 ", "Plus ")}{last.dropped}{tr(" 条说法没有对应的查看记录，没有采用。", " claims omitted for lack of supporting observations.")}
                   </p>
                 )}
                 {last.log.length > 0 && (
                   <details className="assess-all">
-                    <summary>AI 看过的 {last.log.length} 处</summary>
+                    <summary>{tr("AI 看过的 ", "Reviewed by AI")}{last.log.length}{tr(" 处", " targets")}</summary>
                     <Looked items={last.log} />
                   </details>
                 )}
@@ -426,22 +424,22 @@ function AssessmentCoverage({
   items: NonNullable<NonNullable<Assessment["last"]>["coverage"]>;
 }) {
   const words: Record<string, string> = {
-    uninspected: "尚未针对核查",
-    inventoried: "仅列出清单",
-    inspected: "已查看，未等同排除风险",
-    blocked: "核查受阻",
+    uninspected: tr("尚未针对核查", "No targeted review"),
+    inventoried: tr("仅列出清单", "Inventory only"),
+    inspected: tr("已查看，未等同排除风险", "Reviewed, risk still possible"),
+    blocked: tr("核查受阻", "Review blocked"),
   };
   const [limit, setLimit] = useState(20);
   return (
     <details className="assess-all">
       <summary>
-        目标覆盖 · {items.length} 项 ·{" "}
+        {tr("目标覆盖 · ", "Target coverage ·")}{items.length}{tr(" 项 ·", " items ·")}{" "}
         {
           items.filter(
             (x) => x.state === "uninspected" || x.state === "inventoried",
           ).length
         }{" "}
-        项尚未深入核查
+        {tr("项尚未深入核查", " not examined in depth")}
       </summary>
       <ul>
         {items.slice(0, limit).map((x) => (
@@ -455,7 +453,7 @@ function AssessmentCoverage({
       </ul>
       {limit < items.length && (
         <button className="btn subtle" onClick={() => setLimit((x) => x + 20)}>
-          再显示 20 项
+          {tr("再显示 20 项", "Show 20 more")}
         </button>
       )}
     </details>
@@ -517,8 +515,8 @@ export function PosturePage({ api, revision, refresh, act }: Props) {
   return (
     <>
       <PageTitle
-        title="安全体检"
-        subtitle="固定检查看最常被人钻空子的几项设置，AI 巡检去找清单之外的问题。只检查、不改动；每一项都写明看到了什么、怎么改。"
+        title={tr("安全体检", "Security checks")}
+        subtitle={tr("固定检查看最常被人钻空子的几项设置，AI 巡检去找清单之外的问题。只检查、不改动；每一项都写明看到了什么、怎么改。", "Fixed checks cover common configuration risks. AI can investigate further. Findings include observations and remediation advice without editing settings.")}
       >
         <div className="posture-tools">
           <button
@@ -531,7 +529,7 @@ export function PosturePage({ api, revision, refresh, act }: Props) {
             }
           >
             <ArrowsClockwiseIcon />
-            {busy ? "正在检查…" : "重新检查"}
+            {busy ? tr("正在检查…", "Checking…") : tr("重新检查", "Check again")}
           </button>
           <AskButton api={api} />
         </div>
@@ -542,22 +540,22 @@ export function PosturePage({ api, revision, refresh, act }: Props) {
           <strong>
             {failing ? (
               <>
-                <em>{failing}</em> 项要处理
+                <em>{failing}</em>{tr(" 项要处理", " need action")}
               </>
             ) : (
-              "没有需要处理的设置"
+              tr("没有需要处理的设置", "No settings need action")
             )}
           </strong>
           <span>
-            共 {checks.length} 项检查，{passed} 项通过
-            {unknown ? `，${unknown} 项无法判断` : ""}
+            {tr("共 ", "Total ")}{checks.length}{tr(" 项检查，", " checks, ")}{passed}{tr(" 项通过", " passed")}
+            {unknown ? tr("，{0} 项无法判断", ", {0} unknown", unknown) : ""}
             {data.checked_at && !data.checked_at.startsWith("0001")
-              ? ` · ${time(data.checked_at)} 检查`
+              ? tr(" · {0} 检查", "· Checked {0}", time(data.checked_at))
               : ""}
           </span>
         </p>
       )}
-      {!data && !error && <div className="loading">正在读取体检结果…</div>}
+      {!data && !error && <div className="loading">{tr("正在读取体检结果…", "Loading results…")}</div>}
       {data && <AssessCard api={api} onDone={refresh} />}
       <div className="posture-list">
         {sorted.map((c) => (
@@ -576,22 +574,22 @@ export function PosturePage({ api, revision, refresh, act }: Props) {
         ))}
       </div>
       <p className="posture-foot">
-        体检每分钟自动进行一次。它看的是设置，不代表服务器已经被入侵；被攻击的迹象在「待处理」，软件的已知漏洞在「漏洞」。
+        {tr("体检每分钟自动进行一次。它看的是设置，不代表服务器已经被入侵；被攻击的迹象在「待处理」，软件的已知漏洞在「漏洞」。", "Settings are checked every minute. A finding does not establish compromise. See Inbox for intrusion signals and Vulnerabilities for known software issues.")}
       </p>
       <Modal
         open={!!accepting}
         onOpenChange={(v) => !v && setAccepting(undefined)}
         title={
           decision === "resolved"
-            ? "记录人工核验结果"
+            ? tr("记录人工核验结果", "Record manual verification")
             : decision === "false_positive"
-              ? "确认这条线索是误报"
-              : "这是有意的设置"
+              ? tr("确认这条线索是误报", "Confirm false positive")
+              : tr("这是有意的设置", "Intentional setting")
         }
         description={
           decision === "intentional"
-            ? "确认后这一项不再提醒，检查照常进行。之后可以随时撤回。"
-            : "只记录你的人工核验结论，保留原始证据，不计作系统独立验证。当前证据改变后会重新提醒。"
+            ? tr("确认后这一项不再提醒，检查照常进行。之后可以随时撤回。", "Alerts stop after confirmation while checks continue. Undo at any time.")
+            : tr("只记录你的人工核验结论，保留原始证据，不计作系统独立验证。当前证据改变后会重新提醒。", "Manual review only. Original evidence is retained. Alerts resume when evidence changes.")
         }
       >
         <div className="dialog-body form-stack">
@@ -600,8 +598,8 @@ export function PosturePage({ api, revision, refresh, act }: Props) {
           </p>
           <label>
             {decision === "intentional"
-              ? "为什么这样设置（写给以后的自己和同事）"
-              : "怎样核验、看到了什么结果（至少10个字）"}
+              ? tr("为什么这样设置（写给以后的自己和同事）", "Why this setting is intentional")
+              : tr("怎样核验、看到了什么结果（至少10个字）", "Verification steps and results (at least 10 characters)")}
             <textarea
               value={reason}
               maxLength={100}
@@ -609,8 +607,8 @@ export function PosturePage({ api, revision, refresh, act }: Props) {
               autoFocus
               placeholder={
                 decision === "intentional"
-                  ? "例如：只给内网的报表服务器用，安全组已经限制了来源"
-                  : "填写实际复核步骤、结果和相关记录位置"
+                  ? tr("例如：只给内网的报表服务器用，安全组已经限制了来源", "e.g. Internal reporting server with restricted security group")
+                  : tr("填写实际复核步骤、结果和相关记录位置", "Record steps, outcome and location of evidence")
               }
               onChange={(e) => setReason(e.target.value)}
             />
@@ -621,7 +619,7 @@ export function PosturePage({ api, revision, refresh, act }: Props) {
               className="btn subtle"
               onClick={() => setAccepting(undefined)}
             >
-              取消
+              {tr("取消", "Cancel")}
             </button>
             <button
               className="btn primary"
@@ -639,8 +637,8 @@ export function PosturePage({ api, revision, refresh, act }: Props) {
               }}
             >
               {decision === "intentional"
-                ? "确认，不再提醒"
-                : "确认记录我的核验结论"}
+                ? tr("确认，不再提醒", "Confirm and mute")
+                : tr("确认记录我的核验结论", "Save my assessment")}
             </button>
           </div>
         </div>

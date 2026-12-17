@@ -1,3 +1,4 @@
+import { tr, labelsForUI, locale } from "./language";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   XIcon,
@@ -6,50 +7,50 @@ import {
   ShieldCheckIcon,
 } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
-export const severity: Record<string, string> = {
-  info: "信息",
-  low: "低风险",
-  medium: "中风险",
-  high: "高风险",
-  critical: "严重",
-};
-export const actionNames: Record<string, string> = {
-  resolve_covered: "关联处理已覆盖记录",
-  block: "封禁来源",
-  release: "撤销封禁",
-  allowlist: "加入白名单",
-  false_positive: "标记误报",
-  resolve: "标记已处理",
-  reopen: "重新打开",
-  restrict_port: "限制端口来源",
-  limit_rate: "按来源限速",
-  release_port: "回滚端口限制",
-  stop_service: "停止服务",
-  start_service: "启动服务",
-  quarantine_file: "隔离文件",
-  restore_file: "恢复隔离的文件",
-  kill_process: "结束进程",
-  disable_unit: "禁用自启项",
-  enable_unit: "重新启用自启项",
-  emergency_review: "AI 应急判断",
-  maintenance_window: "开始维护",
-  maintenance_window_end: "结束维护",
-  maintenance_approve: "登记部署维护",
-  maintenance_revoke: "撤销维护登记",
-  bulk_resolve: "批量标记已处理",
-  bulk_false_positive: "批量标记误报",
-  posture_accept: "体检项记为有意",
-  posture_reopen: "体检项恢复提醒",
-  bulk_reopen: "批量重新打开",
-  suppression_create: "创建忽略规则",
-  suppression_revoke: "撤销忽略规则",
-};
-export const reviewNames: Record<string, string> = {
-  open: "待处理",
-  resolved: "已处理",
-  false_positive: "误报",
-  suppressed: "已忽略",
-};
+export const severity: Record<string, string> = labelsForUI(() => ({
+  info: tr("信息", "Info"),
+  low: tr("低风险", "Low"),
+  medium: tr("中风险", "Medium"),
+  high: tr("高风险", "High"),
+  critical: tr("严重", "Critical"),
+}));
+export const actionNames: Record<string, string> = labelsForUI(() => ({
+  resolve_covered: tr("关联处理已覆盖记录", "Resolve covered records"),
+  block: tr("封禁来源", "Block source"),
+  release: tr("撤销封禁", "Lift block"),
+  allowlist: tr("加入白名单", "Add to allowlist"),
+  false_positive: tr("标记误报", "Mark false positive"),
+  resolve: tr("标记已处理", "Mark resolved"),
+  reopen: tr("重新打开", "Reopen"),
+  restrict_port: tr("限制端口来源", "Restrict port access"),
+  limit_rate: tr("按来源限速", "Rate-limit source"),
+  release_port: tr("回滚端口限制", "Remove port restriction"),
+  stop_service: tr("停止服务", "Stop service"),
+  start_service: tr("启动服务", "Start service"),
+  quarantine_file: tr("隔离文件", "Quarantine file"),
+  restore_file: tr("恢复隔离的文件", "Restore quarantined file"),
+  kill_process: tr("结束进程", "Terminate process"),
+  disable_unit: tr("禁用自启项", "Disable startup item"),
+  enable_unit: tr("重新启用自启项", "Re-enable startup item"),
+  emergency_review: tr("AI 应急判断", "AI emergency review"),
+  maintenance_window: tr("开始维护", "Start maintenance"),
+  maintenance_window_end: tr("结束维护", "End maintenance"),
+  maintenance_approve: tr("登记部署维护", "Register deployment"),
+  maintenance_revoke: tr("撤销维护登记", "Revoke maintenance"),
+  bulk_resolve: tr("批量标记已处理", "Resolve selected"),
+  bulk_false_positive: tr("批量标记误报", "Mark selected as false positives"),
+  posture_accept: tr("体检项记为有意", "Accept as intentional"),
+  posture_reopen: tr("体检项恢复提醒", "Resume posture reminders"),
+  bulk_reopen: tr("批量重新打开", "Reopen selected"),
+  suppression_create: tr("创建忽略规则", "Create suppression"),
+  suppression_revoke: tr("撤销忽略规则", "Remove suppression"),
+}));
+export const reviewNames: Record<string, string> = labelsForUI(() => ({
+  open: tr("待处理", "Inbox"),
+  resolved: tr("已处理", "Resolved"),
+  false_positive: tr("误报", "False positive"),
+  suppressed: tr("已忽略", "Suppressed"),
+}));
 // An alert's source is an address, or a marker for something that has none:
 // this host itself, or many addresses acting together.
 export const isAddress = (s?: string) =>
@@ -59,55 +60,55 @@ export const isAddress = (s?: string) =>
   s !== "-" &&
   !s.startsWith("http:");
 export const sourceName = (s?: string) =>
-  s === "local" ? "本机行为" : s === "multiple" ? "多个地址" : s || "—";
-export const kindNames: Record<string, string> = {
-  machine_speed: "账号在以机器的速度执行命令",
-  ssh_spray: "很多地址在同时猜 SSH 密码",
-  ssh_success_after_spray: "轮流猜密码后有人登录成功",
-  lateral_scan: "这台服务器在连接内网多台机器",
-  outbound_probe: "连接了内网机器的管理端口",
-  tunnel_tool: "隧道程序在运行",
-  ssh_forward: "SSH 开了转发端口",
-  ssh_failure: "SSH 密码输错",
-  ssh_success: "SSH 登录成功",
-  ssh_bruteforce: "有人在猜 SSH 密码",
-  port_scan: "有人在扫描端口",
-  network_probe: "网络试探",
-  suspicious_process: "运行中的程序需要核对来源",
-  persistence_new: "新增了开机自启项",
-  persistence_changed: "自启项或登录密钥被修改",
-  persistence_removed: "开机自启项被删除",
-  sudo: "使用了管理员权限",
-  audit_login: "登录记录",
-  audit_login_unknown: "登录记录待核对",
-  audit_exec: "程序运行记录",
-  ssh_success_after_failures: "多次输错后登录成功",
-  maintenance_change: "系统维护操作",
-  package_transaction: "软件安装或升级",
-  web_probe: "有人在试探网站",
-  web_error_burst: "网站错误突然增多",
-  web_blind_probe: "响应长度模式（历史记录）",
-  web_response_pattern: "响应长度反复变化",
-  web_login_failure: "有人连续猜登录密码",
-  web_access: "网站访问",
-  web_shell: "网站程序启动了命令行",
-  assistant_check: "AI 巡检验证时触发",
-  web_script_write: "网站脚本或权限发生变化",
-  web_error_hint: "错误日志线索（不能认定来源）",
-  web_recon: "多次网站请求需要核对",
-  web_honeypot: "访问了诱饵路径",
-  web_upload_script: "上传请求关联到脚本写入",
-  web_exposure_local: "本机可读，外部响应未确认",
-  web_egress: "网站程序主动连接外部",
-  temporary_script: "临时目录里的脚本被运行",
-  audit_record: "系统审计记录",
-  audit_path: "关键文件被改动",
-  service_stopped: "AI 紧急停止了服务",
-};
+  s === "local" ? tr("本机行为", "Host activity") : s === "multiple" ? tr("多个地址", "Multiple addresses") : s || "—";
+export const kindNames: Record<string, string> = labelsForUI(() => ({
+  machine_speed: tr("账号在以机器的速度执行命令", "Commands executed at machine speed"),
+  ssh_spray: tr("很多地址在同时猜 SSH 密码", "Distributed SSH password guessing"),
+  ssh_success_after_spray: tr("轮流猜密码后有人登录成功", "Successful login after distributed attempts"),
+  lateral_scan: tr("这台服务器在连接内网多台机器", "Connections to multiple internal hosts"),
+  outbound_probe: tr("连接了内网机器的管理端口", "Connection to an internal management port"),
+  tunnel_tool: tr("隧道程序在运行", "Tunnel process running"),
+  ssh_forward: tr("SSH 开了转发端口", "SSH forwarding listener"),
+  ssh_failure: tr("SSH 密码输错", "Failed SSH authentication"),
+  ssh_success: tr("SSH 登录成功", "Successful SSH login"),
+  ssh_bruteforce: tr("有人在猜 SSH 密码", "SSH password guessing"),
+  port_scan: tr("有人在扫描端口", "Port scan"),
+  network_probe: tr("网络试探", "Network probe"),
+  suspicious_process: tr("运行中的程序需要核对来源", "Verify the running program’s origin"),
+  persistence_new: tr("新增了开机自启项", "Startup item added"),
+  persistence_changed: tr("自启项或登录密钥被修改", "Startup item or login key modified"),
+  persistence_removed: tr("开机自启项被删除", "Startup item removed"),
+  sudo: tr("使用了管理员权限", "Administrative privileges used"),
+  audit_login: tr("登录记录", "Login record"),
+  audit_login_unknown: tr("登录记录待核对", "Login awaiting review"),
+  audit_exec: tr("程序运行记录", "Process execution"),
+  ssh_success_after_failures: tr("多次输错后登录成功", "Successful login after repeated failures"),
+  maintenance_change: tr("系统维护操作", "System maintenance"),
+  package_transaction: tr("软件安装或升级", "Software installation or upgrade"),
+  web_probe: tr("有人在试探网站", "Web probing"),
+  web_error_burst: tr("网站错误突然增多", "Web errors spiked"),
+  web_blind_probe: tr("响应长度模式（历史记录）", "Response size pattern (historical)"),
+  web_response_pattern: tr("响应长度反复变化", "Fluctuating response sizes"),
+  web_login_failure: tr("有人连续猜登录密码", "Repeated login attempts"),
+  web_access: tr("网站访问", "Web traffic"),
+  web_shell: tr("网站程序启动了命令行", "Shell launched by web application"),
+  assistant_check: tr("AI 巡检验证时触发", "Triggered during AI verification"),
+  web_script_write: tr("网站脚本或权限发生变化", "Web script or permission changed"),
+  web_error_hint: tr("错误日志线索（不能认定来源）", "Error log clue (source unverified)"),
+  web_recon: tr("多次网站请求需要核对", "Review repeated web requests"),
+  web_honeypot: tr("访问了诱饵路径", "Decoy path visited"),
+  web_upload_script: tr("上传请求关联到脚本写入", "Script write linked to upload"),
+  web_exposure_local: tr("本机可读，外部响应未确认", "Locally readable, external response unverified"),
+  web_egress: tr("网站程序主动连接外部", "Outbound connection from web application"),
+  temporary_script: tr("临时目录里的脚本被运行", "Script run from temporary directory"),
+  audit_record: tr("系统审计记录", "System audit record"),
+  audit_path: tr("关键文件被改动", "Critical file changed"),
+  service_stopped: tr("AI 紧急停止了服务", "Emergency service stop by AI"),
+}));
 export const time = (s?: string) =>
   !s || s.startsWith("0001")
     ? "—"
-    : new Date(s).toLocaleString("zh-CN", {
+    : new Date(s).toLocaleString(locale(), {
         month: "2-digit",
         day: "2-digit",
         hour: "2-digit",
@@ -211,8 +212,8 @@ export function Pager({
   return (
     <div className="pager">
       <span>
-        共 {total.toLocaleString()} 条 · 第 {page} /{" "}
-        {Math.max(1, Math.ceil(total / limit))} 页
+        {tr("共 ", "Total ")}{total.toLocaleString()}{tr(" 条 · 第 ", " records · Page ")}{page} /{" "}
+        {Math.max(1, Math.ceil(total / limit))}{tr(" 页", " ")}
       </span>
       <div>
         <button
@@ -220,14 +221,14 @@ export function Pager({
           disabled={page <= 1}
           onClick={() => onPage(page - 1)}
         >
-          上一页
+          {tr("上一页", "Previous")}
         </button>
         <button
           className="btn subtle"
           disabled={page * limit >= total}
           onClick={() => onPage(page + 1)}
         >
-          下一页
+          {tr("下一页", "Next")}
         </button>
       </div>
     </div>
@@ -262,7 +263,7 @@ export function Modal({
               <Dialog.Title>{title}</Dialog.Title>
               <Dialog.Description>{description}</Dialog.Description>
             </div>
-            <Dialog.Close className="icon-btn" aria-label="关闭">
+            <Dialog.Close className="icon-btn" aria-label={tr("关闭", "Off")}>
               <XIcon size={22} />
             </Dialog.Close>
           </div>
@@ -293,7 +294,7 @@ export function Countdown({ expires, now }: { expires: string; now: number }) {
   );
   return (
     <span className="mono">
-      {seconds ? `${Math.floor(seconds / 60)}分 ${seconds % 60}秒` : "已到期"}
+      {seconds ? tr("{0}分 {1}秒", "{0}m {1}s", Math.floor(seconds / 60), seconds % 60) : tr("已到期", "Expired")}
     </span>
   );
 }
