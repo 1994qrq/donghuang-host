@@ -27,6 +27,8 @@ sha256sum dist/donghuang-host-linux-*.tar.gz
 
 确认工作区干净，ELF 的 `vcs.revision` 与目标提交一致，`vcs.modified=false`。对比两次构建的归档摘要。交叉编译不等于原生运行验收。摘要相同只能证明内容一致。签名发行请按[离线验签步骤](../deploy/linux/README.zh-CN.md#离线核验正式包)核对来源。
 
+开发控制台请使用 `main` 的依赖锁文件（Vite 8.3.7 或更新的已修复版本）。请勿将 v0.2.0 源码标签中的开发服务器暴露到网络。正式安装由 Go 服务提供预编译静态文件，不启动 Vite 开发服务器。
+
 ## 控制台和许可清单
 
 仓库追踪 `hostweb/dist` 中已生成的控制台。重新生成时，使用 Node.js 22.12+ 和 npm，在 `hostweb/ui` 下执行 `npm ci`、`npm run build`，核对输出与清单。更新模块或字体后，下载依赖，在根目录执行 `python3 -B scripts/notices.py --refresh`。先审阅差异再打包。前端构建工具不随 Linux 包分发。

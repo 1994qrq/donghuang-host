@@ -27,6 +27,8 @@ sha256sum dist/donghuang-host-linux-*.tar.gz
 
 Confirm that Git status is empty and the ELF metadata reports the intended `vcs.revision` and `vcs.modified=false`. Compare archive digests across builds. Cross-compilation does not establish native acceptance. A matching checksum proves equality, not authorship. Use [release verification](../deploy/linux/README.md#verify-a-signed-release-offline) for signed releases.
 
+For console development, use the current `main` lockfile (Vite 8.3.7 or a newer patched release). Do not expose a development server from the v0.2.0 source tag. The installed Go service serves prebuilt assets without a Vite server.
+
 ## Console and license inventory
 
 The prebuilt console is tracked in `hostweb/dist`. To regenerate it, use Node.js 22.12+ and npm, then run `npm ci` and `npm run build` in `hostweb/ui`. Inspect the output and manifests. After changing modules or fonts, download dependencies and run `python3 -B scripts/notices.py --refresh` at the root. Review all differences before packaging. Frontend build tools are not part of the Linux distribution.

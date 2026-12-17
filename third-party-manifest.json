@@ -43,8 +43,8 @@
   "inputs": {
     "go.mod": "85d5c4ab7ece60ae89a60db4bd84ac041c9515ea897087ff332d4fa496219a88",
     "go.sum": "222d9e47371be47af92fe2b41780c9319b393203552c1abc6e5476d1420cda1f",
-    "hostweb/ui/package-lock.json": "11da8ac1ac14df3b2547bce2f9dcfcac55b86cee3c43b4cd5d94fb0d836ee852",
-    "hostweb/ui/package.json": "56bebb242fc1bab35147dca8a5f4fd8d719ab5674e58105ae64c710e45d0b52c",
+    "hostweb/ui/package-lock.json": "1b266f07b7a7346b72f587dff7f36145dbe00c601968c77bdaa514df86c32560",
+    "hostweb/ui/package.json": "693ff9cc82e402653f35cede5cd1ec1253c1c77714b1744172872c2e117e418f",
     "licenses/react-remove-scroll-bar-2.3.8.txt": "4ea758741677483e4d86efc5a0b08cf57db489cdcc3872e60b11896cb0116784"
   },
   "node": {
