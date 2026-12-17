@@ -8,7 +8,6 @@ import pwd
 import re
 import secrets
 import stat
-import subprocess
 import sys
 import time
 
@@ -18,15 +17,8 @@ MODE = 'host_all_in'
 RUN_AS = 'donghuang-repair'
 VERIFY_AS = 'donghuang-verify'
 MACHINE_ID = Path('/etc/machine-id')
-DECLARATION_VERSION = 'host-all-in-v2'
-LEGACY_DECLARATION = ('授权东皇钟对本机当前及以后发现的业务持续自主调查和处置，包括文件修复、'
-               '已安装软件包维护升级、网络限制、服务与进程处置、文件隔离和自启管理。'
-               '每次由执行器重新核对目标、权限、资源、备份和验证条件，不再逐文件询问。'
-               '保护管理通道、身份凭据、防护程序、审计及备份。未提供执行器的能力不会执行。'
-               '文件与规则仅在回执允许时恢复；终止进程、软件升级和外部状态不承诺通用撤销。'
-               '暂停或撤销阻止后续步骤，已开始的有限步骤继续验证、记录或补偿。'
-               '网络动作由可信 Go Agent 执行；直接在 root 命令行撤销时，网络授权视图最多有约10秒传播窗口。')
-DECLARATION = ('授权东皇钟持续调查本机当前及新增业务；自主文件改写、撤销防护、恢复服务、隔离文件与结束进程均须管理员逐次确认。'
+DECLARATION_VERSION = 'host-all-in-v3'
+DECLARATION = ('授权东皇钟持续调查本机当前及新增业务；自主文件改写、撤销防护、恢复或重启服务、停止或恢复容器、隔离文件与结束进程均须管理员逐次确认。'
                '自主路径可依据原生新增证据短时封禁攻击来源，以及执行通过官方源、已安装版本和事务核验的类型化包升级。'
                '整机授权仅由 root 交互终端安装；控制台令牌和模型输出不能授予新 root 命令权限。'
                '已有明确授权的紧急停服通道保持独立入侵证据和严重风险门槛。'
@@ -113,9 +105,8 @@ def validate_policy(helper, policy):
     if policy.get('host_id') != host_id() or policy.get('include_future_assets') is not True:
         raise ValueError('整机授权不属于当前主机或未声明动态资产范围')
     current=policy.get('declaration_version')==DECLARATION_VERSION and policy.get('declaration_sha256')==declaration()['sha256']
-    legacy=policy.get('declaration_version')=='host-all-in-v1' and policy.get('declaration_sha256')==hashlib.sha256(LEGACY_DECLARATION.encode()).hexdigest()
-    if not (current or legacy):
-        raise ValueError('整机授权声明版本不匹配，请核对后重新授权')
+    if not current:
+        raise ValueError('整机授权声明已失效，请由 root 在交互终端重新核对并授权')
     if policy.get('ttl_mode') == 'until_revoked':
         if policy.get('expires_at') is not None: raise ValueError('直到撤销模式不接受截止时间')
     elif policy.get('ttl_mode') != 'days' or type(policy.get('expires_at')) not in (int,float) or policy['expires_at'] <= time.time():
@@ -200,24 +191,8 @@ def capabilities(helper):
             for key,label,recovery in specs]
     rows.insert(1,dict(id='package_upgrade',label='已安装包维护升级',executor='root_helper',recovery='保留配置及版本证据，不承诺降级',**package))
     for row in rows:
-        if row['id'] in ('file_repair','release','release_port','start_service','enable_unit','restore_file','quarantine_file','kill_process','restrict_port','limit_rate','stop_service','disable_unit'):
-            row.update(available=False,requires_owner=True,reason='自主路径仅提出建议；此动作须由管理员逐次确认，整机授权不能代替确认')
-    restart=next(row for row in rows if row['id']=='service_restart')
-    if not Path('/run/systemd/system').is_dir():restart.update(available=False,reason='当前环境没有systemd服务管理器')
-    service_ids={'stop_service','start_service','quarantine_file','restore_file','kill_process','disable_unit','enable_unit'}
-    try:
-        marker=repair_policy.secure_read(Path('/run/donghuang-service-control.json'),limit=256<<10)
-        if marker.get('autonomous_authorization_version')!=1:raise ValueError('自主服务助手尚未发布新版能力')
-    except Exception as error:
-        for row in rows:
-            if row['id'] in service_ids:row.update(available=False,reason=str(error)[:300])
-    container=next(row for row in rows if row['id']=='container_stop')
-    try:
-        import repair_container
-        trusted_program(helper,repair_container.DOCKER)
-        info=Path(repair_container.SOCKET).stat()
-        if not stat.S_ISSOCK(info.st_mode) or info.st_uid!=0:raise ValueError('本地Docker socket不可信')
-    except Exception as error:container.update(available=False,reason=str(error)[:300])
+        if row['id'] in ('container_stop','service_restart','file_repair','release','release_port','start_service','enable_unit','restore_file','quarantine_file','kill_process','restrict_port','limit_rate','stop_service','disable_unit'):
+            row.update(available=False,executor="none",requires_owner=True,reason='自主路径仅提出建议；此动作须由管理员逐次确认，整机授权不能代替确认')
     for key,label in [('virtual_patch','整机虚拟补丁'),('egress_isolation','按服务断外连'),('database_migration','数据库迁移'),('orchestrator_update','编排器更新')]:
         rows.append({'id':key,'label':label,'available':False,'reason':'当前没有已接通的执行器','recovery':'不可用','executor':'unavailable'})
     return rows
@@ -291,6 +266,9 @@ def bind_plan(helper, plan, request, job):
     import repair_authority as authority
     require_admission(helper)
     if (job/'bound-plan.json').exists(): raise ValueError('作业已经绑定，不重新绑定或重放')
+    # Reject mixed plans before any target inspection or package dispatch.
+    if plan.get('restart_units') or plan.get('container_action') is not None:
+        raise ValueError('needs_owner: 整机自主模式禁止重启服务、停止或恢复容器，须管理员逐次确认')
     workspace=Path('/')
     if plan.get('changes'):
         # A host grant has no root-enrolled business workspace. File repair is
@@ -305,22 +283,10 @@ def bind_plan(helper, plan, request, job):
     if plan.get('package_action'):
         import repair_packages
         return repair_packages.bind(helper,plan,request,job)
-    if plan.get('container_action'):
-        if plan['container_action'].get('operation')!='stop':raise ValueError('容器恢复须使用原回执确认')
-        import repair_container
-        facts=repair_container.inspect(helper,plan)
-        if not authority.container_allowed(facts['container_before']):raise ValueError('不能自主停止管理、备份或数据库容器')
-        binding={'version':1,'kind':'container','plan_sha256':request['plan_sha256'],'policy_sha256':request['policy_sha256'],
-                 'authority_generation':request['authority_generation'],'control_revision':request['control_revision'],
-                 'target':facts['container_before'],'inventory_hash':facts['inventory_hash']}
-        helper.atomic(job/'bound-plan.json',binding)
-        return dict(plan),{'id':'host','verify_as':VERIFY_AS,'run_as':RUN_AS,'pinned_inputs':{}},binding
     if plan.get('restore_backup_id'):raise ValueError('历史文件恢复须使用原回执确认；本次失败补偿由执行器完成')
     helper.verifier_launch_preflight(VERIFY_AS)
     changes=plan.get('changes') or []
-    units=plan.get('restart_units') or []
-    if not isinstance(changes,list) or len(changes)>100 or not changes and not units:raise ValueError('整机计划需要明确变更文件或业务重启服务')
-    if not isinstance(units,list) or len(units)>10:raise ValueError('本次重启服务超过预算')
+    if not isinstance(changes,list) or not 1<=len(changes)<=100:raise ValueError('整机计划需要明确变更文件')
     mutable=[]; identities=[];attributes_bytes=0
     for change in changes:
         path=helper.checked_path(change['path']);helper.protected_path(path)
@@ -331,12 +297,7 @@ def bind_plan(helper, plan, request, job):
         if not helper.HASH.fullmatch(change.get('before_sha256','')):raise ValueError('变更缺少原文件哈希')
         helper.replacement(change)
         mutable.append(str(path));identities.append({'path':str(path),'identity':list(helper.file_identity(before)),'sha256':sha,'xattrs':attrs})
-    states=helper.unit_identities(units,Path('/'))
-    # Share the installed service helper's complete management protection list.
-    import importlib.util
-    spec=importlib.util.spec_from_file_location('donghuang_host_service_rules',Path(__file__).with_name('service-control.py'))
-    service_rules=importlib.util.module_from_spec(spec);spec.loader.exec_module(service_rules)
-    if any(service_rules.protected(s['Id']) for s in states):raise ValueError('不能重启管理、审计或防护服务')
+    states=[]
     observed=observed_executables() if any(_kind(Path(p)) in ('python_ast','node_syntax','php_lint','nginx_config','apache_config') for p in mutable) else []
     health=[{'kind':'systemd','unit':s['Id'],'timeout_seconds':5} for s in states if s.get('ActiveState')=='active']
     pins={}; validators=[]; health_commands=[]; snapshots={}; coverage=[]
@@ -378,68 +339,13 @@ def bind_plan(helper, plan, request, job):
     scope={'id':'host','workspace':str(workspace),'edit_paths':mutable,'backup_paths':mutable,'run_as':RUN_AS,'verify_as':VERIFY_AS,
            'validators':validators,'health_checks':health_commands,'pinned_inputs':pins,'native_syntax_paths':mutable,
            'native_syntax_only':False,'snapshot_sources':snapshots,'verification_coverage':coverage}
-    binding={'version':1,'kind':'files' if changes else 'service_restart','plan_sha256':request['plan_sha256'],'policy_sha256':request['policy_sha256'],
+    binding={'version':1,'kind':'files','plan_sha256':request['plan_sha256'],'policy_sha256':request['policy_sha256'],
              'authority_generation':request['authority_generation'],'control_revision':request['control_revision'],
              'files':identities,'unit_states':states,'effective_plan':effective,'scope':scope,
              'verification_coverage':coverage,'bound_at':time.time()}
     if len(repair_policy.canonical(binding))>4<<20:raise ValueError('root绑定计划超过4MiB，请拆分计划')
     helper.atomic(job/'bound-plan.json',binding)
     return effective,scope,binding
-
-
-def inspect_restart(helper,plan,binding):
-    current=helper.unit_identities(plan['restart_units'],Path('/'))
-    if current!=binding['unit_states']:raise ValueError('重启目标实例在绑定后变化')
-    if any(row.get('ActiveState')!='active' for row in current):raise ValueError('仅重启已运行且有业务基线的服务')
-    return {'allowed':True,'inventory_hash':hashlib.sha256(repair_policy.canonical(binding)).hexdigest(),
-            'backup_bytes':0,'files':{},'backup_kind':'service_state_only','unit_states':current}
-
-
-def execute_restart(helper,plan,job,expected,authorization):
-    authorization.guard();facts=inspect_restart(helper,plan,authorization.binding)
-    if facts['inventory_hash']!=expected:raise ValueError('服务重启绑定不一致')
-    scope=authorization.scope
-    hashes=dict(scope['pinned_inputs']);exe=trusted_program(helper,'/usr/bin/systemctl')
-    hashes['/usr/bin/systemctl']=helper.digest(Path(exe))
-    for command in scope['health_checks']:
-        for path,digest in scope['pinned_inputs'].items():
-            if helper.digest(Path(path))!=digest:raise ValueError('独立健康检查器发生变化')
-        helper.run_command(command,Path(command['cwd']),run_as=scope['verify_as'])
-    directory=helper.BACKUPS/job.name;directory.mkdir(parents=True,mode=0o700,exist_ok=False)
-    helper.atomic(directory/'manifest.json',{'kind':'service_state_only','units':facts['unit_states'],'files':[],
-        'full_runtime_rollback':False})
-    result={'state':'running','phase':'restart','backup_kind':'service_state_only','backup_id':job.name,
-            'backup_verified':True,'files_backed_up':False,'restarted_units':[],'verified':False,
-            'recovery_available':False,'mutation_started':False,'mode':MODE,'bound_plan_sha256':authorization.binding_sha}
-    try:
-        for unit in plan['restart_units']:
-            authorization.guard()
-            for path,digest in scope['pinned_inputs'].items():
-                if helper.digest(Path(path))!=digest:raise ValueError('重启前独立健康检查器发生变化')
-            result['mutation_started']=True
-            result['restarted_units'].append(unit);helper.atomic(job/'receipt.json',result)
-            helper.restart_service(unit,Path('/'),hashes,authorization.guard,True)
-        deadline=time.monotonic()+60
-        while True:
-            try:
-                for command in scope['health_checks']:
-                    for path,digest in scope['pinned_inputs'].items():
-                        if helper.digest(Path(path))!=digest:raise ValueError('独立健康检查器发生变化')
-                    helper.run_command(command,Path(command['cwd']),run_as=scope['verify_as'])
-                after=helper.unit_identities(plan['restart_units'],Path('/'))
-                for old,new in zip(facts['unit_states'],after):
-                    if old.get('InvocationID')==new.get('InvocationID') and old.get('ExecMainStartTimestampMonotonic')==new.get('ExecMainStartTimestampMonotonic'):
-                        raise ValueError('尚未观测到新的服务运行实例')
-                break
-            except Exception:
-                if time.monotonic()>=deadline:raise
-                time.sleep(2)
-        result.update(state='succeeded',phase='verified',verified=True,result_known=True,effect='service_health_verified',
-                      detail='服务已重启且独立存活检查通过；仅记录原服务状态，不代表可还原进程或漏洞已修复')
-    except Exception as error:
-        result.update(state='failed',verified=False,result_known=not result['restarted_units'],
-                      effect='unknown' if result['mutation_started'] else 'not_started',detail=str(error)[:500])
-    return result
 
 
 def prepare_snapshots(helper, command, scope):

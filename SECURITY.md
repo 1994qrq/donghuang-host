@@ -41,10 +41,10 @@ The optional `http_get` tool is off by default. Only an administrator should reg
 | Observation | Collect, correlate and report | Blocking is off on a fresh installation. |
 | Deterministic blocking | When enabled, apply source rules subject to the allowlist and expiry. No model required. | Verify shared egress, proxies and management access first. |
 | Scoped grant | Only registered targets and authorized plans | Review directories, allowed actions and recovery limits. |
-| Host-wide autonomy | Evidence-based temporary blocks; constrained plans for installed packages, business service restarts or stopping local containers | File rewrites, lifting restrictions, restoration, quarantine, process termination, port restrictions and routine service stops require owner judgment. |
+| Host-wide autonomy | Evidence-based temporary blocks; constrained plans for upgrades of installed packages | Service restarts, container actions, file rewrites, lifting restrictions, restoration, quarantine, process termination, port restrictions and routine service stops require owner judgment. |
 | Emergency stop | Separate switch; requires signs of intrusion, severe risk, service protection checks, quota and model review | Pausing autonomy does not turn this off. |
 
-Host-wide grants and grants containing root commands require review in a trusted interactive root terminal. Older grants can remain effective after an upgrade. [Review and revoke](deploy/linux/README.md#review-and-revoke-grants) anything no longer needed. Pausing does not retract accepted work. Package updates, restarts and container stops can interrupt service. Restoring files cannot reverse all database changes or external effects.
+Host-wide grants and grants containing root commands require review in a trusted interactive root terminal. v0.2.1 requires host-wide declaration v3. Earlier host-wide grants stop working until reviewed and reissued from a root terminal. Separately enrolled scoped permissions can remain effective. [Review and revoke](deploy/linux/README.md#review-and-revoke-grants) anything no longer needed. Pausing does not retract accepted work. Package updates, restarts and container stops can interrupt service. Restoring files cannot reverse all database changes or external effects.
 
 The default budget is 300 background model requests per UTC day, plus 30 reserved for high risk. It counts retries, fallback providers and background availability checks. Manual conversations, settings tests and advisory classification are separate. A request quota is not a spending cap.
 

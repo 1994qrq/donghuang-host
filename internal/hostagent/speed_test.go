@@ -113,7 +113,7 @@ func TestAProgramDrivingALoginIsReported(t *testing.T) {
 	told := p.alerts("machine_speed")
 	// The alert carries the address the account last logged in from, so the
 	// owner can block it from the alert.
-	if len(told) != 1 || told[0].Severity != "medium" || told[0].Source != "8.8.4.4" || !strings.Contains(told[0].Summary, "账号 devuser") {
+	if len(told) != 1 || told[0].Severity != "medium" || told[0].Source != "240.0.0.142" || !strings.Contains(told[0].Summary, "账号 devuser") {
 		t.Fatalf("reported two minutes in: %+v", p.state.Alerts)
 	}
 	var ev Event
@@ -122,7 +122,7 @@ func TestAProgramDrivingALoginIsReported(t *testing.T) {
 			ev = e
 		}
 	}
-	for _, want := range []string{"60 秒在启动新命令", "共 60 条", "curl ×15", "不是在交互终端里输入的", "8.8.4.4（密钥登录）", "没有保存命令内容"} {
+	for _, want := range []string{"60 秒在启动新命令", "共 60 条", "curl ×15", "不是在交互终端里输入的", "240.0.0.142（密钥登录）", "没有保存命令内容"} {
 		if !strings.Contains(ev.Detail, want) {
 			t.Errorf("detail lacks %q: %s", want, ev.Detail)
 		}
@@ -149,18 +149,18 @@ func TestAProgramDrivingALoginIsReported(t *testing.T) {
 func TestMachineSpeedFromAGuessedPasswordIsSerious(t *testing.T) {
 	p := newPaceRun(t)
 	start := time.Now().Add(-10 * time.Minute)
-	p.state.Events = append(p.state.Events, Event{ID: "login", Kind: "ssh_success", Source: "45.9.148.3", User: "devuser", Auth: "password", Time: start.Add(-time.Minute)})
-	p.state.Sensors.Logins = map[string]LoginRecord{"45.9.148.3": {User: "devuser", First: start.Add(-time.Minute), Last: start.Add(-time.Minute), Count: 1, Method: "password"}}
+	p.state.Events = append(p.state.Events, Event{ID: "login", Kind: "ssh_success", Source: "240.0.0.139", User: "devuser", Auth: "password", Time: start.Add(-time.Minute)})
+	p.state.Sensors.Logins = map[string]LoginRecord{"240.0.0.139": {User: "devuser", First: start.Add(-time.Minute), Last: start.Add(-time.Minute), Count: 1, Method: "password"}}
 	for i := 0; i < 60; i++ {
 		p.run("1000", start.Add(time.Duration(i)*2*time.Second), chainOf("/usr/bin/wget", "/usr/sbin/sshd", "/usr/sbin/sshd"), 1)
 	}
 	told := p.alerts("machine_speed")
-	if len(told) != 1 || told[0].Severity != "high" || told[0].Source != "45.9.148.3" {
+	if len(told) != 1 || told[0].Severity != "high" || told[0].Source != "240.0.0.139" {
 		t.Fatalf("%+v", p.state.Alerts)
 	}
 	// A management source is named in the detail but never offered for blocking.
 	m := newPaceRun(t)
-	m.a.config.ManagementAllowlist = []string{"8.8.4.4/32"}
+	m.a.config.ManagementAllowlist = []string{"240.0.0.142/32"}
 	for i := 0; i < 60; i++ {
 		m.run("1000", start.Add(time.Duration(i)*2*time.Second), chainOf("/usr/bin/wget", "/usr/sbin/sshd", "/usr/sbin/sshd"), 1)
 	}
@@ -169,7 +169,7 @@ func TestMachineSpeedFromAGuessedPasswordIsSerious(t *testing.T) {
 	}
 	told = p.alerts("machine_speed")
 	detail := p.state.Events[len(p.state.Events)-1].Detail
-	if !strings.Contains(detail, "45.9.148.3（密码登录，这个地址是最近 24 小时内才第一次登录的）") {
+	if !strings.Contains(detail, "240.0.0.139（密码登录，这个地址是最近 24 小时内才第一次登录的）") {
 		t.Fatal(detail)
 	}
 	p.a.state = p.state
@@ -207,7 +207,7 @@ func TestManyAddressesGuessingTogetherAreOneMatter(t *testing.T) {
 	// Six addresses, four tries each.
 	for round := 0; round < 4; round++ {
 		for s := 1; s <= 6; s++ {
-			fail(fmt.Sprintf("45.9.148.%d", s), "root")
+			fail(fmt.Sprintf("203.0.113.%d", s), "root")
 		}
 	}
 	if len(told) != 1 || told[0].Kind != "ssh_spray" || told[0].Source != "multiple" || told[0].Severity != "medium" || !strings.Contains(told[0].Summary, "6 个地址") || !strings.Contains(told[0].Summary, "20 次") || len(told[0].Evidence) != 20 {
@@ -218,17 +218,17 @@ func TestManyAddressesGuessingTogetherAreOneMatter(t *testing.T) {
 		n++
 		return d.Spray(Event{ID: fmt.Sprint("s", n), Kind: "ssh_success", Source: source, User: user, Auth: auth, Time: now}, now, established)
 	}
-	if login("8.8.4.4", "root", "password", true) != nil {
+	if login("240.0.0.142", "root", "password", true) != nil {
 		t.Fatal("the owner logging in from a known address is not a guessed password")
 	}
-	if login("45.9.148.200", "root", "publickey", false) != nil {
+	if login("240.0.0.148", "root", "publickey", false) != nil {
 		t.Fatal("a key cannot be guessed")
 	}
-	if login("45.9.148.200", "deploy", "password", false) != nil {
+	if login("240.0.0.148", "deploy", "password", false) != nil {
 		t.Fatal("nobody was guessing that account")
 	}
-	alert := login("45.9.148.200", "root", "password", false)
-	if alert == nil || alert.Kind != "ssh_success_after_spray" || alert.Source != "45.9.148.200" || alert.Severity != "high" || alert.Evidence[len(alert.Evidence)-1] != fmt.Sprint("s", n) || !strings.Contains(alert.Summary, "账号 root") {
+	alert := login("240.0.0.148", "root", "password", false)
+	if alert == nil || alert.Kind != "ssh_success_after_spray" || alert.Source != "240.0.0.148" || alert.Severity != "high" || alert.Evidence[len(alert.Evidence)-1] != fmt.Sprint("s", n) || !strings.Contains(alert.Summary, "账号 root") {
 		t.Fatalf("%+v", alert)
 	}
 }
@@ -242,7 +242,7 @@ func TestThisHostSweepingTheInternalNetworkIsReported(t *testing.T) {
 	a, _ := lookupAgent(t)
 	now := time.Now()
 	for i, line := range [][]byte{
-		outboundLine(1, now, "8.8.8.8", 22), // not an internal machine
+		outboundLine(1, now, "240.0.0.8", 22), // not an internal machine
 		journalLine(2, now, "DH-OUT IN= OUT=ens33 SRC=192.168.200.128 DST=10.0.0.9 PROTO=TCP SPT=1 DPT=22 UID=0", nil), // a program writing to the log
 	} {
 		if ev, _, _ := ParseJournal(line); ev.Kind != "" {
@@ -290,7 +290,7 @@ func TestSprayThroughTheJournalKeepsItsOwnWording(t *testing.T) {
 	for round := 0; round < 4; round++ {
 		for s := 1; s <= 6; s++ {
 			id++
-			if err := a.Process(context.Background(), journalLine(id, now, fmt.Sprintf("Failed password for root from 45.9.148.%d port 50000 ssh2", s), nil), now); err != nil {
+			if err := a.Process(context.Background(), journalLine(id, now, fmt.Sprintf("Failed password for root from 203.0.113.%d port 50000 ssh2", s), nil), now); err != nil {
 				t.Fatal(err)
 			}
 		}

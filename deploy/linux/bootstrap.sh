@@ -30,7 +30,7 @@ version_ok() { [[ $1 =~ ^v(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9
 installed_version_ok() {
   # The first public source installer used this exact local build ID. Accept it
   # only as an installed baseline, never as a requested or signed release.
-  version_ok "$1" || [[ $1 == v0.2.0-local.1 ]]
+  version_ok "$1" || [[ $1 == v0.2.0-local.1 || $1 == v0.2.1-local.1 ]]
 }
 older() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -1)" = "$1" ]; }
 fetch() { curl --disable --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 12 --max-time 240 --retry 2 --max-filesize "$3" -o "$2" "$1"; }

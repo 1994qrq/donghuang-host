@@ -237,7 +237,7 @@ func autonomousServiceImpact(kind string) bool {
 // grant, or a freshly read tool result. Emergency containment has its own gate.
 func autonomyNeedsOwner(kind string) bool {
 	switch kind {
-	case "release", "release_port", "restore_file", "start_service", "enable_unit", "quarantine_file", "kill_process":
+	case "release", "release_port", "restore_file", "start_service", "enable_unit", "quarantine_file", "kill_process", "container_stop", "service_restart":
 		return true
 	}
 	return autonomousServiceImpact(kind)
@@ -361,7 +361,7 @@ func autonomyActionEvidence(action ChatAction, checks []ChatCheck, now time.Time
 func (a *Agent) consumeAutonomyActionLocked(x *autonomyCase, c autonomyControl, p autonomyPolicy, conversation Conversation, s ChatSuggestion, checks []ChatCheck, now time.Time) {
 	action := *s.Action
 	if autonomyNeedsOwner(action.Kind) {
-		x.State, x.Detail = "needs_owner", "撤销防护、恢复业务、隔离文件或结束进程须由管理员确认；模型建议与整机授权不能代替此次确认"
+		x.State, x.Detail = "needs_owner", "影响业务或撤销防护的操作须由管理员逐次确认；模型建议与整机授权不能代替此次确认"
 		return
 	}
 	if !a.hostCapabilityAvailable(p, action.Kind) {
@@ -766,6 +766,7 @@ func (a *Agent) autonomyRecoveryTargetsLocked(targets map[string]ChatAction, z *
 		targets[z.text("disabled:"+unit)] = ChatAction{Unit: unit}
 	}
 }
+
 // Returns true for an unresolved action. It never resubmits, even if a request
 // disappeared between a crash and receipt publication.
 func (a *Agent) reconcileAutonomyActionLocked(x *autonomyCase, now time.Time) bool {

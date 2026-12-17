@@ -2,6 +2,7 @@
 set -euo pipefail
 enable_journal_audit=false
 if [ "${1:-}" = "--enable-journal-audit" ]; then
+  echo '审计可能记录命令参数；宽规则还会记录 Unix 套接字连接，可能显著增加日志写入。请核对日志容量。 / Audit may log command arguments. Broad fallback includes Unix socket connections and can significantly increase journal writes. Check retention and disk space.' >&2
   enable_journal_audit=true
   shift
 fi

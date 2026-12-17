@@ -17,11 +17,16 @@ type UpdateStatus = {
 };
 const time = (value?: string) => value ? new Date(value).toLocaleString() : tr("尚未检查", "Not checked yet");
 const bytes = (n: number) => (n / 1048576).toFixed(0) + " MiB";
+function localBuild(version: string) {
+ return version === "v0.2.0-local.1" || version === "v0.2.1-local.1";
+}
 function newer(a: string, b: string) {
- if (!/^v[0-9]+[.][0-9]+[.][0-9]+$/.test(a) || !/^v[0-9]+[.][0-9]+[.][0-9]+$/.test(b)) return false;
- const aa = a.slice(1).split(".").map(Number), bb = b.slice(1).split(".").map(Number);
+ const stable = /^v(?:0|[1-9]\d{0,5})(?:\.(?:0|[1-9]\d{0,5})){2}$/;
+ const local = localBuild(b);
+ if (!stable.test(a) || (!stable.test(b) && !local)) return false;
+ const aa = a.slice(1).split(".").map(Number), bb = b.slice(1,local ? -8 : undefined).split(".").map(Number);
  for (let i=0;i<3;i++) if (aa[i] !== bb[i]) return aa[i] > bb[i];
- return false;
+ return local;
 }
 const stateNames: Record<string,string> = labelsForUI(() => ({queued:tr("升级已排队", "Upgrade queued"),waiting:tr("升级已排队", "Upgrade queued"),cancelled:tr("排队已取消", "Queue cancelled"),expired:tr("预约已过期", "Queue expired"), checked: tr("检查完成", "Check complete"), checking: tr("正在检查", "Checking"), installing: tr("正在升级", "Upgrading"), installed: tr("升级成功", "Upgrade complete"), failed: tr("未能完成", "Incomplete"), automatically_rolled_back: tr("升级失败，已回退", "Upgrade failed, rolled back"), rollback_failed: tr("回退未通过健康检查", "Rollback failed its health check"), interrupted: tr("任务中断，需核验", "Interrupted, verify state") }));
 export function VersionMenu({ api }: { api: API }) {
@@ -90,6 +95,7 @@ export function VersionMenu({ api }: { api: API }) {
     <div className="update-current"><div><span>{tr("当前运行版本", "Running version")}</span><strong>{data?.current || tr("正在读取…", "Loading…")}</strong><small>{data?.arch} · {data?.revision?.slice(0,8)}</small></div><PackageIcon size={42} weight="duotone"/></div>
     {data?.installed && data.installed !== data.current && <ErrorBox message={tr("磁盘已安装 ", "Installed on disk: ")+data.installed+tr("，当前进程仍运行 ", ", running process: ")+data.current+tr("。以升级回执和健康检查为准。", ". Verify the receipt and health checks.")}/>}
     <div className="update-channel">
+     {data && localBuild(data.current) && <p className="help">{tr("当前是源码构建。版本号仅标识基础版本，实际代码以提交号为准。可用官网验签安装命令迁移至同版或更高的正式版。", "Local source build. Check the revision for the exact code. Use the verified website installer to switch to the matching or a newer signed release.")}</p>}
      <div className="update-heading"><strong>{available ? tr("有可用更新", "Update available") : release ? tr("已同步版本", "Synced version") : tr("等待发布频道", "Waiting for release channel")}</strong>{release && <b>{release.version}</b>}</div>
      <p>{data?.source || tr("等待本机核对更新来源", "Waiting for the host to check the update source")}</p>
      <dl><dt>{tr("发布包同步", "Package sync")}</dt><dd>{time(release?.synced_at)}</dd><dt>{tr("本机检查", "Host checks")}</dt><dd>{time(data?.channel?.checked_at)}</dd></dl>

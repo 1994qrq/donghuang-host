@@ -10,23 +10,25 @@ New installations **observe by default**. Detection and rule-based blocking work
 
 ## Install on Linux
 
+**Upgrading to v0.2.1:** previous host-wide grants expire. Review a new preview, install it from an interactive root terminal, then enable it separately. Host-wide autonomy permits only evidence-based temporary source blocks and constrained upgrades of installed packages. Service restarts and container actions require individual approval. Check scoped grants and the independent emergency stop switch separately.
+
 Run in Bash on the target host. The command checks the installer digest. The installer verifies the signed manifest, architecture and package files. Requires root access and installs system services, privileged helpers and network rules. Starts in observe mode with a loopback-only console.
 
 ```bash
-(set -eu; f=$(mktemp); trap 'rm -f -- "$f"' EXIT; curl -qfsS --proto '=https' https://safe.anyroute.top/install.sh -o "$f"; echo "664fadc85b63da30d5e09ee3e660ecc0a47c4c6c863ac9573c1a06c3d2a9b875  $f" | sha256sum -c -; if [ "$(id -u)" = 0 ]; then bash "$f"; else sudo bash "$f"; fi)
+(set -eu; f=$(mktemp); trap 'rm -f -- "$f"' EXIT; curl -qfsS --proto '=https' https://safe.anyroute.top/install.sh -o "$f"; echo "2b0ba53a1347861195d62d8923007fd73ee51c0f7a2ae48525f35478476535e6  $f" | sha256sum -c -; if [ "$(id -u)" = 0 ]; then bash "$f"; else sudo bash "$f"; fi)
 ```
 
-For amd64 / arm64. Review the [requirements](deploy/linux/README.md) and [release files](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.0). Check for updates in the version menu and confirm before installing. Use the same command to migrate `v0.2.0-local.1` to the signed channel.
+For amd64 / arm64. Review the [requirements](deploy/linux/README.md) and [release files](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.1). Check for updates in the version menu and confirm before installing. Use the same command to migrate `v0.2.0-local.1` or `v0.2.1-local.1` to the signed channel.
 
 ## Fresh install from source
 
-Use Linux with systemd 235+, Bash, Git, Go 1.26.12, Python 3.10+ and nftables. Keep a recovery login available and review the [platform and recovery guide](deploy/linux/README.md). From a clean, trusted clone you can also run:
+Use Linux with systemd 235+, Bash, Git, Go 1.26.12 or a newer stable toolchain, Python 3.10+ and nftables. Keep a recovery login available and review the [platform and recovery guide](deploy/linux/README.md). From a clean, trusted clone you can also run:
 
 ```bash
 bash scripts/install-from-source.sh
 ```
 
-Start as a regular user with sudo access. The script checks prerequisites, downloads and verifies Go modules, builds for the host architecture and installs services and network integration. This produces a local build marked `v0.2.0-local.1`. No signed binary release is included. Pass `--doctor` for offline preflight only. For existing installations use the updater. The console listens on `127.0.0.1:18083` by default. Use SSH forwarding for access.
+Start as a regular user with sudo access. The script checks prerequisites, downloads and verifies Go modules, builds for the host architecture and installs services and network integration. This produces a local build marked `v0.2.1-local.1`. No signed binary release is included. Pass `--doctor` for offline preflight only. For existing installations use the updater. The console listens on `127.0.0.1:18083` by default. Use SSH forwarding for access.
 
 ## Try it without installing
 
@@ -70,6 +72,13 @@ The default console listens on `127.0.0.1:18083`. Use an SSH tunnel and verify y
 - **Authority.** Rule-based blocking, autonomous work and emergency service stops are separate controls. Pausing autonomy does not disable emergency stops. See the [permission table](SECURITY.md#response-authority) before granting access. The agent is non-root but has powerful Linux capabilities.
 - **Cost.** The default background investigation budget is 300 model requests per UTC day plus 30 reserved for high risk. Manual chat, settings tests and advisory classification are separate. The console shows process writes and **all-source journald** activity separately. Audit logs can contain complete command lines. [Storage and privacy](SECURITY.md#command-lines-and-storage)
 
+## Known limits and verification
+
+- Installation and upgrade checks use isolated hosts. They do not constitute a 24-hour production run of this release. The stable installer does not accept RC tags. Never edit the version marker to force migration.
+- Permission tests use controlled model responses, not a comprehensive adversarial evaluation of live models. Treat logs and web content as untrusted. Package scripts can restart services. Prefer manual response when availability is critical.
+- Audit rules can load where tooling is installed. Unverified kernels use `broad_fallback`, including Unix sockets, which may significantly increase system log writes. Review disk space, retention and journal reception before enabling `--enable-journal-audit`.
+- The signed release manifest authenticates packages and their internal manifests, not Git commits or tags. There is no transparency log or offline revocation lookup. [Public CI](https://github.com/1994qrq/donghuang-host/actions/workflows/ci.yml) runs unprivileged checks. Full root helper tests require an isolated Linux host.
+
 ## Build from source
 
 Use a clean Git checkout on Linux with Bash, Git, Go 1.26.12 and Python 3.10+. Install a C compiler for the race detector. The console is already built; Node.js is only needed to rebuild it. After `go mod download` and `go mod verify`:
@@ -77,8 +86,8 @@ Use a clean Git checkout on Linux with Bash, Git, Go 1.26.12 and Python 3.10+. I
 ```bash
 go test -race -p 1 -count=1 ./...
 python3 -B scripts/notices.py
-DONGHUANG_VERSION=v0.2.0-local.1 bash scripts/build-host-linux.sh amd64
-DONGHUANG_VERSION=v0.2.0-local.1 bash scripts/build-host-linux.sh arm64
+DONGHUANG_VERSION=v0.2.1-local.1 bash scripts/build-host-linux.sh amd64
+DONGHUANG_VERSION=v0.2.1-local.1 bash scripts/build-host-linux.sh arm64
 ```
 
 Archives appear in `dist/`. These are **local builds**. A source checkout does not imply a signed release exists. The online installer only works with a reviewed, bound download repository. See [verification and rollback](deploy/linux/README.md#verify-a-signed-release-offline) and [reproducible builds](docs/BUILD.md).

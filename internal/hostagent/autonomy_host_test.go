@@ -21,7 +21,7 @@ func hostAllInTestAgent(t *testing.T) (*Agent, autonomyPolicy, autonomyControl) 
 	t.Helper()
 	a := autonomousTestAgent(t)
 	now := time.Now().UTC()
-	p := autonomyPolicy{Available: true, SHA: strings.Repeat("a", 64), PublishedAt: float64(now.Unix()), Management: json.RawMessage(`{"version":1,"supported_modes":["scoped","host_all_in"],"capabilities":[]}`), Policy: autonomyPolicyBody{Version: 3, Mode: hostAllIn, TTLMode: "until_revoked", HostID: "isolated-host", InstanceNonce: "isolated-instance", Generation: 3, Revision: "root-r3", MaxHour: 10, MaxDay: 30, MaxFailures: 5}}
+	p := autonomyPolicy{Available: true, SHA: strings.Repeat("a", 64), PublishedAt: float64(now.Unix()), Management: json.RawMessage(`{"version":1,"supported_modes":["scoped","host_all_in"],"capabilities":[]}`), Policy: autonomyPolicyBody{Version: 3, Mode: hostAllIn, DeclarationVersion: "host-all-in-v3", DeclarationSHA: strings.Repeat("b", 64), TTLMode: "until_revoked", HostID: "isolated-host", InstanceNonce: "isolated-instance", Generation: 3, Revision: "root-r3", MaxHour: 10, MaxDay: 30, MaxFailures: 5}}
 	caps := []map[string]any{}
 	for _, id := range []string{"file_repair", "package_upgrade", "container_stop", "service_restart", "block", "release", "restrict_port", "release_port", "limit_rate", "stop_service", "start_service", "quarantine_file", "restore_file", "kill_process", "disable_unit", "enable_unit"} {
 		capability := map[string]any{"id": id, "available": true}

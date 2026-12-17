@@ -46,8 +46,8 @@ func TestNotifyDueAnnouncesNewMattersOnceAndNeverReplaysOldOnes(t *testing.T) {
 		t.Fatal("escalation to danger must be announced", due)
 	}
 	store.Level = riskAttention
-	groups = append(groups, InboxGroup{ID: "source:8.8.4.4", Risk: riskAttention, Title: "探测", Last: now})
-	if due := notifyDue(&store, groups, now.Add(51*time.Hour)); len(due) != 1 || due[0].ID != "source:8.8.4.4" {
+	groups = append(groups, InboxGroup{ID: "source:240.0.0.142", Risk: riskAttention, Title: "探测", Last: now})
+	if due := notifyDue(&store, groups, now.Add(51*time.Hour)); len(due) != 1 || due[0].ID != "source:240.0.0.142" {
 		t.Fatal("attention level includes attention matters", due)
 	}
 }

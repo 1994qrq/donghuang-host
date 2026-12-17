@@ -43,7 +43,7 @@ func TestJournalRequiresTrustedMetadataAndStructuredSource(t *testing.T) {
 		{"spoofed_user", map[string]string{"_UID": "1000"}, message, ""},
 		{"spoofed_program", map[string]string{"_COMM": "app"}, message, ""},
 		{"wrong_service", map[string]string{"_SYSTEMD_UNIT": "app.service"}, message, ""},
-		{"injected_command", nil, "Failed password for a from 1.2.3.4;reboot port 1 ssh2", ""},
+		{"injected_command", nil, "Failed password for a from 203.0.113.145;reboot port 1 ssh2", ""},
 		{"ipv6", nil, "Accepted publickey for root from 2001:db8::1 port 54321 ssh2: ED25519 SHA256:test", "ssh_success"},
 		{"kernel", map[string]string{"_TRANSPORT": "kernel"}, "DH-PROBE IN=eth0 OUT= SRC=203.0.113.8 DST=10.0.0.2 PROTO=TCP SPT=2345 DPT=22 SYN", "network_probe"},
 		{"icmp_kernel", map[string]string{"_TRANSPORT": "kernel"}, "DH-PROBE IN=eth0 OUT= SRC=203.0.113.8 DST=10.0.0.2 PROTO=ICMP TYPE=8 CODE=0", "network_probe"},

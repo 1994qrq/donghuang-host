@@ -91,7 +91,7 @@ func TestServiceParserIgnoresOtherLines(t *testing.T) {
 		`2026-11-21T10:00:00Z 0 [Note] mysqld: ready for connections.`,
 		`2026-11-21 10:00:00 3 [Warning] Access denied for user 'root'@'localhost' (using password: YES)`,
 		`Nov 21 10:00:00 mail postfix/qmgr[700]: 4F2: removed`,
-		`Nov 21 10:00:00 mail dovecot: auth: Error: plain(unknown,1.2.3.4): Password mismatch`,
+		`Nov 21 10:00:00 mail dovecot: auth: Error: plain(unknown,203.0.113.145): Password mismatch`,
 		`Fri Nov 21 10:00:00 2026 [pid 1] [x] FAIL LOGIN: Client "not-an-address"`,
 		``,
 	} {

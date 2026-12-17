@@ -101,7 +101,7 @@ func TestInboxCountsProjectionSharesAllClassificationBranches(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			a := &Agent{config: DefaultConfig(), state: State{Reviews: map[string]AlertReview{}, Events: []Event{{ID: "e", Path: "/srv/example", Time: now}}, Alerts: []Alert{{ID: "one", Kind: tc.kind, Source: "8.8.4.4", Severity: "medium", Time: now, Evidence: []string{"e"}}}}}
+			a := &Agent{config: DefaultConfig(), state: State{Reviews: map[string]AlertReview{}, Events: []Event{{ID: "e", Path: "/srv/example", Time: now}}, Alerts: []Alert{{ID: "one", Kind: tc.kind, Source: "240.0.0.142", Severity: "medium", Time: now, Evidence: []string{"e"}}}}}
 			if tc.change != nil {
 				tc.change(a)
 			}
@@ -177,7 +177,7 @@ func TestInboxCountsDuplicateMissingAndSharedEvidence(t *testing.T) {
 	a, now := sharedInboxFixture()
 	assertInboxCountProjection(t, a, now, map[string]string{})
 	for i := range a.state.Alerts {
-		a.state.Alerts[i].Source = "8.8.4.4"
+		a.state.Alerts[i].Source = "240.0.0.142"
 		a.state.Alerts[i].Kind = "suspicious_process"
 	}
 	// Last duplicate has SSH attribution; retaining it changes the classification.

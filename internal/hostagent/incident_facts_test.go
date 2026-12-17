@@ -93,8 +93,8 @@ func TestRetainedWebDetailAndChatUseTheSameRecoveredEvidence(t *testing.T) {
 
 func TestProxyStormKeepsProcessIdentityWithoutInventingLogins(t *testing.T) {
 	a, _ := enforcingAgent(t)
-	a.inventory = inventory.Snapshot{Assets: []inventory.Asset{serviceAsset("relay", 15648, "all_interfaces", "/opt/frps")}, CollectedAt: time.Now().UTC()}
-	info := a.sessionPortsLocked()[15648]
+	a.inventory = inventory.Snapshot{Assets: []inventory.Asset{serviceAsset("relay", 49180, "all_interfaces", "/opt/frps")}, CollectedAt: time.Now().UTC()}
+	info := a.sessionPortsLocked()[49180]
 	if info.Auth || !info.Relay {
 		t.Fatal("a forwarding process was mistaken for an authenticated endpoint")
 	}
@@ -102,7 +102,7 @@ func TestProxyStormKeepsProcessIdentityWithoutInventingLogins(t *testing.T) {
 	d := NewDetector(DefaultConfig())
 	n := 0
 	for i := 0; i < sessionGuessHigh; i++ {
-		al := d.SessionGuess(Event{ID: fmt.Sprint(i), Kind: "network_probe", Source: "192.0.2.4", Protocol: "TCP", Port: 15648, Time: now}, now, info)
+		al := d.SessionGuess(Event{ID: fmt.Sprint(i), Kind: "network_probe", Source: "192.0.2.4", Protocol: "TCP", Port: 49180, Time: now}, now, info)
 		if al == nil {
 			continue
 		}
@@ -124,14 +124,14 @@ func TestProxyStormKeepsProcessIdentityWithoutInventingLogins(t *testing.T) {
 	a.state.Alerts = []Alert{old}
 	ctx := a.chatContextLocked(Conversation{Refs: []ChatRef{{Kind: "alert", ID: old.ID, Handle: "告警1"}}}, newAliaser(nil, nil), now)
 	out, _ := json.Marshal(ctx)
-	if !strings.Contains(string(out), `"observed_after_alert":true`) || !strings.Contains(string(out), `"port":15648`) || !strings.Contains(string(out), `"program":"frps"`) {
+	if !strings.Contains(string(out), `"observed_after_alert":true`) || !strings.Contains(string(out), `"port":49180`) || !strings.Contains(string(out), `"program":"frps"`) {
 		t.Fatal("old alert's AI context lost later, timestamped listener evidence")
 	}
-	a.inventory.Assets = append(a.inventory.Assets, serviceAsset("other", 15648, "specific_address", "/usr/bin/postgres"))
-	if info, ok := a.sessionPortsLocked()[15648]; !ok || info.AssetID != "" || len(info.Variants) != 2 {
+	a.inventory.Assets = append(a.inventory.Assets, serviceAsset("other", 49180, "specific_address", "/usr/bin/postgres"))
+	if info, ok := a.sessionPortsLocked()[49180]; !ok || info.AssetID != "" || len(info.Variants) != 2 {
 		t.Fatal("multi-owner port was hidden or attributed to one owner")
 	}
-	r, _ := a.checkListenersPage(checkRequest{Port: 15648}, newAliaser(nil, nil))
+	r, _ := a.checkListenersPage(checkRequest{Port: 49180}, newAliaser(nil, nil))
 	j, _ := json.Marshal(r)
 	if !strings.Contains(string(j), "frp 服务端") {
 		t.Fatal("AI listeners tool lost the process identity")

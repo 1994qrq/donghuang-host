@@ -421,8 +421,8 @@ func (a *Agent) askModel(id string) (preparedReply, string, error) {
 			if c.AutonomyMode == hostAllIn {
 				delete(offer, "schema")
 				offer["package_schema"] = RepairPlan{Title: "维护升级已安装组件", PackageAction: &RepairPackageAction{Operation: "upgrade", Manager: "auto", Packages: []RepairPackage{{Name: "package工具确认的已安装包名", InstalledVersion: "package工具确认的版本"}}}, RollbackBoundary: "保留配置与执行记录，不承诺包版本降级"}
-				offer["service_restart_schema"] = RepairPlan{Title: "有证据需要重启的业务服务", RestartUnits: []string{"service工具确认存在的业务单元.service"}, RollbackBoundary: "纯服务重启不产生文件备份，不能恢复进程内存"}
-				offer["container_instructions"] = "容器仅支持container_action.stop，必须先用container_state获取完整真实容器ID。停止是遏制，不等于漏洞修复；不要填写commands、verify或伪造备份。"
+				delete(offer, "container_schema")
+				delete(offer, "container_instructions")
 				offer["instructions"] = hostAutonomyInstructions
 			}
 		}

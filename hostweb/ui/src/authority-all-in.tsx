@@ -175,7 +175,7 @@ export function HostAuthorityDraft({
     <section className="section-card form-stack authority-all-in">
       <h3>{tr("全部交给 AI · 整机自主", "Host-wide AI autonomy")}</h3>
       <p>
-        {tr("调查覆盖本机现在和以后新增的业务、运行服务、安装组件及风险目标。整机授权须由 root 交互终端安装；文件改写、撤防、隔离和结束进程仍须管理员逐次确认。", "Investigate current and future services, applications, components and risks on this host. Install the grant at a root terminal. File edits, reversing protections, quarantine and process termination still require individual administrator approval.")}
+        {tr("调查覆盖本机现在和以后新增的业务、运行服务、安装组件及风险目标。整机授权须由 root 交互终端安装；重启服务、停止或恢复容器、文件改写、撤防、隔离和结束进程仍须管理员逐次确认。", "Investigate current and future services, applications, components and risks on this host. Install the grant at a root terminal. Service restarts, container stops or restores, file edits, reversing protections, quarantine and process termination still require individual administrator approval.")}
       </p>
       <p>
         {tr("实际处置取决于当前执行器能力。采集失败、尚未检查或不支持的目标会单独显示，不会算作已经安全。", "Actual actions depend on executor capabilities. Failed, unchecked and unsupported targets are tracked separately and never counted as safe.")}

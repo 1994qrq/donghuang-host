@@ -1,0 +1,42 @@
+name: Linux checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      GOTOOLCHAIN: local
+      GOWORK: "off"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Check source, fixtures, embedded console and notices
+        run: |
+          python3 scripts/check_fixtures.py
+          python3 scripts/check_host_ui.py
+          python3 scripts/notices.py
+          go mod download
+          go mod verify
+      - name: Python tests (unprivileged)
+        run: |
+          for suite in scripts/*test.py; do
+            case "$suite" in
+              scripts/repair_control_test.py|scripts/uninstall_guard_test.py)
+                echo "Requires a dedicated privileged Linux guest: $suite"
+                continue ;;
+            esac
+            python3 -B "$suite"
+          done
+      - run: go vet ./...
+      - run: go test -race -p 1 -count=1 ./...

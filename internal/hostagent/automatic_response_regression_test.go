@@ -430,7 +430,7 @@ func TestInboxOldAutomaticBlockCannotMaskNewFailure(t *testing.T) {
 	for _, live := range []bool{false, true} {
 		t.Run(fmt.Sprint("restriction_live=", live), func(t *testing.T) {
 			a, _ := enforcingAgent(t)
-			now, source := time.Now().UTC(), "93.184.216.40"
+			now, source := time.Now().UTC(), "240.0.0.136"
 			alerts := []Alert{
 				Alert{ID: "old", Kind: "ssh_bruteforce", Source: source, Severity: "high", Time: now.Add(-2 * time.Hour), Action: "blocked", Expires: now.Add(-time.Hour)},
 				Alert{ID: "new", Kind: "ssh_bruteforce", Source: source, Severity: "high", Time: now.Add(-time.Second), Action: "failed", ActionDetail: "kernel execution failed"},

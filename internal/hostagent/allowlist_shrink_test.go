@@ -9,23 +9,23 @@ func TestManagementLoss(t *testing.T) {
 	active := map[string]PortRestriction{
 		"r1": {ID: "r1", Port: 3306, Protocol: "tcp", AllowedSources: []string{"10.0.0.0/8", "192.168.0.0/16"}},
 	}
-	both := []string{"27.222.198.116/32", "43.199.117.44/32"}
+	both := []string{"192.0.2.181/32", "198.51.100.181/32"}
 
-	entry, port, proto := managementLoss(active, both, []string{"27.222.198.116/32"})
-	if entry != "43.199.117.44/32" || port != 3306 || proto != "tcp" {
+	entry, port, proto := managementLoss(active, both, []string{"192.0.2.181/32"})
+	if entry != "198.51.100.181/32" || port != 3306 || proto != "tcp" {
 		t.Fatalf("want the removed address and port named, got %q %d %q", entry, port, proto)
 	}
 
 	// Still covered by a wider remaining entry: nothing is lost.
-	if e, _, _ := managementLoss(active, both, []string{"27.222.198.116/32", "43.199.117.0/24"}); e != "" {
+	if e, _, _ := managementLoss(active, both, []string{"192.0.2.181/32", "198.51.100.0/24"}); e != "" {
 		t.Fatalf("a wider replacement keeps access; want no warning, got %q", e)
 	}
 
 	// Already admitted by the restriction itself: removing it costs nothing.
 	inside := map[string]PortRestriction{
-		"r2": {ID: "r2", Port: 22, Protocol: "tcp", AllowedSources: []string{"27.222.198.0/24"}},
+		"r2": {ID: "r2", Port: 22, Protocol: "tcp", AllowedSources: []string{"192.0.2.0/24"}},
 	}
-	if e, _, _ := managementLoss(inside, both, []string{"43.199.117.44/32"}); e != "" {
+	if e, _, _ := managementLoss(inside, both, []string{"198.51.100.181/32"}); e != "" {
 		t.Fatalf("address is already allowed on the port; want no warning, got %q", e)
 	}
 
@@ -39,9 +39,9 @@ func TestManagementLoss(t *testing.T) {
 		"b": {ID: "b", Port: 8080, Protocol: "tcp", AllowedSources: []string{"10.0.0.0/8"}},
 		"a": {ID: "a", Port: 3306, Protocol: "tcp", AllowedSources: []string{"10.0.0.0/8"}},
 	}
-	first, _, _ := managementLoss(many, both, []string{"27.222.198.116/32"})
+	first, _, _ := managementLoss(many, both, []string{"192.0.2.181/32"})
 	for i := 0; i < 20; i++ {
-		if again, _, _ := managementLoss(many, both, []string{"27.222.198.116/32"}); again != first {
+		if again, _, _ := managementLoss(many, both, []string{"192.0.2.181/32"}); again != first {
 			t.Fatalf("non-deterministic result: %q vs %q", first, again)
 		}
 	}

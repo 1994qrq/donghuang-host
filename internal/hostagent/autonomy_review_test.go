@@ -224,7 +224,7 @@ func TestHostAllInRejectsVerifyCommandsAndZeroExpiry(t *testing.T) {
 
 func TestHostAllInActualModelPayloadHasOnlyTypedRepairExamples(t *testing.T) {
 	a, p, c := hostAllInTestAgent(t)
-	for _, id := range []string{"file_repair", "release", "restrict_port", "stop_service", "start_service", "quarantine_file", "restore_file", "kill_process", "disable_unit", "enable_unit"} {
+	for _, id := range []string{"file_repair", "container_stop", "service_restart", "release", "restrict_port", "stop_service", "start_service", "quarantine_file", "restore_file", "kill_process", "disable_unit", "enable_unit"} {
 		if a.hostCapabilityAvailable(p, id) {
 			t.Fatal("legacy executor must not grant owner-only operation", id)
 		}
@@ -265,7 +265,12 @@ func TestHostAllInActualModelPayloadHasOnlyTypedRepairExamples(t *testing.T) {
 			t.Fatal("host task offered owner-only action", action["kind"])
 		}
 	}
-	for _, name := range []string{"package_schema", "service_restart_schema"} {
+	for _, name := range []string{"service_restart_schema", "container_schema", "container_instructions"} {
+		if _, found := offer[name]; found {
+			t.Fatal("owner-only repair offered to autonomous model", name)
+		}
+	}
+	for _, name := range []string{"package_schema"} {
 		var plan RepairPlan
 		if e := json.Unmarshal(offer[name], &plan); e != nil {
 			t.Fatal(name, e)
@@ -287,6 +292,30 @@ func TestHostAllInActualModelPayloadHasOnlyTypedRepairExamples(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatal("model fixture did not finish")
+}
+
+func TestHostGrantCannotInterruptWorkloads(t *testing.T) {
+	for name, plan := range map[string]RepairPlan{
+		"restart": {RestartUnits: []string{"app.service"}},
+		"stop":    {ContainerAction: &RepairContainerAction{Operation: "stop", ID: strings.Repeat("a", 64)}},
+		"mixed":   {RestartUnits: []string{"app.service"}, PackageAction: &RepairPackageAction{Operation: "upgrade", Manager: "auto", Packages: []RepairPackage{{Name: "example", InstalledVersion: "1"}}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, p, c := hostAllInTestAgent(t)
+			now := time.Now().UTC()
+			plan.Title, plan.RollbackBoundary = "maintenance", "no rollback"
+			if validAutonomyRepairPlanShape(plan, c, p) {
+				t.Fatal("owner-only plan admitted")
+			}
+			x := autonomyCase{ID: "case", ConversationID: "chat", Created: now, Mode: hostAllIn, Generation: p.Policy.Generation, ControlRevision: c.Revision, PolicySHA: p.SHA}
+			check := ChatCheck{Tool: "service", Target: "app.service", Result: "observed", ObservedAt: now, ExecutionFacts: &checkExecutionFacts{Unit: "app.service", Exists: factBool(true), Running: factBool(true)}}
+			a.chats = []Conversation{{ID: x.ConversationID, Messages: []ChatMessage{{Role: "assistant", Time: now, Checks: []ChatCheck{check}, Suggestions: []ChatSuggestion{{ID: "plan", Repair: &plan}}}}}}
+			a.consumeAutonomyReply(&x, c, p, now)
+			if x.State != "needs_owner" || x.JobID != "" || len(a.autonomy.Reservations) != 0 {
+				t.Fatal("expected owner review without reserving or submitting a job", x)
+			}
+		})
+	}
 }
 
 func TestHostAllInFileSubmissionRequiresOwnerEvenWithLiveAuthority(t *testing.T) {

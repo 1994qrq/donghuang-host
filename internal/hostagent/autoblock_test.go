@@ -56,7 +56,7 @@ func TestScannerRuleNeedsEnoughProbesAndAMajority(t *testing.T) {
 			t.Fatalf("%s: %+v", name, tc.client)
 		}
 	}
-	for source, private := range map[string]bool{"10.2.3.4": true, "172.17.0.1": true, "192.168.200.1": true, "100.64.1.9": true, "fd00::1": true, "203.0.113.9": false, "8.8.8.8": false, "2001:db8::9": false} {
+	for source, private := range map[string]bool{"10.2.3.4": true, "172.17.0.1": true, "192.168.200.1": true, "100.64.1.9": true, "fd00::1": true, "203.0.113.9": false, "240.0.0.8": false, "2001:db8::9": false} {
 		if privateSource(netip.MustParseAddr(source)) != private {
 			t.Fatal("private-range classification", source)
 		}
@@ -308,13 +308,13 @@ func TestBlockEffectsAccumulateAcrossCounterResets(t *testing.T) {
 func TestBlockEffectsReachTheConsole(t *testing.T) {
 	a, _ := enforcingAgent(t)
 	now := time.Now().UTC()
-	runner := &countingRunner{sets: map[string]string{"blocked_v4": `{"nftables":[{"set":{"name":"blocked_v4","elem":[{"elem":{"val":"93.184.216.40","counter":{"packets":12,"bytes":720}}}]}}]}`}}
-	seedAlerts(t, a, Alert{ID: "brute", Kind: "ssh_bruteforce", Source: "93.184.216.40", Severity: "high", Time: now, Action: "blocked", Expires: now.Add(10 * time.Minute), Count: 1})
+	runner := &countingRunner{sets: map[string]string{"blocked_v4": `{"nftables":[{"set":{"name":"blocked_v4","elem":[{"elem":{"val":"240.0.0.136","counter":{"packets":12,"bytes":720}}}]}}]}`}}
+	seedAlerts(t, a, Alert{ID: "brute", Kind: "ssh_bruteforce", Source: "240.0.0.136", Severity: "high", Time: now, Action: "blocked", Expires: now.Add(10 * time.Minute), Count: 1})
 	a.mu.Lock()
 	a.firewall.Runner = runner
 	state := a.stateCopyLocked(a.effectiveCursorLocked())
 	a.mu.Unlock()
-	state.Blocks["93.184.216.40"] = now.Add(10 * time.Minute)
+	state.Blocks["240.0.0.136"] = now.Add(10 * time.Minute)
 	if err := a.commitEvidence(state, now); err != nil {
 		t.Fatal(err)
 	}
@@ -333,12 +333,14 @@ func TestBlockEffectsReachTheConsole(t *testing.T) {
 	}
 }
 
+// Use reserved 240/4 in offline external-source tests. TEST-NET would
+// deliberately route these alerts to the simulated-traffic inbox group.
 func TestInboxFoldsBackgroundProbing(t *testing.T) {
 	now := time.Now().UTC()
 	a, _ := newConfiguredAgent(t)
 	few := []Alert{}
 	for i := 0; i < inboxSourceFold; i++ {
-		few = append(few, Alert{ID: fmt.Sprint("few-", i), Kind: "port_scan", Source: fmt.Sprintf("93.184.216.%d", 10+i), Severity: "high", Time: now, Action: "observe", Count: 1})
+		few = append(few, Alert{ID: fmt.Sprint("few-", i), Kind: "port_scan", Source: fmt.Sprintf("240.0.0.%d", 10+i), Severity: "high", Time: now, Action: "observe", Count: 1})
 	}
 	seedAlerts(t, a, few...)
 	a.mu.Lock()
@@ -348,8 +350,8 @@ func TestInboxFoldsBackgroundProbing(t *testing.T) {
 		t.Fatalf("a few probing addresses are listed one by one: %+v", inbox)
 	}
 	seedAlerts(t, a,
-		Alert{ID: "more", Kind: "ssh_bruteforce", Source: "93.184.216.99", Severity: "high", Time: now, Action: "observe", Count: 1},
-		Alert{ID: "risky", Kind: "web_probe", Source: "93.184.216.200", Severity: "high", Time: now, Action: "observe", Count: 1, RiskEvidence: []RiskEvidence{{CVE: "CVE-X", Component: "nginx", Status: "affected"}}},
+		Alert{ID: "more", Kind: "ssh_bruteforce", Source: "240.0.0.137", Severity: "high", Time: now, Action: "observe", Count: 1},
+		Alert{ID: "risky", Kind: "web_probe", Source: "240.0.0.138", Severity: "high", Time: now, Action: "observe", Count: 1, RiskEvidence: []RiskEvidence{{CVE: "CVE-X", Component: "nginx", Status: "affected"}}},
 	)
 	a.mu.Lock()
 	inbox = a.inboxLocked(now)
@@ -362,7 +364,7 @@ func TestInboxFoldsBackgroundProbing(t *testing.T) {
 	if len(inbox) != 2 || background.Sources != inboxSourceFold+1 || len(background.AlertIDs) != inboxSourceFold+1 || background.Risk != riskAttention || !background.Enable {
 		t.Fatalf("many probing addresses become one matter that offers automatic blocking: %+v", inbox)
 	}
-	if kinds["source"].Source != "93.184.216.200" {
+	if kinds["source"].Source != "240.0.0.138" {
 		t.Fatalf("a probe of a vulnerable service keeps its own matter: %+v", inbox)
 	}
 	// With automatic blocking on there is nothing to decide about the rest.

@@ -150,10 +150,10 @@ func TestInboxProbeOfVulnerableServiceStaysWithItsSource(t *testing.T) {
 	state := State{Reviews: map[string]AlertReview{}}
 	state.Alerts = []Alert{
 		{ID: "v", Kind: "web_probe", Source: "203.0.113.50", Severity: "high", Time: now, RiskEvidence: []RiskEvidence{{}}},
-		{ID: "w", Kind: "web_probe", Source: "8.8.4.4", Severity: "high", Time: now, RiskEvidence: []RiskEvidence{{}}},
+		{ID: "w", Kind: "web_probe", Source: "240.0.0.142", Severity: "high", Time: now, RiskEvidence: []RiskEvidence{{}}},
 	}
 	groups := (&Agent{state: state}).inboxLocked(now)
-	if len(groups) != 2 || groups[0].ID != "source:8.8.4.4" || groups[0].Risk != riskAttention || !groups[0].Block || groups[1].ID != "test" {
+	if len(groups) != 2 || groups[0].ID != "source:240.0.0.142" || groups[0].Risk != riskAttention || !groups[0].Block || groups[1].ID != "test" {
 		t.Fatalf("vulnerability correlation is not compromise; test ranges stay test: %+v", groups)
 	}
 }

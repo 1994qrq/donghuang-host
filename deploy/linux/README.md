@@ -41,7 +41,7 @@ sudo donghuang status
 Only use this procedure for a signed stable release. From a separately trusted source checkout, place the matching `CHANNEL`, `CHANNEL.sig` and `donghuang-host-linux-amd64.tar.gz` in `downloads/`. Replace the example version with the one independently expected. Use `--arch arm64` with its archive, or omit the flag to verify both.
 
 ```bash
-python3 -I -B scripts/verify_release.py downloads --version v0.2.0 --arch amd64
+python3 -I -B scripts/verify_release.py downloads --version v0.2.1 --arch amd64
 ```
 
 The verifier requires Python 3.10+ and trusted system OpenSSL. No root, network access, on-disk extraction or execution of the package is needed. It uses the public key embedded in this checkout's `deploy/linux/bootstrap.sh`. Verify its SHA-256 fingerprint (DER SPKI) through a separate trusted source:
@@ -71,6 +71,8 @@ Open `http://127.0.0.1:18083` locally. View the token only with `sudo donghuang 
 After installation, `sudo donghuang doctor` is a separate read-only check. Exit `0` means no item flagged by this check, `1` needs review, `2` core not ready or diagnostic incomplete. A host with no web or database service can return `1`. `sudo donghuang doctor --json` contains a fixed set of status fields and counters. Review it before sharing, even without raw logs.
 
 ## Review and revoke grants
+
+v0.2.1 rejects earlier host-wide grants. Review a fresh preview, authorise it at a root terminal and enable it separately. Host-wide autonomy cannot restart services or stop or restore containers. Review emergency stops and scoped grants separately. Package scripts may still restart services.
 
 Run `sudo donghuang authorize --help` on the server. `sudo donghuang authorize --show` is read-only. `available=false` means there is no installed grant. Do not share the listed commands, targets, host identity or paths in a public report.
 

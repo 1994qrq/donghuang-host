@@ -4,6 +4,8 @@
 
 ## English
 
+v0.2.1 rejects earlier host-wide grants. Review a fresh preview, authorise it at a root terminal and enable it separately. Host-wide autonomy cannot restart services or stop or restore containers. Review emergency stops and scoped grants separately. Package scripts may still restart services.
+
 **Linux host security · Operator guide**
 
 ### Fresh installation
@@ -62,6 +64,8 @@ For an official signed build, a trusted installer with `--repair` can restore da
 Before downgrading, check expanded and stored sizes, record counts and last successful save. Large snapshots can be compressed in place; normal write budgets are 48 or 128 MiB, up to 50,000 entries per category. At 90%, export evidence and check recovery options. The optional 192 MiB write tier needs at least 768 MiB Go memory budget and sufficient scratch space. An older reader's limits can prevent downgrade. The updater checks limits before stopping, then verifies and converts when required. Never infer encoding from `.json` alone. Normal exports remain plain JSON.
 
 ## 简体中文
+
+旧整机授权在 v0.2.1 停止生效。请重新预览、在 root 交互终端核对并安装后单独开启。整机自主不能重启服务或处置容器；紧急停服和业务范围授权独立。包维护脚本仍可能重启服务。
 
 **Linux 主机安全 · 随包操作指南**
 

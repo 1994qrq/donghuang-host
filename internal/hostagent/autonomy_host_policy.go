@@ -36,7 +36,7 @@ type autonomyPolicyBody struct {
 }
 
 func (p autonomyPolicyBody) hostMode() bool {
-	return !p.invalidHostExpiry && p.Version == 3 && p.Mode == hostAllIn && p.HostID != "" && p.InstanceNonce != "" && p.Generation > 0 && (p.TTLMode == "until_revoked" && p.ExpiresAt == 0 || p.TTLMode == "days" && p.ExpiresAt > 0)
+	return p.DeclarationVersion == "host-all-in-v3" && fullSHA(p.DeclarationSHA) && !p.invalidHostExpiry && p.Version == 3 && p.Mode == hostAllIn && p.HostID != "" && p.InstanceNonce != "" && p.Generation > 0 && (p.TTLMode == "until_revoked" && p.ExpiresAt == 0 || p.TTLMode == "days" && p.ExpiresAt > 0)
 }
 func (p *autonomyPolicyBody) UnmarshalJSON(data []byte) error {
 	type plain autonomyPolicyBody
@@ -290,13 +290,11 @@ func (a *Agent) reserveAutonomyCaseLocked(x *autonomyCase, p autonomyPolicy, now
 }
 
 func validAutonomyRepairPlanShape(plan RepairPlan, c autonomyControl, p autonomyPolicy) bool {
-	if c.Mode != hostAllIn || !p.Policy.hostMode() {
+	if c.Mode != hostAllIn && !p.Policy.hostMode() {
 		return plan.PackageAction == nil && validRepairPlanShape(plan)
 	}
-	if len(plan.Changes) > 0 {
-		return false
-	}
-	return validHostRepairDraftShape(plan)
+	// A draft can be displayed to an owner without being eligible to run.
+	return c.Mode == hostAllIn && p.Policy.hostMode() && plan.PackageAction != nil && validHostRepairDraftShape(plan)
 }
 func validHostRepairDraftShape(plan RepairPlan) bool {
 	if plan.Title == "" || plan.RollbackBoundary == "" || len(plan.Commands) > 0 || len(plan.Verify) > 0 || plan.RestoreBackupID != "" {
@@ -385,7 +383,7 @@ func (a *Agent) autonomyPolicyCapabilities(p autonomyPolicy) autonomyPolicy {
 			}
 			id, _ := cap["id"].(string)
 			if id == "file_repair" || autonomyNeedsOwner(id) {
-				cap["executor"], cap["available"], cap["reason"] = "none", false, "整机自主模式不执行此操作，须由管理员逐次决定"
+				cap["executor"], cap["available"], cap["requires_owner"], cap["reason"] = "none", false, true, "整机自主模式不执行此操作，须由管理员逐次决定"
 				continue
 			}
 			switch id {
@@ -402,8 +400,6 @@ func (a *Agent) autonomyPolicyCapabilities(p autonomyPolicy) autonomyPolicy {
 				if cap["available"] == true && packageExecutorManager(p) == "" {
 					cap["available"], cap["reason"] = false, "包维护规则版本未对齐，暂不提交升级"
 				}
-			case "container_stop", "service_restart":
-				cap["executor"] = "root_helper"
 			default:
 				cap["executor"], cap["available"] = "none", false
 				if cap["reason"] == nil {

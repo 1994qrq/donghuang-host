@@ -57,8 +57,8 @@ func TestLocalProtocolHandshake(t *testing.T) {
 }
 
 func TestProbeOnlyObservedLocalRelay(t *testing.T) {
-	a := Asset{Namespace: "host", Protocol: "tcp", Address: "0.0.0.0", Port: 15648, ListenerEvidence: &ListenerIdentity{Program: "frps", Application: "unverified"}}
-	if addr, ok := probeTarget(a); !ok || addr != "127.0.0.1:15648" {
+	a := Asset{Namespace: "host", Protocol: "tcp", Address: "0.0.0.0", Port: 49180, ListenerEvidence: &ListenerIdentity{Program: "frps", Application: "unverified"}}
+	if addr, ok := probeTarget(a); !ok || addr != "127.0.0.1:49180" {
 		t.Fatal(addr, ok)
 	}
 	a.Address = "198.51.100.9"

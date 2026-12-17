@@ -169,16 +169,16 @@ func TestSSHPasswordCheckSpeaksToHowTheOwnerLogsIn(t *testing.T) {
 
 	// Password guessing on record makes it urgent; key logins on record make it safe to do.
 	now := time.Now().UTC()
-	if err := a.Process(context.Background(), journalLine(1, now, "Accepted publickey for devuser from 93.184.216.34 port 50000 ssh2: ED25519 SHA256:test", nil), now); err != nil {
+	if err := a.Process(context.Background(), journalLine(1, now, "Accepted publickey for devuser from 240.0.0.147 port 50000 ssh2: ED25519 SHA256:test", nil), now); err != nil {
 		t.Fatal(err)
 	}
-	seedAlerts(t, a, Alert{ID: "guess", Kind: "ssh_bruteforce", Source: "93.184.216.99", Severity: "high", Time: now, Count: 3})
+	seedAlerts(t, a, Alert{ID: "guess", Kind: "ssh_bruteforce", Source: "240.0.0.137", Severity: "high", Time: now, Count: 3})
 	f = postureOf(a, "ssh_password").Findings[0]
 	if f.Severity != "high" || !strings.Contains(f.Explain, "3 次猜密码") || !strings.Contains(f.Steps[0], "都是用密钥登录的") {
 		t.Fatalf("%+v", f)
 	}
 	a.mu.Lock()
-	method := a.state.Sensors.Logins["93.184.216.34"].Method
+	method := a.state.Sensors.Logins["240.0.0.147"].Method
 	a.mu.Unlock()
 	if method != "publickey" {
 		t.Fatalf("login method not recorded: %q", method)

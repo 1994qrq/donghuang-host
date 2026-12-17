@@ -28,7 +28,7 @@ func TestInvestigationFollowupAtCapacityIsPassiveConcurrentAndLinked(t *testing.
 	}
 	c.a.chats = append(c.a.chats, parent)
 	c.a.chatMu.Unlock()
-	const q = `{"text":"8.8.4.4 上一次改了什么？","request_id":"retry-post"}`
+	const q = `{"text":"240.0.0.142 上一次改了什么？","request_id":"retry-post"}`
 	var wg sync.WaitGroup
 	ids := make(chan string, 2)
 	for range 2 {
@@ -66,7 +66,7 @@ func TestInvestigationFollowupAtCapacityIsPassiveConcurrentAndLinked(t *testing.
 	calls := len(model.inputs)
 	model.mu.Unlock()
 	payload := model.last()
-	if calls != 1 || strings.Contains(payload, "8.8.4.4") || strings.Contains(payload, "autonomy_authorization") || strings.Contains(payload, "repair_execution") || !strings.Contains(payload, "当时只核对了包清单") {
+	if calls != 1 || strings.Contains(payload, "240.0.0.142") || strings.Contains(payload, "autonomy_authorization") || strings.Contains(payload, "repair_execution") || !strings.Contains(payload, "当时只核对了包清单") {
 		t.Fatal("missing redaction, context, or request deduplication", calls)
 	}
 	_, original := c.call("GET", "/api/v1/conversations/old", "")

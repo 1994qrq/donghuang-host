@@ -150,7 +150,7 @@ func (a *Agent) autonomyPolicyView() autonomyPolicy {
 		p.Error = "授权状态尚未得到执行器刷新，暂停启动新动作"
 	}
 	if p.Policy.Mode == hostAllIn && !p.Policy.hostMode() {
-		p.Available, p.Error = false, "整机授权版本或有效期格式不受支持"
+		p.Available, p.Error = false, "整机授权声明已失效或有效期格式不受支持；请在 root 交互终端核对并重新授权"
 	}
 	return p
 }
@@ -285,7 +285,9 @@ func (a *Agent) saveAutonomyLocked() error {
 }
 
 func (a *Agent) serveAutonomy(w http.ResponseWriter, r *http.Request, route string) bool {
-	if a.serveModelBudget(w,r,route) {return true}
+	if a.serveModelBudget(w, r, route) {
+		return true
+	}
 	if a.serveAuthorityCandidates(w, r, route) {
 		return true
 	}
@@ -831,8 +833,8 @@ func (a *Agent) autonomyTick(now time.Time) {
 		if !slices.Contains(c.Scopes, scope.ID) {
 			continue
 		}
-		if !a.modelBudgetAllows(false,now) {
-			a.autonomy.Status="AI 调查日额度已用完或额度记录不可读；基础检测与自动防护继续"
+		if !a.modelBudgetAllows(false, now) {
+			a.autonomy.Status = "AI 调查日额度已用完或额度记录不可读；基础检测与自动防护继续"
 			return
 		}
 		if !urgent && now.Sub(a.autonomy.LastRun[scope.ID]) < time.Duration(c.Interval)*time.Second {
@@ -1044,6 +1046,10 @@ func (a *Agent) consumeAutonomyReply(x *autonomyCase, c autonomyControl, p auton
 		}
 	}
 	plan := normalizeRepairPlan(*suggestion.Repair)
+	if c.Mode == hostAllIn && (plan.ContainerAction != nil || len(plan.RestartUnits) != 0) {
+		x.State, x.Detail = "needs_owner", "停止或恢复容器、重启服务须由管理员逐次确认；整份计划未提交"
+		return
+	}
 	if c.Mode == hostAllIn && len(plan.Changes) != 0 {
 		x.State, x.Detail = "needs_owner", "整机自主调查的文件改动只能提出建议，须由管理员确认并限定受管业务目录；不会自动提交 root 文件改写"
 		return
@@ -1119,15 +1125,7 @@ func (a *Agent) consumeAutonomyReply(x *autonomyCase, c autonomyControl, p auton
 			x.State, x.Detail = "blocked", e.Error()
 			return
 		}
-		capability := "file_repair"
-		if plan.PackageAction != nil {
-			capability = "package_upgrade"
-		} else if plan.ContainerAction != nil {
-			capability = "container_stop"
-		} else if len(plan.Changes) == 0 {
-			capability = "service_restart"
-		}
-		if !a.hostCapabilityAvailable(p, capability) {
+		if plan.PackageAction == nil || !a.hostCapabilityAvailable(p, "package_upgrade") {
 			x.State, x.Detail = "unsupported", "执行器当前未发布可用的此项自主修复能力"
 			return
 		}

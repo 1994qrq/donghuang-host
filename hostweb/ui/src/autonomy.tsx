@@ -634,7 +634,7 @@ export function AutonomyPanel({
               {tr("开启范围：", "Enable for: ")}<strong>{hostMode ? tr("整机及新发现的调查目标", "Entire host and newly discovered targets") : scopes.join("、")}</strong>{tr(" · 巡查间隔 ", "· Interval ")}{interval}{tr(" 分钟", " minutes")}
             </p>
             {hostMode ? <>
-              <p>{tr("授权版本 ", "Grant revision")}{policy?.revision}{tr("。可按证据临时封禁来源、维护已安装的软件包、重启业务服务或停止本机容器，受执行器校验和额度限制。可能中断业务，不能保证降级软件或恢复内存与会话。", ". Evidence-based temporary blocks, package maintenance, service restarts and local container stops are subject to checks and quotas. Services may be interrupted. Downgrades, memory and session recovery are not guaranteed.")}</p>
+              <p>{tr("授权版本 ", "Grant revision")}{policy?.revision}{tr("。仅可依据证据临时封禁来源、维护已安装的软件包。服务重启和容器处置须单独确认。升级脚本仍可能中断业务，不保证降级。", ". Temporary source blocks and installed package upgrades only. Service restarts and container actions require separate approval. Package scripts may interrupt service. Downgrades are not guaranteed.")}</p>
               <p>{tr("整机自主不会自动改写文件、撤防、隔离文件或结束进程。独立紧急停服仍以设置页的授权为准。", "Host-wide autonomy cannot automatically edit files, lift protections, quarantine files or terminate processes. Emergency stops have separate settings.")}</p>
             </> : <p>
               {tr("AI 可以修改这些范围内的文件、运行已授权命令及重启指定服务；命令和重启可能中断业务。可恢复的文件计划在验证失败时尝试恢复；软件升级、数据库操作或外部命令不承诺通用回滚。容器停止是遏制措施。", "AI may edit authorised files, run approved commands and restart listed services. These actions can interrupt service. Eligible files may be restored on failed verification. Upgrades, database and external operations offer no general rollback. Container stops are for containment.")}

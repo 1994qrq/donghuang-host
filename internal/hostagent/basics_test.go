@@ -392,7 +392,7 @@ func TestWebServerIsAskedForWhatScannersAskFor(t *testing.T) {
 	if ev, ok := parseWebLine(line("127.0.0.1", "/.git/HEAD"), "auto", time.Now()); !ok || ev.Pattern != "" || ev.Kind != "web_access" || ev.Category != "self_check" {
 		t.Fatalf("%+v", ev)
 	}
-	if ev, _ := parseWebLine(line("45.9.148.3", "/.git/HEAD"), "auto", time.Now()); ev.Pattern != "sensitive_probe_path" {
+	if ev, _ := parseWebLine(line("203.0.113.139", "/.git/HEAD"), "auto", time.Now()); ev.Pattern != "sensitive_probe_path" {
 		t.Fatalf("%+v", ev)
 	}
 	if ev, _ := parseWebLine(line("127.0.0.1", "/.git/config"), "auto", time.Now()); ev.Pattern != "sensitive_probe_path" {
@@ -515,11 +515,11 @@ func TestTheChecksOwnRequestsAreNeitherProbesNorAnErrorBurst(t *testing.T) {
 	if len(a.state.Alerts) != 0 || len(a.state.Sensors.Clients) != 0 {
 		t.Fatalf("the check reported itself: %+v", a.state.Alerts)
 	}
-	write("45.9.148.3")
+	write("203.0.113.139")
 	a.readWebLogs(context.Background(), root)
 	kinds := map[string]bool{}
 	for _, alert := range a.state.Alerts {
-		kinds[alert.Kind] = alert.Source == "45.9.148.3"
+		kinds[alert.Kind] = alert.Source == "203.0.113.139"
 	}
 	if !kinds["web_probe"] || !kinds["web_error_burst"] {
 		t.Fatalf("the same requests from elsewhere are a scan: %+v", a.state.Alerts)
@@ -549,7 +549,7 @@ func TestTheChecksOwnRequestsArriveFromThisMachinesOwnAddress(t *testing.T) {
 	}
 	// A request from elsewhere with the product's user agent copied into it is
 	// still a stranger: the address is what cannot be faked from outside.
-	if selfRequestFrom(netip.MustParseAddr("45.9.148.3"), local, "/.git/HEAD", now) {
+	if selfRequestFrom(netip.MustParseAddr("203.0.113.139"), local, "/.git/HEAD", now) {
 		t.Fatal("a remote source was excused by its user agent")
 	}
 	// The local address alone does not excuse a path the product never asks

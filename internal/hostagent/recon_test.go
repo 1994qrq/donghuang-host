@@ -194,7 +194,7 @@ func TestReconPrunesExpiredSources(t *testing.T) {
 
 // Uploads are counted but a normal upload must not be a probe alert.
 func TestOrdinaryUploadIsNotAProbe(t *testing.T) {
-	e, ok := parseWebLine([]byte(`1.2.3.4 - - [02/Jan/2026:15:04:05 -0700] "POST /api/profile/avatar HTTP/1.1" 200 10 "-" "Mozilla/5.0"`), "auto", time.Now())
+	e, ok := parseWebLine([]byte(`203.0.113.145 - - [02/Jan/2026:15:04:05 -0700] "POST /api/profile/avatar HTTP/1.1" 200 10 "-" "Mozilla/5.0"`), "auto", time.Now())
 	if !ok {
 		t.Fatal("line did not parse")
 	}

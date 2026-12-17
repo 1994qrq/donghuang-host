@@ -226,39 +226,30 @@ else:raise SystemExit("unexpected host mutation admission")
         ledger=json.loads((self.state/'autonomy-ledger.json').read_text())[0]
         self.assertFalse(ledger['mutation_started']);self.assertTrue(ledger['result_known']);self.assertEqual(ledger['effect'],'not_started')
 
-    def test_native_pure_service_restart_has_state_only_backup(self):
-        if not Path('/run/systemd/system').is_dir():self.skipTest('real systemd required')
-        self.enroll();unit='dh-allin-native-'+os.urandom(6).hex()+'.service'
-        created=subprocess.run(['/usr/bin/systemd-run','--quiet','--unit='+unit,'--property=User=nobody',
-            '--property=PrivateNetwork=yes','--property=RuntimeMaxSec=120','/usr/bin/sleep','90'],capture_output=True,timeout=15)
-        if created.returncode:self.fail('isolated transient service creation failed: '+created.stderr.decode()[:200])
-        self.addCleanup(lambda:subprocess.run(['/usr/bin/systemctl','stop',unit],capture_output=True,timeout=20))
-        job,request,plan=self.envelope()
-        plan.update(changes=[],restart_units=[unit])
-        raw=json.dumps(plan);request.update(plan_json=raw,plan_sha256=hashlib.sha256(raw.encode()).hexdigest())
-        self.h.atomic(job/'request.json',request);self.h.atomic(self.spool/job.name/'request.json',request)
-        self.h.process(job,self.backups,request)
-        receipt=json.loads((job/'receipt.json').read_text())
-        self.assertEqual(receipt['state'],'succeeded',receipt)
-        self.assertEqual(receipt['backup_kind'],'service_state_only');self.assertFalse(receipt['files_backed_up'])
-        self.assertFalse((self.backups/job.name/'files.tar').exists())
-        self.assertTrue(receipt['verified']);self.assertFalse(receipt['recovery_available'])
-        # A real pause after the next state-only backup, before restart, is a
-        # known non-execution rather than an unknown service effect.
-        before=self.h.unit_identities([unit],Path('/'))
-        next_job,next_request,next_plan=self.envelope()
-        next_plan.update(changes=[],restart_units=[unit]);raw=json.dumps(next_plan)
-        next_request.update(plan_json=raw,plan_sha256=hashlib.sha256(raw.encode()).hexdigest())
-        self.h.atomic(next_job/'request.json',next_request);self.h.atomic(self.spool/next_job.name/'request.json',next_request)
-        actual=self.h.atomic
-        def pause_after_state_backup(path,value):
-            actual(path,value)
-            if path.name=='manifest.json' and value.get('kind')=='service_state_only':
-                actual(self.spool.parent/'autonomy-control.json',dict(self.control,enabled=False))
-        with patch.object(self.h,'atomic',side_effect=pause_after_state_backup):self.h.process(next_job,self.backups,next_request)
-        paused=json.loads((next_job/'receipt.json').read_text())
-        self.assertEqual(paused['effect'],'not_started',paused);self.assertFalse(paused['mutation_started'])
-        self.assertTrue(paused['result_known']);self.assertEqual(self.h.unit_identities([unit],Path('/')),before)
+    def test_whole_host_rejects_disruptive_and_mixed_jobs_before_binding(self):
+        self.enroll()
+        for extra in [dict(restart_units=['example.service']),
+                      dict(container_action={'operation':'stop','id':'a'*64}),
+                      dict(container_action={'operation':'start','id':'a'*64}),
+                      dict(restart_units=['example.service'],package_action={'operation':'upgrade'})]:
+            with self.subTest(extra=extra):
+                job,request,plan=self.envelope()
+                plan.update(changes=[],**extra)
+                raw=json.dumps(plan)
+                request.update(plan_json=raw,plan_sha256=hashlib.sha256(raw.encode()).hexdigest())
+                self.h.atomic(job/'request.json',request)
+                self.h.atomic(self.spool/job.name/'request.json',request)
+                with patch.object(self.h,'unit_identities',side_effect=AssertionError('must not inspect units')), \
+                     patch.object(self.h.repair_container,'inspect',side_effect=AssertionError('must not inspect containers')):
+                    with self.assertRaisesRegex(ValueError,'needs_owner'):
+                        self.h.repair_policy.Authorization(self.h,plan,request,job)
+                    with self.assertRaisesRegex(ValueError,'needs_owner'):
+                        self.h.process(job,self.backups,request)
+                receipt=json.loads((job/'receipt.json').read_text())
+                self.assertEqual(receipt['effect'],'not_started')
+                self.assertFalse(receipt['mutation_started'])
+                self.assertIn('needs_owner',json.dumps(receipt))
+                self.assertFalse((job/'bound-plan.json').exists())
 
     def test_binding_target_drift_never_rebinds(self):
         self.enroll();job,request,plan=self.envelope()
@@ -516,17 +507,23 @@ else:raise SystemExit("unexpected host mutation admission")
                     if b'time.sleep(20)' in (Path('/proc')/str(pid)/'cmdline').read_bytes():os.kill(pid,15)
                 except (FileNotFoundError,ProcessLookupError):pass
 
-    def test_host_container_binding_uses_live_target_and_rejects_drift(self):
-        self.enroll();job,request,plan=self.envelope()
-        plan.update(changes=[],container_action={'operation':'stop','id':'a'*64})
-        facts={'container_before':{'id':'a'*64,'image':'sha256:'+'b'*64,'name':'harmless-app'},'inventory_hash':'c'*64}
-        with patch.object(self.h.repair_container,'inspect',return_value=facts):
-            authority=self.h.repair_policy.Authorization(self.h,plan,request,job)
-            self.assertEqual(authority.binding['target']['id'],'a'*64)
-            self.h.inspect(authority.plan,self.backups,True,authority.binding)
-        with patch.object(self.h.repair_container,'inspect',return_value=dict(facts,inventory_hash='d'*64)):
-            with self.assertRaisesRegex(ValueError,'root绑定后发生变化'):
-                self.h.inspect(authority.plan,self.backups,True,authority.binding)
+    def test_old_declarations_require_new_root_consent_and_remain_revocable(self):
+        policy,_,_=self.enroll()
+        for version in ('host-all-in-v1','host-all-in-v2'):
+            stale=dict(policy,declaration_version=version)
+            with self.assertRaisesRegex(ValueError,'重新核对'):
+                self.h.repair_host.validate_policy(self.h,stale)
+        self.h.atomic(self.h.repair_policy.POLICY,stale)
+        self.h.repair_policy.publish(self.h)
+        view=json.loads(((getattr(self.h,'RUNTIME',None) or self.state)/'autonomy-policy.json').read_bytes())
+        self.assertFalse(view['available'])
+        for row in self.h.repair_host.capabilities(self.h):
+            if row['id'] in ('service_restart','container_stop'):
+                self.assertFalse(row['available'])
+                self.assertTrue(row['requires_owner'])
+                self.assertEqual(row['executor'],'none')
+        self.terminal('--revoke')
+        self.assertFalse(self.h.repair_policy.POLICY.exists())
 
     def service_fixture(self):
         policy,digest,_=self.enroll()

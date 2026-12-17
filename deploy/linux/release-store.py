@@ -62,6 +62,12 @@ def version(value):
         raise ValueError('仅接受正式版本 v主版本.次版本.修订号')
     return tuple(map(int, match.groups()))
 
+def installed_version(value):
+    # Source builds can be migrated, but must never be offered as an update.
+    local = value in ('v0.2.0-local.1', 'v0.2.1-local.1')
+    return (*version(value[:-8] if local else value), 0 if local else 1)
+
+
 def arch():
     value = {'x86_64': 'amd64', 'aarch64': 'arm64', 'arm64': 'arm64'}.get(platform.machine())
     if not value:

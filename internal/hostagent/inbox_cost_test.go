@@ -28,7 +28,7 @@ func TestInboxSparseIndexKeepsLastDuplicateAndMissingEvidence(t *testing.T) {
 	if len(groups) != 1 || len(groups[0].Items) != 1 || !strings.Contains(groups[0].Items[0].Text, "/last") || strings.Contains(groups[0].Items[0].Text, "/first") {
 		t.Fatalf("%+v", groups)
 	}
-	a.state.Alerts[0].Source = "8.8.8.8" // Synthetic source; no network requests.
+	a.state.Alerts[0].Source = "240.0.0.8" // Synthetic source; no network requests.
 	a.state.Alerts[0].Time = now.Add(-staleAfter - time.Hour)
 	a.state.Alerts[0].Evidence = []string{"gone-1", "gone-2", "gone-3"}
 	groups = a.inboxLocked(now)

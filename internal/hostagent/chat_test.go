@@ -113,8 +113,8 @@ func chatSetup(t *testing.T, reply map[string]any) (chatHarness, *chatModel, str
 	now := time.Now().UTC()
 	a.mu.Lock()
 	a.sensorRoot = root
-	a.state.Events = append(a.state.Events, Event{ID: "ev-keys", Kind: "persistence_changed", Time: now, Path: "/home/devuser/.ssh/authorized_keys", Summary: "SSH 授权密钥改变", Detail: "来自 8.8.4.4 的会话之后"})
-	a.state.Alerts = append(a.state.Alerts, Alert{ID: "al-1", Kind: "ssh_bruteforce", Source: "8.8.4.4", Severity: "high", Time: now, Summary: "8.8.4.4 连续认证失败", Evidence: []string{"ev-keys"}, Count: 3})
+	a.state.Events = append(a.state.Events, Event{ID: "ev-keys", Kind: "persistence_changed", Time: now, Path: "/home/devuser/.ssh/authorized_keys", Summary: "SSH 授权密钥改变", Detail: "来自 240.0.0.142 的会话之后"})
+	a.state.Alerts = append(a.state.Alerts, Alert{ID: "al-1", Kind: "ssh_bruteforce", Source: "240.0.0.142", Severity: "high", Time: now, Summary: "240.0.0.142 连续认证失败", Evidence: []string{"ev-keys"}, Count: 3})
 	a.mu.Unlock()
 	token := strings.Repeat("t", 40)
 	publishTestReadModels(t, a)
@@ -126,7 +126,7 @@ var goodReply = map[string]any{
 	"analysis": "外部地址A 在猜 账号A 的密码，建议封禁。",
 	"suggestions": []map[string]any{
 		{"title": "封禁 外部地址A", "detail": "先封禁一小时", "action": map[string]string{"kind": "block", "target": "外部地址A"}},
-		{"title": "封禁别的地址", "detail": "", "action": map[string]string{"kind": "block", "target": "1.1.1.1"}},
+		{"title": "封禁别的地址", "detail": "", "action": map[string]string{"kind": "block", "target": "240.0.0.8"}},
 		{"title": "关机", "detail": "", "action": map[string]string{"kind": "shutdown", "target": "资产1"}},
 		{"title": "处理完标记", "detail": "", "action": map[string]string{"kind": "resolve", "target": "告警1"}},
 		{"title": "修改 账号A 的密码", "detail": "用 passwd 修改", "action": nil},
@@ -141,7 +141,7 @@ func TestChatSendsOnlyCodeNamesAndRevealsThemLocally(t *testing.T) {
 	}
 	conv = c.settled(conv["id"].(string))
 	sent := model.last()
-	for _, secret := range []string{"8.8.4.4", "devuser"} {
+	for _, secret := range []string{"240.0.0.142", "devuser"} {
 		if strings.Contains(sent, secret) {
 			t.Fatalf("model input leaked %q: %s", secret, sent)
 		}
@@ -149,12 +149,12 @@ func TestChatSendsOnlyCodeNamesAndRevealsThemLocally(t *testing.T) {
 	if !strings.Contains(sent, "外部地址A") || !strings.Contains(sent, "账号A") || !strings.Contains(sent, "告警1") {
 		t.Fatal("model input must carry code names and handles", sent)
 	}
-	if conv["title"] != "8.8.4.4 猜密码" {
+	if conv["title"] != "240.0.0.142 猜密码" {
 		t.Fatal("AI must name the conversation, shown with the real address", conv["title"])
 	}
 	msgs := conv["messages"].([]any)
 	reply := msgs[len(msgs)-1].(map[string]any)
-	if !strings.Contains(reply["text"].(string), "8.8.4.4") || !strings.Contains(reply["text"].(string), "devuser") {
+	if !strings.Contains(reply["text"].(string), "240.0.0.142") || !strings.Contains(reply["text"].(string), "devuser") {
 		t.Fatal("console must show real values", reply["text"])
 	}
 	sg := reply["suggestions"].([]any)
@@ -165,7 +165,7 @@ func TestChatSendsOnlyCodeNamesAndRevealsThemLocally(t *testing.T) {
 		a, _ := sg[i].(map[string]any)["action"].(map[string]any)
 		return a
 	}
-	if a := action(0); a["kind"] != "block" || a["source"] != "8.8.4.4" || a["target"] != "8.8.4.4" {
+	if a := action(0); a["kind"] != "block" || a["source"] != "240.0.0.142" || a["target"] != "240.0.0.142" {
 		t.Fatal("valid block must resolve to the real source", a)
 	}
 	if action(1) != nil || action(2) != nil || action(4) != nil {
@@ -191,14 +191,14 @@ func TestChatContinuesWithLiveStateAndSurvivesRestart(t *testing.T) {
 	id := conv["id"].(string)
 	c.settled(id)
 	c.a.mu.Lock()
-	c.a.state.ManualBlocks = map[string]time.Time{"8.8.4.4": time.Now().Add(time.Hour)}
+	c.a.state.ManualBlocks = map[string]time.Time{"240.0.0.142": time.Now().Add(time.Hour)}
 	c.a.mu.Unlock()
-	if code, out := c.call("POST", "/api/v1/conversations/"+id+"/messages", `{"text":"8.8.4.4 现在封住了吗？devuser 要改密码吗"}`); code != 200 {
+	if code, out := c.call("POST", "/api/v1/conversations/"+id+"/messages", `{"text":"240.0.0.142 现在封住了吗？devuser 要改密码吗"}`); code != 200 {
 		t.Fatal(code, out)
 	}
 	conv = c.settled(id)
 	sent := model.last()
-	if strings.Contains(sent, "8.8.4.4") || strings.Contains(sent, "devuser") {
+	if strings.Contains(sent, "240.0.0.142") || strings.Contains(sent, "devuser") {
 		t.Fatal("the operator's own text must be redacted too", sent)
 	}
 	var payload struct {
@@ -230,7 +230,7 @@ func TestChatContinuesWithLiveStateAndSurvivesRestart(t *testing.T) {
 	}
 	again.chatMu.Lock()
 	defer again.chatMu.Unlock()
-	if len(again.chats) != 1 || again.chats[0].ID != id || len(again.chats[0].Messages) != 4 || again.chats[0].Aliases["外部地址A"] != "8.8.4.4" {
+	if len(again.chats) != 1 || again.chats[0].ID != id || len(again.chats[0].Messages) != 4 || again.chats[0].Aliases["外部地址A"] != "240.0.0.142" {
 		t.Fatal("conversation lost on restart", again.chats)
 	}
 	info, err := os.Stat(again.chatFile())
@@ -260,7 +260,7 @@ func TestChatInterruptedByRestartSaysSo(t *testing.T) {
 func TestChatRefusesWithoutConsentAndPreviewShowsWhatIsSent(t *testing.T) {
 	c, model, _ := chatSetup(t, goodReply)
 	code, preview := c.call("POST", "/api/v1/conversations/preview", `{"kind":"alert","id":"al-1"}`)
-	if code != 200 || preview["ready"] != true || preview["model"] != "m2" || strings.Contains(mustJSON(preview["payload"]), "8.8.4.4") {
+	if code != 200 || preview["ready"] != true || preview["model"] != "m2" || strings.Contains(mustJSON(preview["payload"]), "240.0.0.142") {
 		t.Fatal("preview must show the redacted payload and the serving model", code, preview)
 	}
 	c.a.mu.Lock()
@@ -323,18 +323,18 @@ func TestOwnerCanAskAboutTheWholeServerInTheirOwnWords(t *testing.T) {
 	c.a.mu.Unlock()
 	publishTestReadModels(t, c.a)
 
-	code, preview := c.call("POST", "/api/v1/conversations/preview", `{"kind":"host","question":"8.8.4.4 还在攻击我吗？devuser 这个账号安全吗"}`)
+	code, preview := c.call("POST", "/api/v1/conversations/preview", `{"kind":"host","question":"240.0.0.142 还在攻击我吗？devuser 这个账号安全吗"}`)
 	payload, _ := preview["payload"].(map[string]any)
-	if code != 200 || payload["overview"] == nil || !strings.Contains(payload["question"].(string), "外部地址A") || strings.Contains(payload["question"].(string), "8.8.4.4") {
+	if code != 200 || payload["overview"] == nil || !strings.Contains(payload["question"].(string), "外部地址A") || strings.Contains(payload["question"].(string), "240.0.0.142") {
 		t.Fatal("the preview must show the overview and the question as it will be sent", code, preview)
 	}
-	code, conv := c.call("POST", "/api/v1/conversations", `{"kind":"host","question":"8.8.4.4 还在攻击我吗？devuser 这个账号安全吗"}`)
+	code, conv := c.call("POST", "/api/v1/conversations", `{"kind":"host","question":"240.0.0.142 还在攻击我吗？devuser 这个账号安全吗"}`)
 	if code != 200 {
 		t.Fatal("create failed", code, conv)
 	}
 	conv = c.settled(conv["id"].(string))
 	sent := model.last()
-	for _, secret := range []string{"8.8.4.4", "devuser"} {
+	for _, secret := range []string{"240.0.0.142", "devuser"} {
 		if strings.Contains(sent, secret) {
 			t.Fatalf("an address or account typed into the question must leave as a code name: %s", sent)
 		}
@@ -345,7 +345,7 @@ func TestOwnerCanAskAboutTheWholeServerInTheirOwnWords(t *testing.T) {
 		}
 	}
 	first := conv["messages"].([]any)[0].(map[string]any)["text"].(string)
-	if !strings.Contains(first, "8.8.4.4") || !strings.Contains(first, "devuser") {
+	if !strings.Contains(first, "240.0.0.142") || !strings.Contains(first, "devuser") {
 		t.Fatal("the console shows the question as the owner typed it", first)
 	}
 	if subject := conv["subject"].(map[string]any); subject["kind"] != "host" || subject["label"] != "整台服务器" {

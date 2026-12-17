@@ -11,14 +11,11 @@ py=python3; if ! command -v python3 >/dev/null; then py=python; fi
 "$py" -B scripts/notices.py
 required_go=$(awk '$1 == "go" {print "go" $2}' go.mod)
 actual_go=$(bash scripts/go.sh env GOVERSION)
-if [[ -z $required_go || $actual_go != "$required_go" ]]; then
-  echo "Release toolchain mismatch. Expected $required_go, got $actual_go." >&2
-  exit 1
-fi
+release_version="${DONGHUANG_VERSION:-$(git describe --tags --always --dirty)}"
+bash scripts/check-go-version.sh "$required_go" "$actual_go" "$release_version"
 case "$target_arch" in amd64|arm64) ;; *) echo 'Supported architectures: amd64, arm64' >&2; exit 1;; esac
 package_path="dist/donghuang-host-linux-$target_arch"
 mkdir -p "$package_path"
-release_version="${DONGHUANG_VERSION:-$(git describe --tags --always --dirty)}"
 build_revision="$(git rev-parse HEAD)"
 # Bind release metadata to the source revision. A release builder may specify
 # the source epoch explicitly; normalize both ELF and archive timestamps.
@@ -31,7 +28,7 @@ if not re.fullmatch("[0-9]{1,10}",value) or int(value)>4294967295:
 print(datetime.datetime.fromtimestamp(int(value),datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))')
 GOOS=linux GOARCH="$target_arch" CGO_ENABLED=0 bash scripts/go.sh build -buildvcs=true -trimpath -ldflags "-X donghuang/internal/buildinfo.Version=$release_version -X donghuang/internal/buildinfo.Revision=$build_revision -X donghuang/internal/buildinfo.BuiltAt=$build_time" -o "$package_path/donghuang-host" ./cmd/donghuang
 build_info=$(bash scripts/go.sh version -m "$package_path/donghuang-host")
-if ! grep -Fxq "$(printf '\tbuild\tvcs.revision=%s' "$build_revision")" <<< "$build_info" || ! grep -Fxq $'\tbuild\tvcs.modified=false' <<< "$build_info" || [[ ${build_info%%$'\n'*} != *": $required_go" ]]; then
+if ! grep -Fxq "$(printf '\tbuild\tvcs.revision=%s' "$build_revision")" <<< "$build_info" || ! grep -Fxq $'\tbuild\tvcs.modified=false' <<< "$build_info" || [[ ${build_info%%$'\n'*} != *": $actual_go" ]]; then
   echo 'ELF has no matching clean Git revision. Build from a clean clone with a .git directory.' >&2
   exit 1
 fi

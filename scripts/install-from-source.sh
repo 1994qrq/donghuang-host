@@ -21,7 +21,8 @@ fi
 export GOWORK=off GOTOOLCHAIN=local
 unset DONGHUANG_GO
 required="go$(awk '$1 == "go" {print $2; exit}' go.mod)"
-[[ $(go env GOVERSION) == "$required" ]] || fail "Required Go version / 所需 Go 版本: $required"
+export DONGHUANG_VERSION=v0.2.1-local.1
+bash scripts/check-go-version.sh "$required" "$(go env GOVERSION)" "$DONGHUANG_VERSION"
 case "$(uname -m)" in
   x86_64) arch=amd64 ;;
   aarch64|arm64) arch=arm64 ;;
@@ -30,7 +31,6 @@ esac
 bash ./deploy/linux/bootstrap.sh --doctor
 go mod download
 go mod verify
-export DONGHUANG_VERSION=v0.2.0-local.1
 bash scripts/build-host-linux.sh "$arch"
 package="dist/donghuang-host-linux-$arch"
 [[ -x $package/donghuang-host && -f $package/install.sh ]] || fail 'Build incomplete. 构建未完成。'

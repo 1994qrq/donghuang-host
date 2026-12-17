@@ -46,7 +46,7 @@ class UpdateConsoleTests(unittest.TestCase):
     def run_job(self,request=None,observations=None,guard=None):
         def api(route,authenticated=False):
             if route.endswith('guard'): return guard or {'id':self.request['id'],'ready':True,'current':'v0.1.8'}
-            if route=='health':return {'version':'v0.1.9'}
+            if route=='health':return {'version':self.manifest['version']}
             return {'ready':True}
         def install(args,**kwargs):
             self.update.RECEIPT.write_text(json.dumps({'job_id':self.request['id'],'state':'installed','backup':'/lab/backup'}))
@@ -91,6 +91,15 @@ class UpdateConsoleTests(unittest.TestCase):
         (self.worker.ROOT/'status.json').unlink()
         self.manifest['version']='v0.1.7'
         self.assertEqual(self.run_job(dict(self.request,version='v0.1.7')),0)
+
+    def test_confirmed_source_build_migration_keeps_exact_guard_identity(self):
+        self.worker.INSTALLED.write_text('v0.2.0-local.1')
+        self.manifest.update(version='v0.2.1')
+        (self.store.ROOT/'latest.json').write_text(json.dumps(self.manifest))
+        self.request.update(current='v0.2.0-local.1',version='v0.2.1')
+        guard={'id':self.request['id'],'current':self.request['current'],'ready':True}
+        self.assertEqual(self.run_job(guard=guard),1)
+        self.assertEqual(self.result()['state'],'installed')
 
     def test_active_ai_guard_blocks_install(self):
         self.assertEqual(self.run_job(guard={'id':self.request['id'],'current':'v0.1.8','ready':False}),0)

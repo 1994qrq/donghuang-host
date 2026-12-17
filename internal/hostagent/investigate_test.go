@@ -15,22 +15,22 @@ import (
 // Built from pieces so that no scanner takes the fixture for a real key.
 var fakePrivateKey = "-----BEGIN " + "OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmU\n-----END " + "OPENSSH PRIVATE KEY-----"
 
-const selftest = "#!/usr/bin/env python3\n# helper self test\nimport socket\nDB_PASSWORD = \"hunter2-very-secret\"\ns = socket.create_connection((\"8.8.4.4\", 443))\nprint(open(\"/home/devuser/notes.txt\").read())\n"
+const selftest = "#!/usr/bin/env python3\n# helper self test\nimport socket\nDB_PASSWORD = \"hunter2-very-secret\"\ns = socket.create_connection((\"240.0.0.142\", 443))\nprint(open(\"/home/devuser/notes.txt\").read())\n"
 
 // lookupAgent is a host with a script in /tmp, two accounts and a service.
 func lookupAgent(t *testing.T) (*Agent, *aliaser) {
 	t.Helper()
 	a, _ := newConfiguredAgent(t)
 	root := hostFiles(t, map[string]string{
-		"tmp/helper_selftest.py":          selftest,
-		"tmp/blob.bin":                    "\x7fELF\x02\x01\x01\x00rest",
-		"tmp/empty":                       "",
-		"etc/passwd":                      "root:x:0:0::/root:/bin/bash\ndevuser:x:1000:1000::/home/devuser:/bin/bash\nwww-data:x:33:33::/var/www:/usr/sbin/nologin\nghost:x:1001:1001::/home/ghost:/bin/sh\n",
-		"etc/group":                       "root:x:0:\nsudo:x:27:devuser\ndevuser:x:1000:\nwww-data:x:33:\n",
-		"etc/shadow":                      "root:*:19000::::::\ndevuser:$y$j9T$abcdefgh$ijklmnop:19000::::::\nghost::19000::::::\n",
-		"home/devuser/.ssh/authorized_keys":   "# laptop\nssh-ed25519 AAAAC3Nza laptop\nssh-ed25519 AAAAC3Nzb phone\n",
-		"home/devuser/.ssh/id_ed25519":        fakePrivateKey + "\n",
-		"etc/systemd/system/shop.service": "[Unit]\nDescription=shop\n[Service]\nEnvironment=API_TOKEN=abcdef123456\nExecStart=/usr/bin/node /srv/shop/app.js\n",
+		"tmp/helper_selftest.py":            selftest,
+		"tmp/blob.bin":                      "\x7fELF\x02\x01\x01\x00rest",
+		"tmp/empty":                         "",
+		"etc/passwd":                        "root:x:0:0::/root:/bin/bash\ndevuser:x:1000:1000::/home/devuser:/bin/bash\nwww-data:x:33:33::/var/www:/usr/sbin/nologin\nghost:x:1001:1001::/home/ghost:/bin/sh\n",
+		"etc/group":                         "root:x:0:\nsudo:x:27:devuser\ndevuser:x:1000:\nwww-data:x:33:\n",
+		"etc/shadow":                        "root:*:19000::::::\ndevuser:$y$j9T$abcdefgh$ijklmnop:19000::::::\nghost::19000::::::\n",
+		"home/devuser/.ssh/authorized_keys": "# laptop\nssh-ed25519 AAAAC3Nza laptop\nssh-ed25519 AAAAC3Nzb phone\n",
+		"home/devuser/.ssh/id_ed25519":      fakePrivateKey + "\n",
+		"etc/systemd/system/shop.service":   "[Unit]\nDescription=shop\n[Service]\nEnvironment=API_TOKEN=abcdef123456\nExecStart=/usr/bin/node /srv/shop/app.js\n",
 		"etc/systemd/system/multi-user.target.wants/shop.service": "link",
 		"etc/crontab":                      "# m h dom mon dow user command\n17 * * * * root cd / && run-parts --report /etc/cron.hourly\n",
 		"etc/cron.d/backup":                "0 3 * * * root /usr/local/bin/backup.sh --password=topsecret\n",
@@ -43,11 +43,11 @@ func lookupAgent(t *testing.T) (*Agent, *aliaser) {
 	a.inventory = inventory.Snapshot{CollectedAt: now, Packages: []inventory.Package{{Name: "openssl", Version: "3.0.13"}, {Name: "libssl3t64", Version: "3.0.13"}},
 		Assets: []inventory.Asset{{ID: "web", Protocol: "tcp", Port: 8080, BindScope: "all_interfaces", ObservedType: "nodejs", Processes: []inventory.Process{{PID: 4242, UID: "33", Executable: "/usr/bin/node", Unit: "shop.service"}}}}}
 	a.state.Sensors.PathActors = map[string]PathActor{"/tmp/helper_selftest.py": {Time: now.Add(-time.Hour), Operation: "create", Exe: "/usr/bin/python3", Chain: []ProcessEvidence{{PID: 9, Executable: "/usr/bin/python3"}, {PID: 8, Executable: "/usr/sbin/sshd"}}}}
-	a.state.Sensors.Logins = map[string]LoginRecord{"8.8.4.4": {User: "devuser", Last: now.Add(-2 * time.Hour), Count: 3, Method: "publickey"}}
+	a.state.Sensors.Logins = map[string]LoginRecord{"240.0.0.142": {User: "devuser", Last: now.Add(-2 * time.Hour), Count: 3, Method: "publickey"}}
 	a.state.Events = append(a.state.Events,
-		Event{ID: "l1", Kind: "ssh_success", Source: "8.8.4.4", User: "devuser", Auth: "publickey", Time: now.Add(-2 * time.Hour)},
-		Event{ID: "f1", Kind: "ssh_failure", Source: "9.9.9.9", User: "admin", Time: now.Add(-3 * time.Hour)},
-		Event{ID: "f2", Kind: "ssh_failure", Source: "9.9.9.9", User: "root", Time: now.Add(-3*time.Hour + time.Minute)},
+		Event{ID: "l1", Kind: "ssh_success", Source: "240.0.0.142", User: "devuser", Auth: "publickey", Time: now.Add(-2 * time.Hour)},
+		Event{ID: "f1", Kind: "ssh_failure", Source: "240.0.0.146", User: "admin", Time: now.Add(-3 * time.Hour)},
+		Event{ID: "f2", Kind: "ssh_failure", Source: "240.0.0.146", User: "root", Time: now.Add(-3*time.Hour + time.Minute)},
 		Event{ID: "s1", Kind: "temporary_script", Path: "/tmp/helper_selftest.py", Time: now.Add(-time.Hour), Summary: "临时目录脚本被执行"},
 	)
 	accounts := a.loginAccountsLocked()
@@ -67,7 +67,7 @@ func look(t *testing.T, a *Agent, z *aliaser, request string) (map[string]any, C
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, private := range []string{"8.8.4.4", "9.9.9.9", "devuser", "hunter2", "topsecret", "abcdef123456", "b3BlbnNzaC1rZXk", "$y$j9T$"} {
+	for _, private := range []string{"240.0.0.142", "240.0.0.146", "devuser", "hunter2", "topsecret", "abcdef123456", "b3BlbnNzaC1rZXk", "$y$j9T$"} {
 		if strings.Contains(string(b), private) || strings.Contains(check.Target+check.Result, private) && private != "devuser" {
 			t.Fatalf("%s leaked %q: %s | %+v", request, private, b, check)
 		}
@@ -155,23 +155,23 @@ func TestFileLookupsShowTheScriptWithoutItsSecrets(t *testing.T) {
 		t.Fatalf("%+v %+v", result, check)
 	}
 	for request, says := range map[string]string{
-		`{"tool":"read_file","path":"/tmp/blob.bin"}`:             "二进制",
-		`{"tool":"read_file","path":"/tmp/gone.sh"}`:              "不存在",
-		`{"tool":"read_file","path":"/tmp/empty"}`:                "空的",
-		`{"tool":"read_file","path":"/etc/shadow"}`:               "没有读取内容",
+		`{"tool":"read_file","path":"/tmp/blob.bin"}`:                 "二进制",
+		`{"tool":"read_file","path":"/tmp/gone.sh"}`:                  "不存在",
+		`{"tool":"read_file","path":"/tmp/empty"}`:                    "空的",
+		`{"tool":"read_file","path":"/etc/shadow"}`:                   "没有读取内容",
 		`{"tool":"read_file","path":"/home/devuser/.ssh/id_ed25519"}`: "没有读取内容",
-		`{"tool":"read_file","path":"/tmp"}`:                      "list_dir",
-		`{"tool":"read_file","path":"/proc/1/environ"}`:           "process",
-		`{"tool":"read_file","path":"relative.txt"}`:              "完整路径",
-		`{"tool":"list_dir","path":"/tmp/helper_selftest.py"}`:    "不是目录",
-		`{"tool":"list_dir","path":"/nowhere"}`:                   "不存在",
-		`{"tool":"file_info","path":"/tmp/gone.sh"}`:              "不存在",
-		`{"tool":"service","name":"../../etc/passwd"}`:            "服务名",
-		`{"tool":"account","name":"nobody-here"}`:                 "没有这个账号",
-		`{"tool":"package","name":"nginx"}`:                       "没有这个名字",
-		`{"tool":"package","name":"openssl"}`:                     "3.0.13",
-		`{"tool":"process","name":"x"}`:                           "两个字符",
-		`{"tool":"events","path":"/var/nothing"}`:                 "没有找到",
+		`{"tool":"read_file","path":"/tmp"}`:                          "list_dir",
+		`{"tool":"read_file","path":"/proc/1/environ"}`:               "process",
+		`{"tool":"read_file","path":"relative.txt"}`:                  "完整路径",
+		`{"tool":"list_dir","path":"/tmp/helper_selftest.py"}`:        "不是目录",
+		`{"tool":"list_dir","path":"/nowhere"}`:                       "不存在",
+		`{"tool":"file_info","path":"/tmp/gone.sh"}`:                  "不存在",
+		`{"tool":"service","name":"../../etc/passwd"}`:                "服务名",
+		`{"tool":"account","name":"nobody-here"}`:                     "没有这个账号",
+		`{"tool":"package","name":"nginx"}`:                           "没有这个名字",
+		`{"tool":"package","name":"openssl"}`:                         "3.0.13",
+		`{"tool":"process","name":"x"}`:                               "两个字符",
+		`{"tool":"events","path":"/var/nothing"}`:                     "没有找到",
 	} {
 		if _, check := look(t, a, z, request); !strings.Contains(check.Result, says) {
 			t.Errorf("%s: %+v", request, check)
@@ -303,7 +303,7 @@ func TestAssistantLooksAtTheHostBeforeItAnswers(t *testing.T) {
 	if !strings.Contains(inputs[0], `"rounds_left":`+itoa(maxCheckRounds)) || !strings.Contains(inputs[0], `"read_file"`) || strings.Contains(inputs[0], "import socket") {
 		t.Fatalf("first call offers the lookups and has no results yet: %s", inputs[0])
 	}
-	for _, private := range []string{"devuser", "8.8.4.4", "hunter2", "$y$j9T$"} {
+	for _, private := range []string{"devuser", "240.0.0.142", "hunter2", "$y$j9T$"} {
 		if strings.Contains(inputs[1], private) {
 			t.Fatalf("second call leaked %q: %s", private, inputs[1])
 		}

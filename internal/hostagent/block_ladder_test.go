@@ -225,7 +225,7 @@ func TestSlowPortSweepIsBlocked(t *testing.T) {
 	// two-minute window the detector looks at.
 	for i := 0; i < 90; i++ {
 		at := start.Add(time.Duration(i) * time.Minute)
-		line := fmt.Sprintf("DH-PROBE IN=eth0 OUT= SRC=152.53.86.121 DST=10.0.0.2 PROTO=TCP SPT=54713 DPT=%d SYN", 15500+i)
+		line := fmt.Sprintf("DH-PROBE IN=eth0 OUT= SRC=203.0.113.140 DST=10.0.0.2 PROTO=TCP SPT=54713 DPT=%d SYN", 15500+i)
 		if err := a.Process(context.Background(), journalLine(i+1, at, line, map[string]string{"_TRANSPORT": "kernel"}), at); err != nil {
 			t.Fatal(err)
 		}
@@ -245,7 +245,7 @@ func TestSlowPortSweepIsBlocked(t *testing.T) {
 	if sweep.Action != "blocked" || sweep.ActionReused {
 		t.Fatalf("a slow sweep must be blocked: %+v", *sweep)
 	}
-	if writes := automaticTestWrites(runner, "152.53.86.121"); writes < 1 {
+	if writes := automaticTestWrites(runner, "203.0.113.140"); writes < 1 {
 		t.Fatalf("the block must reach the kernel, writes=%d", writes)
 	}
 }
@@ -257,7 +257,7 @@ func TestSinglePortFloodIsNotASweep(t *testing.T) {
 	start := time.Now().UTC()
 	for i := 0; i < 200; i++ {
 		at := start.Add(time.Duration(i) * time.Minute)
-		line := "DH-PROBE IN=eth0 OUT= SRC=45.141.233.76 DST=10.0.0.2 PROTO=TCP SPT=35028 DPT=15648 SYN"
+		line := "DH-PROBE IN=eth0 OUT= SRC=203.0.113.141 DST=10.0.0.2 PROTO=TCP SPT=35028 DPT=49180 SYN"
 		if err := a.Process(context.Background(), journalLine(i+1, at, line, map[string]string{"_TRANSPORT": "kernel"}), at); err != nil {
 			t.Fatal(err)
 		}
@@ -267,7 +267,7 @@ func TestSinglePortFloodIsNotASweep(t *testing.T) {
 			t.Fatalf("one port is not a sweep: %+v", alert)
 		}
 	}
-	if writes := automaticTestWrites(runner, "45.141.233.76"); writes != 0 {
+	if writes := automaticTestWrites(runner, "203.0.113.141"); writes != 0 {
 		t.Fatalf("a single-port flood must not be blocked, writes=%d", writes)
 	}
 }
@@ -380,7 +380,7 @@ func TestServerErrorsAreNotRecon(t *testing.T) {
 	raised := 0
 	for i := 0; i < 40; i++ {
 		at := now.Add(time.Duration(i) * time.Second)
-		ev := Event{ID: fmt.Sprint("o", i), Time: at, Kind: "web_access", Source: "27.222.198.116", Path: fmt.Sprintf("/cdn/remote/resources3/native/%d.png", i), HTTPStatus: 502}
+		ev := Event{ID: fmt.Sprint("o", i), Time: at, Kind: "web_access", Source: "192.0.2.181", Path: fmt.Sprintf("/example/assets/native/%d.png", i), HTTPStatus: 502}
 		if _, ok := a.observeRecon(ev, state, at); ok {
 			raised++
 		}
@@ -399,7 +399,7 @@ func TestServerErrorsAreNotRecon(t *testing.T) {
 	}
 	// 429 is a limit the site chose, not a missing path, and a secret path that
 	// fails only because the server is down is not evidence of probing either.
-	if got := state.Sensors.Recon["27.222.198.116"].Sensitive; got != 0 {
+	if got := state.Sensors.Recon["192.0.2.181"].Sensitive; got != 0 {
 		t.Fatalf("outage-era requests must not count as sensitive probing, got %d", got)
 	}
 }

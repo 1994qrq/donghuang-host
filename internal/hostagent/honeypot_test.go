@@ -20,7 +20,7 @@ func TestHoneypotNeedsTheSiteToSayThePathIsAbsent(t *testing.T) {
 		{"/actuator/env", 403},
 		{"/backup.tar.gz", 404},
 	} {
-		line := "1.2.3.4 - - [02/Jan/2026:15:04:05 -0700] \"GET " + target.path + " HTTP/1.1\" " + itoa(target.status) + " 10 \"-\" \"Mozilla/5.0\""
+		line := "203.0.113.145 - - [02/Jan/2026:15:04:05 -0700] \"GET " + target.path + " HTTP/1.1\" " + itoa(target.status) + " 10 \"-\" \"Mozilla/5.0\""
 		e, ok := parseWebLine([]byte(line), "auto", time.Now())
 		if !ok {
 			t.Fatalf("%s did not parse", target.path)
@@ -30,7 +30,7 @@ func TestHoneypotNeedsTheSiteToSayThePathIsAbsent(t *testing.T) {
 		}
 	}
 
-	line := "1.2.3.4 - - [02/Jan/2026:15:04:05 -0700] \"GET /shell.php HTTP/1.1\" 200 10 \"-\" \"Mozilla/5.0\""
+	line := "203.0.113.145 - - [02/Jan/2026:15:04:05 -0700] \"GET /shell.php HTTP/1.1\" 200 10 \"-\" \"Mozilla/5.0\""
 	e, ok := parseWebLine([]byte(line), "auto", time.Now())
 	if !ok {
 		t.Fatal("200 line did not parse")
@@ -43,7 +43,7 @@ func TestHoneypotNeedsTheSiteToSayThePathIsAbsent(t *testing.T) {
 // A decoy hit is more certain than any count, but the alert must not claim
 // anything was taken or that an intrusion succeeded.
 func TestHoneypotAlertStatesIntentNotSuccess(t *testing.T) {
-	line := "1.2.3.4 - - [02/Jan/2026:15:04:05 -0700] \"GET /.git/config HTTP/1.1\" 404 0 \"-\" \"Mozilla/5.0\""
+	line := "203.0.113.145 - - [02/Jan/2026:15:04:05 -0700] \"GET /.git/config HTTP/1.1\" 404 0 \"-\" \"Mozilla/5.0\""
 	e, ok := parseWebLine([]byte(line), "auto", time.Now())
 	if !ok {
 		t.Fatal("line did not parse")
@@ -112,7 +112,7 @@ func TestRepeatedHoneypotHitsFoldIntoOneEpisode(t *testing.T) {
 // An ordinary 404 is not a decoy hit, or every broken link on the site would
 // page someone.
 func TestOrdinaryMissingPageIsNotAHoneypot(t *testing.T) {
-	line := "1.2.3.4 - - [02/Jan/2026:15:04:05 -0700] \"GET /article/2019-review HTTP/1.1\" 404 0 \"-\" \"Mozilla/5.0\""
+	line := "203.0.113.145 - - [02/Jan/2026:15:04:05 -0700] \"GET /article/2019-review HTTP/1.1\" 404 0 \"-\" \"Mozilla/5.0\""
 	e, ok := parseWebLine([]byte(line), "auto", time.Now())
 	if !ok {
 		t.Fatal("line did not parse")

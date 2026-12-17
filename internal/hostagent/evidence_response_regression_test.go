@@ -153,7 +153,7 @@ func TestDualStackAndDistinctDestinationsKeepCorrectOwners(t *testing.T) {
 	now := time.Now().UTC()
 	a := &Agent{}
 	id := inventory.ListenerIdentity{Program: "frps", Application: "RDP", ApplicationBasis: "local_protocol_handshake", ApplicationObservedAt: now}
-	v4 := serviceAsset("v4", 15648, "all_interfaces", "/opt/frps")
+	v4 := serviceAsset("v4", 49180, "all_interfaces", "/opt/frps")
 	v4.Address = "0.0.0.0"
 	v4.ListenerEvidence = &id
 	v6 := v4
@@ -161,7 +161,7 @@ func TestDualStackAndDistinctDestinationsKeepCorrectOwners(t *testing.T) {
 	v6.Address = "::"
 	a.inventory = inventory.Snapshot{CollectedAt: now, Assets: []inventory.Asset{v4, v6}}
 	ports := a.sessionPortsLocked()
-	entry, ok := ports[15648]
+	entry, ok := ports[49180]
 	if !ok {
 		t.Fatal("dual stack disappeared")
 	}
@@ -171,10 +171,10 @@ func TestDualStackAndDistinctDestinationsKeepCorrectOwners(t *testing.T) {
 			t.Fatal("destination not bound to real endpoint", info)
 		}
 	}
-	web := serviceAsset("web", 15648, "specific_address", "/usr/sbin/nginx")
+	web := serviceAsset("web", 49180, "specific_address", "/usr/sbin/nginx")
 	web.Address = "192.0.2.30"
 	a.inventory.Assets = append(a.inventory.Assets, web)
-	entry = a.sessionPortsLocked()[15648]
+	entry = a.sessionPortsLocked()[49180]
 	if _, ok := sessionEndpointInfo(entry, web.Address); ok {
 		t.Fatal("web endpoint inherited RDP policy")
 	}

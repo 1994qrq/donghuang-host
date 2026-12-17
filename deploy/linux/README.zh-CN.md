@@ -40,10 +40,10 @@ sudo donghuang status
 
 ## 离线核验正式包
 
-在可信的源码检出中运行以下命令。把从同一个正式版本取得的 `CHANNEL`、`CHANNEL.sig` 和 `donghuang-host-linux-amd64.tar.gz` 放在 `downloads/`，把 `v0.2.0` 替换为独立确认的期望版本。ARM64 请使用对应包和 `--arch arm64`。
+在可信的源码检出中运行以下命令。把从同一个正式版本取得的 `CHANNEL`、`CHANNEL.sig` 和 `donghuang-host-linux-amd64.tar.gz` 放在 `downloads/`，把 `v0.2.1` 替换为独立确认的期望版本。ARM64 请使用对应包和 `--arch arm64`。
 
 ```bash
-python3 -I -B scripts/verify_release.py downloads --version v0.2.0 --arch amd64
+python3 -I -B scripts/verify_release.py downloads --version v0.2.1 --arch amd64
 ```
 
 需要 Python 3.10+ 和可信的系统 OpenSSL。校验器使用本份源码 `deploy/linux/bootstrap.sh` 中的公钥。当前公钥 DER SPKI 的 SHA-256 是 `9d6b42d855aa64bcc61d49c34dbe206ecc425472ceb868b6ac7074c9cd373a95`。请通过独立渠道核实公钥指纹和版本。勿从待核对的安装包里取验签工具或信任密钥。
@@ -67,6 +67,8 @@ ssh -N -L 127.0.0.1:18083:127.0.0.1:18083 admin@server.example
 装好后运行 `sudo donghuang doctor`。这是安装后的本机诊断，不同于安装器的 `--doctor`。退出码 0 表示本次检查未见待核对项，1 表示需核对，2 表示核心未就绪或无法完成诊断。没有 Web 或数据库服务的主机也可能返回 1。`sudo donghuang doctor --json` 只输出固定的状态和计数；仍请检查版本、容量和安全配置等信息是否适合对外分享。
 
 ## 查看与撤销自主授权
+
+v0.2.1 不再接受旧整机授权。请重新预览，在 root 交互终端确认新版授权后再单独开启。重启服务、停止和恢复容器均不属于整机自主权限。独立的紧急停服和业务范围授权请分别核对。包维护脚本仍可能重启服务。
 
 在服务器本机运行 `sudo donghuang authorize --help` 查看参数，`sudo donghuang authorize --show` 只读查看授权。`available=false` 表示尚无已安装的授权。显示的范围、命令、主机标识和目录仅供本机核对，勿粘贴到公开工单。
 

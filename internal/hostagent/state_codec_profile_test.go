@@ -44,7 +44,7 @@ func TestStateCodecExportSyntheticProfiles(t *testing.T) {
 	for i := range s.Events {
 		e := &s.Events[i]
 		e.Kind = []string{"ssh_failure", "network_probe", "web_probe", "audit_exec"}[i%4]
-		e.Source = fmt.Sprintf("198.51.%d.%d", (i/254)%254, i%254+1)
+		e.Source = fmt.Sprintf("198.18.%d.%d", (i/254)%254, i%254+1)
 		e.SourcePort, e.Port, e.Protocol = uint16(10000+i%50000), []uint16{22, 3389, 80, 443}[i%4], "tcp"
 		e.Sensor, e.Hash, e.Path = "synthetic-journal", id(i+20000), fmt.Sprintf("/fixture/site-%d/config-%d.php", i%12, i%63)
 		e.Summary = "隔离结构样本：收到来源探测或认证失败，保留日志证据，不能据此宣称已修复。"

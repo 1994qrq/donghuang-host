@@ -325,7 +325,7 @@ def execute(request):
             terminal(status,'checked','已检查本机同步的发布频道');return
         units=request.get('observations',[])
         if (request.get('confirm') is not True or not store.HASH.fullmatch(str(request.get('sha256','')))
-                or store.version(request.get('version'))<=store.version(request.get('current'))):raise ValueError('确认无效或目标不是更新版本')
+                or (*store.version(request.get('version')),1)<=store.installed_version(request.get('current'))):raise ValueError('确认无效或目标不是更新版本')
         if (not isinstance(units,list) or len(units)>16 or any(not isinstance(u,str) or not re.fullmatch(r'donghuang-host-observe-[\w-]+\.service',u,re.ASCII) for u in units)
                 or not isinstance(request.get('interrupt_observation',False),bool) or bool(units)!=request.get('interrupt_observation',False)):
             raise ValueError('确认的连续观察清单无效，未安装')

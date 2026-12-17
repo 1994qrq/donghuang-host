@@ -350,8 +350,8 @@ def unit_identities(units,root):
 
 
 def inspect(plan, backup_root=BACKUPS, authorized=False, host_binding=None):
-    if host_binding and host_binding.get('kind')=='service_restart':
-        return repair_host.inspect_restart(helper_api(),plan,host_binding)
+    if host_binding and (plan.get('container_action') is not None or plan.get('restart_units') or host_binding.get('kind') in ('container','service_restart')):
+        raise ValueError('needs_owner: 重启服务或处置容器需要管理员逐次确认')
     if plan.get('package_action'):
         if not host_binding:raise ValueError('包动作需要root整机绑定')
         import repair_packages
@@ -608,8 +608,8 @@ def restart_service(unit, root, hashes, guard, asynchronous=True):
 def execute(plan, job_dir, expected_inventory, backup_root=BACKUPS, authorization=None):
     guard = authorization.guard if authorization else lambda: None
     binding=authorization.binding if authorization and authorization.host_mode else None
-    if binding and binding.get('kind')=='service_restart':
-        return repair_host.execute_restart(helper_api(),plan,job_dir,expected_inventory,authorization)
+    if authorization and authorization.host_mode and (plan.get('container_action') is not None or plan.get('restart_units') or not binding or binding.get('kind') in ('container','service_restart')):
+        raise ValueError('needs_owner: 重启服务或处置容器需要管理员逐次确认')
     if plan.get('package_action'):
         import repair_packages
         return repair_packages.execute(helper_api(),plan,job_dir,expected_inventory,authorization)

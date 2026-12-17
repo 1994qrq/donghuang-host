@@ -22,7 +22,7 @@ func TestRelayBurstFromKernelLogToReceipt(t *testing.T) {
 			a, runner := enforcingAgent(t)
 			now := time.Now().UTC()
 			identity := inventory.ListenerIdentity{Program: "frps", Service: "frp 服务端", Application: "RDP", ApplicationBasis: "local_protocol_handshake", ApplicationObservedAt: now}
-			a.inventory = inventory.Snapshot{CollectedAt: now, Assets: []inventory.Asset{{ID: "frp-listener", Namespace: "host", Protocol: "tcp", Address: "0.0.0.0", Port: 15648, BindScope: "all_interfaces", ListenerEvidence: &identity}}}
+			a.inventory = inventory.Snapshot{CollectedAt: now, Assets: []inventory.Asset{{ID: "frp-listener", Namespace: "host", Protocol: "tcp", Address: "0.0.0.0", Port: 49180, BindScope: "all_interfaces", ListenerEvidence: &identity}}}
 			ports := a.sessionPortsLocked()
 			a.webSessionPorts.Store(&ports)
 			for i := 0; i < 35; i++ {
@@ -31,7 +31,7 @@ func TestRelayBurstFromKernelLogToReceipt(t *testing.T) {
 					sp += i
 				}
 				at := now.Add(time.Duration(i) * time.Second)
-				line := journalLine(i+1, at, fmt.Sprintf("DH-PROBE IN=eth0 OUT= SRC=%s DST=10.0.0.2 PROTO=TCP SPT=%d DPT=15648 SYN", tc.source, sp), map[string]string{"_TRANSPORT": "kernel"})
+				line := journalLine(i+1, at, fmt.Sprintf("DH-PROBE IN=eth0 OUT= SRC=%s DST=10.0.0.2 PROTO=TCP SPT=%d DPT=49180 SYN", tc.source, sp), map[string]string{"_TRANSPORT": "kernel"})
 				if err := a.Process(context.Background(), line, at); err != nil {
 					t.Fatal(err)
 				}
@@ -83,14 +83,14 @@ func TestRemoteManagementBurstDeduplicatesRetransmits(t *testing.T) {
 	now := time.Now()
 	info := serviceInfo{Label: "FRP → RDP", Auth: true, Relay: true, RemoteManagement: true}
 	for i := 0; i < 100; i++ {
-		ev := Event{ID: itoa(i), Kind: "network_probe", Source: "203.0.113.80", SourcePort: 40000, Destination: "192.0.2.1", Port: 15648, Protocol: "TCP", Time: now}
+		ev := Event{ID: itoa(i), Kind: "network_probe", Source: "203.0.113.80", SourcePort: 40000, Destination: "192.0.2.1", Port: 49180, Protocol: "TCP", Time: now}
 		if a := d.SessionGuess(ev, now, info); a != nil {
 			t.Fatal("retransmits raised alert", a)
 		}
 	}
 	var heavy *Alert
 	for i := 1; i < 30; i++ {
-		ev := Event{ID: "new" + itoa(i), Kind: "network_probe", Source: "203.0.113.80", SourcePort: uint16(40000 + i), Destination: "192.0.2.1", Port: 15648, Protocol: "TCP", Time: now.Add(time.Duration(i) * time.Second)}
+		ev := Event{ID: "new" + itoa(i), Kind: "network_probe", Source: "203.0.113.80", SourcePort: uint16(40000 + i), Destination: "192.0.2.1", Port: 49180, Protocol: "TCP", Time: now.Add(time.Duration(i) * time.Second)}
 		if a := d.SessionGuess(ev, ev.Time, info); a != nil && a.Severity == "high" {
 			heavy = a
 		}
@@ -105,7 +105,7 @@ func TestMissingConnectionTupleNeverAuthorizesBurstBlock(t *testing.T) {
 	now := time.Now()
 	info := serviceInfo{Label: "RDP", Auth: true, RemoteManagement: true}
 	for i := 0; i < 100; i++ {
-		a := d.SessionGuess(Event{ID: itoa(i), Kind: "network_probe", Source: "203.0.113.80", Port: 15648, Protocol: "TCP", Time: now}, now, info)
+		a := d.SessionGuess(Event{ID: itoa(i), Kind: "network_probe", Source: "203.0.113.80", Port: 49180, Protocol: "TCP", Time: now}, now, info)
 		if a != nil && credentialGuess(a) {
 			t.Fatal("raw samples authorize block", a)
 		}

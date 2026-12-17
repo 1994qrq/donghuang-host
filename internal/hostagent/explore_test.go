@@ -97,7 +97,7 @@ func TestAssistantOnlyTalksToThisHostsOwnPorts(t *testing.T) {
 			w.WriteHeader(http.StatusTooManyRequests)
 		case r.URL.Path == "/login":
 			http.SetCookie(w, &http.Cookie{Name: "session", Value: "s3cr3t-session-value", HttpOnly: true})
-			_, _ = w.Write([]byte("<form>login for devuser at 8.8.4.4</form>"))
+			_, _ = w.Write([]byte("<form>login for devuser at 240.0.0.142</form>"))
 		case r.Host == "shop.example.com":
 			_, _ = w.Write([]byte("shop site"))
 		default:
@@ -127,7 +127,7 @@ func TestAssistantOnlyTalksToThisHostsOwnPorts(t *testing.T) {
 	if check.Failed || result["status"] != 200 || check.Result != "返回 200" {
 		t.Fatalf("%s %+v", text, check)
 	}
-	for _, private := range []string{"s3cr3t-session-value", "devuser", "8.8.4.4", "127.0.0.1", "next=/admin"} {
+	for _, private := range []string{"s3cr3t-session-value", "devuser", "240.0.0.142", "127.0.0.1", "next=/admin"} {
 		if strings.Contains(string(text), private) {
 			t.Fatalf("the answer leaked %q: %s", private, text)
 		}
@@ -182,7 +182,7 @@ func TestAssistantOnlyTalksToThisHostsOwnPorts(t *testing.T) {
 	a.mu.Lock()
 	a.firewall = &Firewall{Config: a.config, Runner: rulesetRunner{}}
 	a.mu.Unlock()
-	if result, check = a.runCheck(checkRequest{Tool: "firewall_rules"}, z); check.Failed || !strings.Contains(result["ruleset"].(string), "外部地址") || strings.Contains(result["ruleset"].(string), "45.9.148.3") {
+	if result, check = a.runCheck(checkRequest{Tool: "firewall_rules"}, z); check.Failed || !strings.Contains(result["ruleset"].(string), "外部地址") || strings.Contains(result["ruleset"].(string), "240.0.0.139") {
 		t.Fatalf("%+v %+v", result, check)
 	}
 }
@@ -190,7 +190,7 @@ func TestAssistantOnlyTalksToThisHostsOwnPorts(t *testing.T) {
 type rulesetRunner struct{ fakeRunner }
 
 func (rulesetRunner) Run(context.Context, []string, string) ([]byte, error) {
-	return []byte("table inet filter {\n chain input {\n  type filter hook input priority 0; policy accept;\n  ip saddr 45.9.148.3 drop\n }\n}\n"), nil
+	return []byte("table inet filter {\n chain input {\n  type filter hook input priority 0; policy accept;\n  ip saddr 240.0.0.139 drop\n }\n}\n"), nil
 }
 
 // exploreSetup is a host with a website and a model that follows a script.
@@ -415,7 +415,7 @@ func TestOneMatterHasOneConversation(t *testing.T) {
 
 	// The matter grows: the conversation takes the new alert in and looks again.
 	c.a.mu.Lock()
-	c.a.state.Alerts = append(c.a.state.Alerts, Alert{ID: "al-2", Kind: "ssh_bruteforce", Source: "8.8.4.5", Severity: "high", Time: time.Now().UTC(), Summary: "又一个地址", Count: 1})
+	c.a.state.Alerts = append(c.a.state.Alerts, Alert{ID: "al-2", Kind: "ssh_bruteforce", Source: "240.0.0.144", Severity: "high", Time: time.Now().UTC(), Summary: "又一个地址", Count: 1})
 	c.a.mu.Unlock()
 	_, grown := c.call("POST", "/api/v1/conversations", `{"kind":"inbox","ids":["al-1","al-2"],"label":"有人在猜密码"}`)
 	if grown["id"] != id || grown["pending"] != true {

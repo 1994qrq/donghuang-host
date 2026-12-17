@@ -10,23 +10,25 @@
 
 ## 一键安装 · Linux
 
+**升级到 v0.2.1 前请注意：** 旧整机授权将失效。需要继续使用时，请重新生成预览并在可信 root 终端核对、安装，再单独开启。整机自主只允许有证据的临时来源封禁和受限的已安装软件包升级。重启服务、停止或恢复容器需要逐次确认。独立的紧急停服开关、明确登记的业务范围授权需分别核对。
+
 在目标主机的 Bash 终端执行。安装入口先校验自身下载摘要，再验证签名清单、架构及包内每个文件。需要管理员权限，会安装系统服务、特权助手与网络规则。默认只观察，管理端口仅监听本机。
 
 ```bash
-(set -eu; f=$(mktemp); trap 'rm -f -- "$f"' EXIT; curl -qfsS --proto '=https' https://safe.anyroute.top/install.sh -o "$f"; echo "664fadc85b63da30d5e09ee3e660ecc0a47c4c6c863ac9573c1a06c3d2a9b875  $f" | sha256sum -c -; if [ "$(id -u)" = 0 ]; then bash "$f"; else sudo bash "$f"; fi)
+(set -eu; f=$(mktemp); trap 'rm -f -- "$f"' EXIT; curl -qfsS --proto '=https' https://safe.anyroute.top/install.sh -o "$f"; echo "2b0ba53a1347861195d62d8923007fd73ee51c0f7a2ae48525f35478476535e6  $f" | sha256sum -c -; if [ "$(id -u)" = 0 ]; then bash "$f"; else sudo bash "$f"; fi)
 ```
 
-支持 amd64 / arm64。先核对 [系统要求](deploy/linux/README.zh-CN.md) 和 [正式包](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.0)。安装后从控制台版本菜单检查更新，确认后才升级。已有源码安装 `v0.2.0-local.1` 可通过同一命令切换至签名通道。
+支持 amd64 / arm64。先核对 [系统要求](deploy/linux/README.zh-CN.md) 和 [正式包](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.1)。安装后从控制台版本菜单检查更新，确认后才升级。已有源码安装 `v0.2.0-local.1` 或 `v0.2.1-local.1` 可通过同一命令切换至签名通道。
 
 ## 从源码首次安装
 
-适用于具备 systemd 235+、Bash、Git、Go 1.26.12、Python 3.10+ 和 nftables 的 Linux 主机。请准备备用管理通道，先看[平台要求与恢复](deploy/linux/README.zh-CN.md)。也可以在本仓库可信、干净的克隆目录中运行：
+适用于具备 systemd 235+、Bash、Git、Go 1.26.12 或更新的稳定版、Python 3.10+ 和 nftables 的 Linux 主机。请准备备用管理通道，先看[平台要求与恢复](deploy/linux/README.zh-CN.md)。也可以在本仓库可信、干净的克隆目录中运行：
 
 ```bash
 bash scripts/install-from-source.sh
 ```
 
-建议用普通用户运行，安装阶段需要 sudo。脚本会预检主机、下载并校验 Go 依赖、按本机架构构建，再安装系统服务和网络集成。构建标记为 `v0.2.0-local.1`，不等同于签名正式包。只做离线预检可加 `--doctor`。已有安装请使用更新器。控制台默认只监听 `127.0.0.1:18083`，请通过 SSH 转发访问。
+建议用普通用户运行，安装阶段需要 sudo。脚本会预检主机、下载并校验 Go 依赖、按本机架构构建，再安装系统服务和网络集成。构建标记为 `v0.2.1-local.1`，不等同于签名正式包。只做离线预检可加 `--doctor`。已有安装请使用更新器。控制台默认只监听 `127.0.0.1:18083`，请通过 SSH 转发访问。
 
 ## 免安装体验
 
@@ -70,15 +72,22 @@ python3 -I -B scripts/demo.py
 - **执行权限。** 规则封禁、自主处置和紧急停服分别控制。暂停自主运行不会关闭紧急停服。授权前请读[动作与权限](SECURITY.zh-CN.md#动作与权限)。主服务虽不是 root，仍有较强的主机权限。
 - **资源开销。** 后台调查默认每天 300 次模型请求，高风险另有 30 次，按 UTC 日重置。人工对话、设置测试和漏洞分类另计。资源栏分开列出进程写入与 `journald` **全来源**写入。执行审计可能留下完整命令参数。详见[审计与凭据](SECURITY.zh-CN.md#执行审计与凭据)。
 
+## 已知限制与验证范围
+
+- 安装和升级记录来自隔离环境，不代表本版已在生产运行 24 小时。稳定版安装器不接受 RC 标签；不要修改版本文件强行升级。
+- 权限边界使用受控模型回复测试，未做真实模型的全面提示注入对抗评估。日志和网页可能误导模型。软件包维护脚本也可能自行重启服务；对可用性敏感的主机请保持人工处置。
+- 审计规则在有工具的机器上可能自动装载。未核验内核会走 `broad_fallback`，包含 Unix 套接字，系统日志可能显著增加。启用 `--enable-journal-audit` 前核对磁盘、留存策略与接收状态。
+- 发行清单签名覆盖安装包和包内清单，不等同于 Git 提交或标签签名；不提供透明日志或离线吊销查询。[公开检查](https://github.com/1994qrq/donghuang-host/actions/workflows/ci.yml)只运行非特权测试，完整 root 助手测试需隔离 Linux。
+
 ## 从源码构建
 
-使用 Linux、Bash、Git、Go 1.26.12、Python 3.10+ 和干净的 Git 检出。race 测试需要 C 编译器。源码带有已生成的控制台，仅重建前端时需要 Node.js。完成 `go mod download` 和 `go mod verify` 后执行：
+使用 Linux、Bash、Git、Go 1.26.12 或更新的稳定版、Python 3.10+ 和干净的 Git 检出。race 测试需要 C 编译器。源码带有已生成的控制台，仅重建前端时需要 Node.js。完成 `go mod download` 和 `go mod verify` 后执行：
 
 ```bash
 go test -race -p 1 -count=1 ./...
 python3 -B scripts/notices.py
-DONGHUANG_VERSION=v0.2.0-local.1 bash scripts/build-host-linux.sh amd64
-DONGHUANG_VERSION=v0.2.0-local.1 bash scripts/build-host-linux.sh arm64
+DONGHUANG_VERSION=v0.2.1-local.1 bash scripts/build-host-linux.sh amd64
+DONGHUANG_VERSION=v0.2.1-local.1 bash scripts/build-host-linux.sh arm64
 ```
 
 `dist/` 中的包是**本地构建**。源码可构建不代表已签发同版本正式包。在线安装器只有在绑定经核实的下载仓后才可用。参见[离线验签与回滚](deploy/linux/README.zh-CN.md#离线核验正式包)和[可复现构建](docs/BUILD.zh-CN.md)。
