@@ -6,6 +6,10 @@
 
 Use the [digest-pinned installer](../../README.md#install-on-linux). The reviewed `bootstrap.sh` binds `1994qrq/donghuang-releases`. Verify the stable channel with `sudo bash deploy/linux/bootstrap.sh --check`. Console checks may stage a package. Installation requires separate confirmation.
 
+**Choose a route.** For a new host, use the signed installer above. For an existing host, use the console version menu and check [recovery requirements](#upgrade-recover-and-uninstall). For a machine without direct downloads, [verify the signed archive](#verify-a-signed-release-offline) on a trusted workstation before transferring it. Do not mix files from different versions.
+
+[First shift and common issues](../../docs/OPERATIONS.md) · [Release verification](../../docs/RELEASES.md)
+
 ## Before installing
 
 Run `bash deploy/linux/bootstrap.sh --doctor` from the checkout, or `bash bootstrap.sh --doctor` in a verified package directory. This check requires neither root nor network access. Exit codes: `0` basic requirements met, `2` incompatible platform, `3` missing dependencies. It cannot prove that network rules load or all sensors work.
@@ -22,7 +26,7 @@ Keep a second way to log in. Check free space and inodes on the filesystems cont
 
 ## Install a local build
 
-Follow the [source build instructions](../../README.md#build-from-source). Transfer `dist/donghuang-host-linux-amd64.tar.gz` into an empty private directory on an isolated target. Compare the archive digest with the original build record **before extracting it**. Substitute `arm64` for ARM64. The following is for a new installation, with dependencies already installed.
+Follow the [source build instructions](../../docs/BUILD.md#package). Transfer `dist/donghuang-host-linux-amd64.tar.gz` into an empty private directory on an isolated target. Compare the archive digest with the original build record **before extracting it**. Substitute `arm64` for ARM64. The following is for a new installation, with dependencies already installed.
 
 ```bash
 sha256sum donghuang-host-linux-amd64.tar.gz

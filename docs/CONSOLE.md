@@ -6,12 +6,12 @@ Use this map alongside the [local replay](../README.md#try-it-without-installing
 
 | On screen | English | First check |
 | --- | --- | --- |
-| 管理令牌 → 进入控制台 | Admin token → Enter console | Use the verified local endpoint. Leave **仅在此标签页会话中记住** unchecked on a shared computer. |
+| 管理令牌 → 进入控制台 | Admin token → Open console | Use the verified local endpoint. Leave **仅在此标签页会话中记住** unchecked on a shared computer. |
 | 离线回放 · 只读 | Offline replay · read-only | This view does not monitor a live machine. |
 | 首页 | Home | Check time, coverage gaps, pending decisions and current authority. |
 | 待处理 | Inbox | One item may group several alerts. Expand the evidence before deciding. |
 | 专业视图 → 原始告警 → 查看 | Expert → Raw alerts → View | Review the reason, account, timeline and missing information. |
-| 专业视图 → 关系图 | Expert → Relationship graph | Treat links as correlations, not proof of control. |
+| 专业视图 → 关系图 | Expert → Graph | Treat links as correlations, not proof of control. |
 | 变更记录 | Changes | Match changes against expected deployments. |
 | 资产漏洞 → 资产 / 漏洞 / 体检 | Inventory → Assets / Vulnerabilities / Posture | Verify running versions, source freshness and target coverage. |
 | 设置 → 传感器实际采集状态 | Settings → Sensor status | Check active sources, delays and losses. |
@@ -19,6 +19,14 @@ Use this map alongside the [local replay](../README.md#try-it-without-installing
 | 防护 → 处置 / 修复与备份 | Protection → Actions / Repairs and backups | Check current restrictions, expiry and final receipts. |
 | AI 助手 → 对话 / 模型 | AI assistant → Chat / Models | Review allowed data, permissions and request budgets first. |
 | 版本与更新 | Version and updates | Verify the source, version and backup before confirming. |
+
+## Work through one decision
+
+1. **Check time and connection.** A replay shows sample data. A past block in a snapshot is not the current firewall state.
+2. **Open the Inbox.** Start with Urgent. Priority determines what to look at first. Review the evidence before confirming a compromise or archiving the item.
+3. **Check the outcome under Protection.** Check your allowlist and backup login before taking action. Once submitted, verify the receipt and the current rule before retrying.
+
+[Sign-in and common questions](OPERATIONS.md) · [Updates and recovery](../deploy/linux/README.md#upgrade-recover-and-uninstall)
 
 ## Read the example
 

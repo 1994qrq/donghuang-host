@@ -1,38 +1,48 @@
-**English** · [简体中文](README.zh-CN.md)　 /　[Try it](#try-it-without-installing) · [Install](deploy/linux/README.md) · [How it works](docs/ARCHITECTURE.md) · [Security](SECURITY.md)
+**English**　 [简体中文](README.zh-CN.md)　 ·　 [Website](https://safe.anyroute.top/en/)　 [Install](#install-on-linux)　 [Guide](https://safe.anyroute.top/en/guide/)　 [Release notes](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.2)
 
-![Donghuang · 东皇钟 — Linux host security](docs/brand/cover-en.svg)
+[![Donghuang · Open source security for Linux servers](docs/brand/cover-en.svg)](https://safe.anyroute.top/en/)
 
-**Donghuang** brings sign-ins, service exposure, file changes and response records together on one Linux host. Its local console lets you follow an alert back to the evidence, see what the sensors missed and check whether a response took effect.
+**Donghuang** runs on your Linux server. Follow a sign-in through the logs, see which process changed a file or started listening on a port, and check whether a block is still in effect.
 
-New installations **observe by default**. Detection and rule-based blocking work without an AI provider. You decide whether to enable blocking, send evidence to a model or grant permission for specific actions.
+A new installation **observes first**. Detection and rule-based blocking work without a model. The English and Chinese console listens on loopback by default.
 
-[Website](https://safe.anyroute.top/en/) · [Browser replay](https://safe.anyroute.top/en/#replay) · [Install command](https://safe.anyroute.top/en/#install)
+**[Watch a 20-second replay →](https://safe.anyroute.top/en/#player)**　[Signed packages](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.2)　[System requirements](deploy/linux/README.md#before-installing)
 
 ## Install on Linux
 
-**Upgrading from before v0.2.1:** host-wide grants predating v3 expire. Standard v3 grants remain valid. Review a new preview, install it from an interactive root terminal, then enable it separately. Host-wide autonomy permits only evidence-based temporary source blocks and constrained upgrades of installed packages. Service restarts and container actions require individual approval. Check scoped grants and the independent emergency stop switch separately.
-
-Run in Bash on the target host. The command checks the installer digest. The installer verifies the signed manifest, architecture and package files. Requires root access and installs system services, privileged helpers and network rules. Starts in observe mode with a loopback-only console.
+Run this in Bash **on the server**. Use amd64 or arm64, systemd 235+, Python 3.10+, nftables, curl, sha256sum and administrator access. Keep a second SSH session open.
 
 ```bash
 (set -eu; f=$(mktemp); trap 'rm -f -- "$f"' EXIT; curl -qfsS --proto '=https' https://safe.anyroute.top/install.sh -o "$f"; echo "516e70ef6de7a8780fb3f90302850f6be106f8a342147d73e95be05dc012b6d8  $f" | sha256sum -c -; if [ "$(id -u)" = 0 ]; then bash "$f"; else sudo bash "$f"; fi)
 ```
 
-For amd64 / arm64. Review the [requirements](deploy/linux/README.md) and [release files](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.2). Check for updates in the version menu and confirm before installing. Use the same command to migrate a canonical `vX.Y.Z-local.1` build at or below the signed version to the signed channel.
+The command pins the installer’s SHA-256. The installer checks the release signature and package before installing system services, privileged helpers and network rules. It follows the latest signed stable release. For a specific release or offline verification, see the [Linux guide](deploy/linux/README.md).
 
-## Fresh install from source
+**Open the console**
 
-Use Linux with systemd 235+, Bash, Git, Go 1.26.12 or a newer stable toolchain, Python 3.10+ and nftables. Keep a recovery login available and review the [platform and recovery guide](deploy/linux/README.md). From a clean, trusted clone you can also run:
+1. On the server, run `sudo donghuang status` to check the service and port. Use `sudo donghuang doctor` to review coverage.
+2. On **your computer**, open a separate terminal. Replace `admin@server.example` with your SSH account and server. Verify the host identity and keep this connection open.
 
-```bash
-bash scripts/install-from-source.sh
-```
+   ```bash
+   ssh -N -L 127.0.0.1:18083:127.0.0.1:18083 admin@server.example
+   ```
 
-Start as a regular user with sudo access. The script checks prerequisites, downloads and verifies Go modules, builds for the host architecture and installs services and network integration. This produces a local build marked `v0.2.2-local.1`. No signed binary release is included. Pass `--doctor` for offline preflight only. For existing installations use the updater. The console listens on `127.0.0.1:18083` by default. Use SSH forwarding for access.
+3. Visit `http://127.0.0.1:18083` in your local browser. Run `sudo donghuang key` in a trusted terminal on the server. Enter the token only in your local console. The maintainer and project website never need it.
+
+Already installed? Check for updates in the console’s version menu. **Upgrading from before v0.2.1** invalidates old host-wide grants. Check [response authority](SECURITY.md#response-authority) and [recovery requirements](deploy/linux/README.md#upgrade-recover-and-uninstall) before granting access again. The public installer excludes RC builds.
 
 ## Try it without installing
 
-On Linux, from a trusted checkout, use a **non-root** account, Go **1.26.12** and Python **3.10+**. The first command downloads dependencies. Once cached, the demo builds offline, runs on loopback and uses a fresh temporary directory. No systemd installation, SSH traffic, model or firewall setup is required.
+Nine sign-in failures. Then the same account signs in with a public key from the same address. Start with that successful sign-in. Who owns the key? Was maintenance scheduled?
+
+[![Two SSH alerts from the same documentation address in an offline replay](docs/brand/replay-en.png)](https://safe.anyroute.top/en/#player)
+
+*The released console showing [sample data](scripts/demo.py). Eleven events produce two alerts, grouped into one item. The replay uses documentation addresses and makes no live SSH connections. Server evidence keeps its original language.*
+
+<details>
+<summary>Replay locally or install from source</summary>
+
+Use a regular Linux account, a trusted Git checkout, Go 1.26.12 and Python 3.10+. Once the modules are downloaded and verified, the demo runs locally without installing system services.
 
 ```bash
 go mod download
@@ -40,60 +50,39 @@ go mod verify
 python3 -I -B scripts/demo.py
 ```
 
-Open `http://127.0.0.1:18883` after startup. In a second trusted terminal, read the temporary token file named by the demo. Enter the token in **管理令牌**, then select **进入控制台**. Never put it in the URL. Press `Ctrl+C` in the original terminal to stop the demo and remove its temporary state.
+Open `http://127.0.0.1:18883`. Read the temporary token file named by the demo in a second trusted terminal. Press `Ctrl+C` to stop and remove the temporary state. The demo has its own port and token.
 
-Switch between **English and Simplified Chinese** at sign-in or in the top bar. Evidence, server messages and AI replies retain their original language. The [bilingual console map](docs/CONSOLE.md) pairs the labels you see with the actions to take. If the demo runs on another host, use [SSH forwarding](deploy/linux/README.md#first-sign-in) with port `18883` at both ends.
+### Fresh install from source
 
-### Follow one sign-in
+Run `bash scripts/install-from-source.sh --doctor` as a regular user. To install, run `bash scripts/install-from-source.sh`. The final step uses sudo. This produces a local build. See the [build guide](docs/BUILD.md).
 
-The sample contains nine failed sign-ins, a successful sign-in from that address and an unrelated successful sign-in. Open **专业视图 → 原始告警** (Expert → Raw alerts). Select **查看** to inspect the account and the sequence of events. A successful login alone does not establish who was at the keyboard.
-
-![Raw alerts in the Chinese console: repeated SSH failures, followed by a successful login from the same example address](docs/brand/replay.png)
-
-*Console detail from a synthetic replay. 11 events produced 2 alerts. The inbox (待处理) groups them into 1 item and recognizes the documentation address. No live host was scanned.*
+</details>
 
 ## On a real host
 
-| Start with | Check | Before you act |
+| Question | Open | What to check |
 | --- | --- | --- |
-| Coverage | Active log sources, delays, dropped samples and directory watches | Confirm that each site actually produces evidence. |
-| Assets | Listening services, running versions and relevant advisories | Check distribution backports and whether a restart is still needed. |
-| An alert | Accounts, processes, paths and time-correlated events | Check maintenance activity and source attribution behind proxies. |
-| A response | Action receipt, current rule, expiry and drop counters | Verify service health. Blocking a source does not patch a service. |
+| What needs attention now? | Inbox | Last occurrence and related events. Urgent items are included in the decision count. |
+| Which service opened a port? | Inventory → Assets | Compare the address, process and firewall. A listener alone does not establish public access. |
+| Did a deployment change a file? | Changes | Look at the writer, hash and deployment time. Keep the question open if the writer was not recorded. |
+| Does this advisory apply? | Inventory → Vulnerabilities | Check the running version, distribution backports and conditions. Unverified is not a pass. |
+| Did a block take effect? | Protection → Actions | Compare the receipt, active rule, expiry and packet counter. |
 
-Run `bash deploy/linux/bootstrap.sh --doctor` on the target before installing. This preflight is local, needs no root privileges and makes no changes. Target Linux systems need systemd 235+ as PID 1, nftables, Python 3.10+ and host permissions. Build targets: `amd64` and `arm64`. See the [platform and installation guide](deploy/linux/README.md) for prerequisites and recovery.
-
-The default console listens on `127.0.0.1:18083`. Use an SSH tunnel and verify your management IP and a second way to log in before enabling blocking. After installation, `sudo donghuang doctor` reports readiness, coverage and storage. An empty alert list does not establish that a host is healthy.
+**Before enabling blocks**, check site log coverage in Settings. Under **Protection → IP allowlist**, confirm the address the server sees. A proxy or shared gateway can change it. [Console guide](docs/CONSOLE.md) · [Troubleshooting](docs/OPERATIONS.md)
 
 ## Operational boundaries
 
-- **Visibility.** Default web monitoring reads logs after requests reach the application. The optional HTTP sensor requires explicit traffic integration. Error logs provide context only. Coverage varies by kernel and configuration; this is not an email filter, browser phishing detector or guarantee of container visibility.
-- **Data.** The console and collectors run locally. Online advisory checks can send package names and versions to OSV. Model investigation requires separate configuration and permission to share redacted evidence. Redaction can miss secrets.
-- **Authority.** Rule-based blocking, autonomous work and emergency service stops are separate controls. Pausing autonomy does not disable emergency stops. See the [permission table](SECURITY.md#response-authority) before granting access. The agent is non-root but has powerful Linux capabilities.
-- **Cost.** The default background investigation budget is 300 model requests per UTC day plus 30 reserved for high risk. Manual chat, settings tests and advisory classification are separate. The console shows process writes and **all-source journald** activity separately. Audit logs can contain complete command lines. [Storage and privacy](SECURITY.md#command-lines-and-storage)
-
-## Known limits and verification
-
-- Installation and upgrade checks use isolated hosts. They do not constitute a 24-hour production run of this release. The stable installer does not accept RC tags. Never edit the version marker to force migration.
-- Permission tests use controlled model responses, not a comprehensive adversarial evaluation of live models. Treat logs and web content as untrusted. Package scripts can restart services. Prefer manual response when availability is critical.
-- Audit rules can load where tooling is installed. If the running kernel cannot load and return both scoped IP families, the agent tries `broad_fallback`, including Unix sockets, which may significantly increase system log writes. Review disk space, retention and journal reception before enabling `--enable-journal-audit`.
-- The signed release manifest authenticates packages and their internal manifests, not Git commits or tags. There is no transparency log or offline revocation lookup. [Public CI](https://github.com/1994qrq/donghuang-host/actions/workflows/ci.yml) runs unprivileged checks. Full root helper tests require an isolated Linux host.
+- **Web traffic.** By default, Donghuang reads logs after the request reaches the application. The optional HTTP module requires explicit integration. Error logs provide context only. Keep upstream filtering, patching and backups in place.
+- **Permissions.** Blocking, model investigation, autonomous action and emergency stops have separate controls. Pausing autonomy leaves emergency stops unchanged. Host-wide repair permits constrained package upgrades only. Package scripts may restart services. [Permission table](SECURITY.md#response-authority)
+- **Data.** Online checks can send component names and versions to OSV. Model investigations require permission to share redacted evidence. Redaction can miss secrets. Audit logs can contain full command arguments. [Security policy](SECURITY.md)
+- **Overhead.** The `journald` rate includes all sources on the host. Do not add it to process or device totals. Check sensor coverage separately from service readiness. [Audit and log costs](deploy/linux/README.md#audit-and-log-costs)
 
 ## Build from source
 
-Use a clean Git checkout on Linux with Bash, Git, Go 1.26.12 and Python 3.10+. Install a C compiler for the race detector. The console is already built; Node.js is only needed to rebuild it. After `go mod download` and `go mod verify`:
-
-```bash
-go test -race -p 1 -count=1 ./...
-python3 -B scripts/notices.py
-DONGHUANG_VERSION=v0.2.2-local.1 bash scripts/build-host-linux.sh amd64
-DONGHUANG_VERSION=v0.2.2-local.1 bash scripts/build-host-linux.sh arm64
-```
-
-Archives appear in `dist/`. These are **local builds**. A source checkout does not imply a signed release exists. The online installer only works with a reviewed, bound download repository. See [verification and rollback](deploy/linux/README.md#verify-a-signed-release-offline) and [reproducible builds](docs/BUILD.md).
+[Reproduce a build](docs/BUILD.md) · [Architecture](docs/ARCHITECTURE.md) · [Release verification](docs/RELEASES.md) · [Public CI](https://github.com/1994qrq/donghuang-host/actions/workflows/ci.yml)
 
 ## Project
 
-Maintained by **七安**. [AGPL-3.0-only](LICENSE) permits commercial use under its terms. [Separate licensing and trademarks](COMMERCIAL-LICENSE.md) · [Third-party notices](THIRD_PARTY_NOTICES) · [Visual identity](docs/brand/README.md)
+Maintained by **七安**. [Questions and feedback](CONTRIBUTING.md) are welcome in English or Chinese. [Report security issues privately](SECURITY.md#report-a-security-issue). Keep raw logs and admin tokens out of public issues.
 
-[Report a security issue privately](SECURITY.md#report-a-security-issue) · [Questions and feedback](CONTRIBUTING.md)
+[AGPL-3.0-only](LICENSE) · [Commercial terms and trademarks](COMMERCIAL-LICENSE.md) · [Third-party notices](THIRD_PARTY_NOTICES) · [Brand assets](docs/brand/README.md)

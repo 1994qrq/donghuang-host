@@ -6,6 +6,10 @@
 
 推荐使用[已固定安装器摘要的命令](../../README.zh-CN.md#一键安装--linux)。已审阅的 `bootstrap.sh` 绑定 `1994qrq/donghuang-releases`，可用 `sudo bash deploy/linux/bootstrap.sh --check` 只核对稳定版签名。控制台检查更新可暂存包；安装需单独确认。
 
+**选择安装方式。** 新机器优先用上面的一键签名安装。已有安装请用控制台版本菜单，先核对[恢复条件](#升级恢复与卸载)。服务器不能直接下载时，先在可信电脑[离线核验正式包](#离线核验正式包)，再传到目标机。请勿混用不同版本的文件。
+
+[第一次值守与常见问题](../../docs/OPERATIONS.zh-CN.md) · [版本与验证记录](../../docs/RELEASES.zh-CN.md)
+
 ## 安装前
 
 在目标机执行 `bash deploy/linux/bootstrap.sh --doctor`，或在已核验的解压目录执行 `bash bootstrap.sh --doctor`。无需 root 或网络。退出码 0 表示基础依赖检查通过，2 表示平台不适用，3 表示需要补依赖。检查不能证明网络规则能装载或所有传感器已就绪。
@@ -22,7 +26,7 @@
 
 ## 两种来源
 
-**自建测试包。** 按 [构建说明](../../README.zh-CN.md#从源码构建) 从干净检出打包。将 `dist/donghuang-host-linux-amd64.tar.gz` 通过可信渠道传到空的私有目录，并把文件摘要与构建端记录独立比对。下例为 x86_64 首次安装，ARM64 请替换架构名。先装齐依赖。不要用解压脚本覆盖正在运行的版本。
+**自建测试包。** 按 [构建说明](../../docs/BUILD.zh-CN.md#打包) 从干净检出打包。将 `dist/donghuang-host-linux-amd64.tar.gz` 通过可信渠道传到空的私有目录，并把文件摘要与构建端记录独立比对。下例为 x86_64 首次安装，ARM64 请替换架构名。先装齐依赖。不要用解压脚本覆盖正在运行的版本。
 
 ```bash
 sha256sum donghuang-host-linux-amd64.tar.gz

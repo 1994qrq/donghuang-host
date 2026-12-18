@@ -16,7 +16,18 @@ python3 -B scripts/notices.py
 
 For an offline demo after caching modules, use `python3 -I -B scripts/demo.py`. To use an existing trusted Linux build without Go, pass `--binary /absolute/path/to/donghuang-host`. `--port 18884` selects another loopback port. The script refuses root, creates a separate private state directory and never prints the token itself. It cleans up on normal exit or Ctrl+C. After abrupt termination, verify that the demo is stopped and protect any remaining temporary directory.
 
-Use the [packaging commands](../README.md#build-from-source) in a clean checkout. The script checks the UI manifest, third-party notices, toolchain and Git revision. It takes the commit timestamp by default. An explicit `SOURCE_DATE_EPOCH` (UTC seconds) sets the time for both executable and archive. For a second build, hold the commit, version string, target, dependencies, build environment, Go, Python, zlib and epoch constant.
+## Package
+
+Run from the root of a clean Git checkout. These commands produce local, unsigned archives under `dist/` and install nothing. Choose one line if you only need one architecture.
+
+```bash
+DONGHUANG_VERSION=v0.2.2-local.1 bash scripts/build-host-linux.sh amd64
+DONGHUANG_VERSION=v0.2.2-local.1 bash scripts/build-host-linux.sh arm64
+```
+
+To compare with an official archive, [check the release](RELEASES.md), check out the exact tagged commit, reproduce its toolchain and set `DONGHUANG_VERSION` to the stable version. Your build remains a local artifact. Verify the signed package separately.
+
+The script checks the UI manifest, third-party notices, toolchain and Git revision. It takes the commit timestamp by default. An explicit `SOURCE_DATE_EPOCH` (UTC seconds) sets the time for both executable and archive. For a second build, hold the commit, version string, target, dependencies, build environment, Go, Python, zlib and epoch constant.
 
 ```bash
 git rev-parse HEAD
