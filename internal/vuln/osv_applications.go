@@ -175,6 +175,9 @@ func (f *Fetcher) OSVApplications(ctx context.Context, s inventory.Snapshot, pre
 		ad     osvRecord
 		source Source
 		valid  bool
+		// asked is the revision that was looked for, current whether it was found.
+		asked   time.Time
+		current bool
 	}
 	details := map[string]detailResult{}
 	modified := map[string]time.Time{}
@@ -191,31 +194,38 @@ func (f *Fetcher) OSVApplications(ctx context.Context, s inventory.Snapshot, pre
 	// current costs nothing. Counting those too spent the whole budget on the
 	// same first 256 every round, and nothing behind them was ever read.
 	getDetail := func(id string, fresh bool) detailResult {
-		if d, ok := details[id]; ok {
+		// What a query named earlier in this round applies to every installation.
+		// A copy read for an old finding before that is not good enough any more.
+		want := modified[id]
+		if d, ok := details[id]; ok && !want.After(d.asked) {
 			return d
 		}
+		reached := func(ad osvRecord) bool { return !osvModified(ad.Modified).Before(want) }
 		raw := "https://api.osv.dev/v1/vulns/" + url.PathEscape(id)
-		if want := modified[id]; fresh && !want.IsZero() {
+		keep := func(d detailResult) detailResult {
+			d.asked = want
+			details[id] = d
+			sources = append(slices.DeleteFunc(sources, func(s Source) bool { return s.ID == "osv-detail" && s.URL == raw }), d.source)
+			return d
+		}
+		if !want.IsZero() {
 			// The version query has just named this advisory's last change.
 			if file, meta, ok, err := advisories.verifiedCache(ctx, raw, osvAdvisoryBytes); err == nil && ok {
 				d := detailResult{source: meta.Source}
-				if parse(file, &d.ad, id) && osvModified(d.ad.Modified).Equal(want) {
-					d.valid = true
+				if parse(file, &d.ad, id) && reached(d.ad) {
+					d.valid, d.current = true, true
 					d.source.ID, d.source.State, d.source.Detail, d.source.Checked = "osv-detail", "ready", "", f.now()
-					details[id] = d
-					sources = append(sources, d.source)
-					return d
+					return keep(d)
 				}
 			}
 		}
 		// Copies of advisories that no longer match are rechecked once a day, so
 		// that more of them than one round may request still all get their turn.
 		requests, ttl := &historicalRequests, 24*time.Hour
-		if fresh {
+		if !want.IsZero() {
+			requests, ttl = &freshRequests, 0
+		} else if fresh {
 			requests, ttl = &freshRequests, 6*time.Hour
-			if !modified[id].IsZero() {
-				ttl = 0
-			}
 		}
 		file, source, err := advisories.getBound(ctx, "osv-detail", raw, osvAdvisoryBytes, ttl, "", func() bool {
 			if *requests >= osvAdvisoryRequests {
@@ -231,16 +241,14 @@ func (f *Fetcher) OSVApplications(ctx context.Context, s inventory.Snapshot, pre
 		d := detailResult{source: source}
 		if err == nil && source.State == "ready" {
 			if parse(file, &d.ad, id) {
-				d.valid = true
+				d.valid, d.current = true, reached(d.ad)
 			} else {
 				d.source.State = "error"
 				d.source.Detail = "OSV 公告结构未通过校验"
 				advisories.invalidate(raw)
 			}
 		}
-		details[id] = d
-		sources = append(sources, d.source)
-		return d
+		return keep(d)
 	}
 	for start := 0; start < len(keys); start += 50 {
 		if ctx.Err() != nil {
@@ -354,7 +362,7 @@ func (f *Fetcher) OSVApplications(ctx context.Context, s inventory.Snapshot, pre
 					row := sub.finding(id)
 					row.AppRootEnvironmentIDs = appRootLocations(sub, s)
 					detail := getDetail(id, ids[i][id])
-					if !detail.valid {
+					if !detail.valid || !detail.current {
 						coverage[len(coverage)-1].State = "checked_with_gaps"
 						coverage[len(coverage)-1].Detail = "版本查询已完成，但部分命中或历史公告详情未能核验，适用性仍待确认"
 						coverage[len(coverage)-1].Facts["advisory_details"] = "partial"

@@ -59,6 +59,9 @@ func TestNativeKernelMarkerThroughSensorAPI(t *testing.T) {
 	}
 	sites := []webSurface{{AssetID: "shared", Root: watched}, {AssetID: "shared", Root: sibling}}
 	a.webSurfaces.Store(&sites)
+	if a.auditReceivedAt.IsZero() {
+		t.Fatal("the records just read do not count as received")
+	}
 	rr := httptest.NewRecorder()
 	a.serveV1(rr, httptest.NewRequest("GET", "/api/v1/sensors", nil), nil)
 	var resp struct {

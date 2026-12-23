@@ -254,6 +254,7 @@ type Agent struct {
 	// Evidence that audit records reach this process; see AuditDelivery.
 	auditReceivedAt   time.Time
 	journalFollowedAt time.Time
+	journalLostAt     time.Time
 	seenProcesses     map[string]time.Time
 	streams           int
 	configPath        string
@@ -501,8 +502,14 @@ func (a *Agent) persistFor(reason saveReason, s State) error {
 func (a *Agent) CollectorState(state, detail string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if state == "connected" && a.status.Collector != state {
-		a.journalFollowedAt = time.Now()
+	if now := time.Now(); state == "connected" && a.status.Collector != state {
+		// The next follower goes on where the last one stopped, so a brief break
+		// does not start the wait for audit records again. Only a long one does.
+		if a.journalFollowedAt.IsZero() || now.Sub(a.journalLostAt) > auditDeliveryBreak {
+			a.journalFollowedAt = now
+		}
+	} else if a.status.Collector == "connected" && state != "connected" {
+		a.journalLostAt = now
 	}
 	a.status.Collector = state
 	a.status.CollectorDetail = detail
@@ -540,7 +547,8 @@ func (a *Agent) FlushCursor(now time.Time, force bool) error {
 		return ErrStorageUnavailable
 	}
 	interval := a.bulkCheckpointInterval()
-	if (a.pendingCursor == "" && a.pendingState == nil && a.persistence.deltaRecords.Load() == 0) || (!force && !evidenceCheckpointDue(now, a.lastCursorPersist, interval)) {
+	counted := a.repeats != nil && len(a.repeats.counted) > 0
+	if (a.pendingCursor == "" && a.pendingState == nil && a.persistence.deltaRecords.Load() == 0 && !counted) || (!force && !evidenceCheckpointDue(now, a.lastCursorPersist, interval)) {
 		a.mu.Unlock()
 		return nil
 	}
@@ -553,9 +561,7 @@ func (a *Agent) FlushCursor(now time.Time, force bool) error {
 // corresponding write completes. On failure all later writes stop, so another
 // sensor cannot persist a cursor past evidence that was lost.
 func (a *Agent) commitEvidenceFor(reason saveReason, state State, now time.Time) error {
-	if a.repeats != nil {
-		a.repeats.applyCounted(&state, now)
-	}
+	a.settleRepeats(&state, now)
 	numberEvents(&state)
 	if err := a.persistFor(reason, state); err != nil {
 		a.mu.Lock()
@@ -577,9 +583,7 @@ func (a *Agent) commitEvidenceFor(reason saveReason, state State, now time.Time)
 	a.pendingState = nil
 	a.lastCursorPersist = now.UTC()
 	a.urgentEvidence = false
-	if a.repeats != nil {
-		clear(a.repeats.counted)
-	}
+	a.repeatsSettled()
 	a.mu.Unlock()
 	return nil
 }
@@ -782,6 +786,7 @@ func (a *Agent) ScanBehavior(root string, now time.Time) error {
 		}
 		a.mu.Unlock()
 	}
+	a.settleRepeats(&state, now)
 	if err := a.persistFor(saveBehavior, state); err != nil {
 		a.mu.Lock()
 		a.status.StorageOK = false
@@ -808,6 +813,7 @@ func (a *Agent) ScanBehavior(root string, now time.Time) error {
 	a.status.BehaviorLastScan = time.Now()
 	a.status.BehaviorDataAsOf = now.UTC()
 	a.lastBehaviorWrite = time.Now()
+	a.repeatsSettled()
 	a.pendingCursor = ""
 	a.pendingState = nil
 	a.lastCursorPersist = now.UTC()

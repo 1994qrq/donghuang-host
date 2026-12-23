@@ -156,6 +156,7 @@ func (a *Agent) serveMaintenance(w http.ResponseWriter, r *http.Request) {
 	a.revision++
 	a.touchReadModelLocked()
 	state.ConfigRevision = a.revision
+	a.settleRepeats(&state, now)
 	numberEvents(&state)
 	a.mu.Unlock()
 	if err := a.persistFor(saveMaintenance, state); err != nil {
@@ -174,6 +175,7 @@ func (a *Agent) serveMaintenance(w http.ResponseWriter, r *http.Request) {
 	a.publishStateLocked(state, attention)
 	a.pendingCursor = ""
 	a.pendingState = nil
+	a.repeatsSettled()
 	a.lastCursorPersist = now
 	a.assetRevision++
 	a.touchReadModelLocked()

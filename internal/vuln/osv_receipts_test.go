@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -215,5 +216,80 @@ func TestUnchangedQuoteIsNotKeptForEveryFeedEdition(t *testing.T) {
 	b.Excerpt = "changed record"
 	if sameQuote(a, b) {
 		t.Fatal("a changed record was dropped")
+	}
+}
+
+// An installation that no longer matches is satisfied with a copy up to a day
+// old. When the query names a newer revision for another installation later in
+// the same round, that copy may not decide about it.
+func TestOldCopyReadForHistoryDoesNotAnswerForAMatch(t *testing.T) {
+	const id = "GHSA-test-shared"
+	edition, served := 0, 0
+	hit := false
+	now := time.Now().UTC()
+	changed := func(edition int) time.Time { return time.Date(2026, 1, 2, 3, 4, 5+edition, 123456789, time.UTC) }
+	f := &Fetcher{Dir: t.TempDir(), clock: func() time.Time { return now }, Client: &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path == "/v1/querybatch" {
+			var asked struct {
+				Queries []osvQuery `json:"queries"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&asked); err != nil {
+				return nil, err
+			}
+			results := make([]map[string]any, len(asked.Queries))
+			for i, q := range asked.Queries {
+				results[i] = map[string]any{}
+				if hit && q.Package.Name == "minimist" {
+					results[i]["vulns"] = []map[string]string{{"id": id, "modified": changed(edition).Truncate(time.Microsecond).Format(time.RFC3339Nano)}}
+				}
+			}
+			b, _ := json.Marshal(map[string]any{"results": results, "at": now})
+			return jsonResponse(string(b)), nil
+		}
+		return jsonResponse(fmt.Sprintf(`{"id":%q,"modified":%q,"summary":"edition %d","affected":[{"package":{"name":"minimist","ecosystem":"npm"},"ranges":[{"type":"SEMVER","events":[{"introduced":"0"},{"fixed":"1.2.6"}]}]}]}`, id, changed(served).Format(time.RFC3339Nano), served)), nil
+	})}}
+	s := applicationFixture()
+	environment := s.AppEnvironments[0]
+	s.AppEnvironments = nil
+	for i := range 60 {
+		next := environment
+		next.ID, next.Path = fmt.Sprint("env-", i), fmt.Sprintf("/apps/%d/node_modules", i)
+		next.Dependencies = slices.Clone(environment.Dependencies)
+		d := &next.Dependencies[0]
+		d.ID, d.Path = fmt.Sprint("install-", i), fmt.Sprintf("/apps/%d/node_modules/x", i)
+		if d.Name = fmt.Sprintf("a-%02d", i); i == 59 {
+			d.Name = "minimist"
+		}
+		d.NormalizedName = d.Name
+		s.AppEnvironments = append(s.AppEnvironments, next)
+	}
+	rows := []Finding{{ID: identity("osv-app-v1", id, "install-0"), Vulnerability: id, Path: "osv", AppInstallationID: "install-0", Status: "affected"}}
+	round := func() (Finding, Coverage) {
+		now = now.Add(time.Hour)
+		found, _, coverage, _, _ := f.OSVApplications(context.Background(), s, rows)
+		rows = found
+		var row Finding
+		for _, r := range found {
+			if r.AppInstallationID == "install-59" {
+				row = r
+			}
+		}
+		for _, c := range coverage {
+			if c.ScopeKey == "install-59" {
+				return row, c
+			}
+		}
+		t.Fatal("no coverage")
+		return row, Coverage{}
+	}
+	round()
+	hit, edition, served = true, 1, 1
+	if row, c := round(); row.Summary != "edition 1" || c.State != "checked" {
+		t.Fatalf("%q %s", row.Summary, c.State)
+	}
+	// The query knows a revision that the advisory address does not serve yet.
+	edition = 2
+	if row, c := round(); row.Summary != "edition 1" || c.State != "checked_with_gaps" {
+		t.Fatalf("an older revision counted as checked: %q %s", row.Summary, c.State)
 	}
 }

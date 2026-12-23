@@ -2,6 +2,7 @@ package hostagent
 
 import (
 	"encoding/binary"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -180,5 +181,42 @@ func TestOnlyTheFirstRunOfABinaryIsRecorded(t *testing.T) {
 	// After the window the same binary is novel again.
 	if !a.kernelFirstSight("/usr/bin/crontab", now.Add(kernelNoveltyWindow+time.Minute)) {
 		t.Fatal("a binary was never recorded again after the window")
+	}
+}
+
+// A run that found the queue full was never written, so it may not make the
+// next one a repeat.
+func TestARunThatCouldNotBeQueuedIsNotKnown(t *testing.T) {
+	a, _ := newConfiguredAgent(t)
+	a.kernelEvents = make(chan Event, 1)
+	now := time.Now()
+	run := func(path string) { a.recordKernelExec(Event{ID: path, Kind: "process_exec", Path: path, Time: now}) }
+	run("/usr/bin/id")
+	run("/tmp/dropped")
+	if a.kernel.Dropped != 1 {
+		t.Fatalf("dropped = %d", a.kernel.Dropped)
+	}
+	<-a.kernelEvents
+	run("/tmp/dropped")
+	select {
+	case ev := <-a.kernelEvents:
+		if ev.Path != "/tmp/dropped" {
+			t.Fatal(ev.Path)
+		}
+	default:
+		t.Fatal("the program was only counted although its first run was lost")
+	}
+}
+
+func TestSeenProgramsAreBounded(t *testing.T) {
+	a, _ := newConfiguredAgent(t)
+	now := time.Now()
+	last := ""
+	for i := range 3 * maxRepeatKeys {
+		last = fmt.Sprint("/tmp/", i)
+		a.kernelFirstSight(last, now.Add(time.Duration(i)*time.Millisecond))
+	}
+	if len(a.execSeen) > maxRepeatKeys || a.execSeen[last].IsZero() {
+		t.Fatalf("%d programs remembered", len(a.execSeen))
 	}
 }

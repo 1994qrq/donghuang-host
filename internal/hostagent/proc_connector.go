@@ -26,6 +26,24 @@ type connectorEvent struct {
 	Ack uint32
 	// Value is the thread group of an exec, or the errno of an acknowledgement.
 	Value uint32
+	// At is the kernel's monotonic clock in nanoseconds.
+	At uint64
+}
+
+// execReads remembers when the program of a process was last read. If that
+// process had started another program by then, the read showed the later one and
+// the earlier one is unknown.
+type execReads map[uint32]uint64
+
+func (r execReads) missed(process uint32, execAt uint64) bool {
+	return execAt < r[process]
+}
+
+func (r execReads) note(process uint32, readAt uint64) {
+	if len(r) >= maxRepeatKeys {
+		clear(r) // only the last few milliseconds matter
+	}
+	r[process] = readAt
 }
 
 // parseConnectorEvent reads one datagram: nlmsghdr, cn_msg, proc_event.
@@ -34,7 +52,7 @@ func parseConnectorEvent(b []byte) (connectorEvent, bool) {
 	if len(b) < connectorHeader+20 || uint64(le.Uint32(b)) > uint64(len(b)) || le.Uint32(b[16:]) != 1 || le.Uint32(b[20:]) != 1 {
 		return connectorEvent{}, false
 	}
-	event := connectorEvent{Kind: le.Uint32(b[connectorHeader:]), Ack: le.Uint32(b[28:])}
+	event := connectorEvent{Kind: le.Uint32(b[connectorHeader:]), Ack: le.Uint32(b[28:]), At: le.Uint64(b[connectorHeader+8:])}
 	// what, cpu and timestamp take sixteen bytes; an exec then gives pid, tgid.
 	body := b[connectorHeader+16:]
 	switch event.Kind {

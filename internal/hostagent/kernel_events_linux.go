@@ -229,9 +229,7 @@ func (a *Agent) readRing(ctx context.Context, ring *perfRing, format traceFormat
 			}
 			// Only the first run of a binary in the window becomes evidence; the rest
 			// are counted. See kernelFirstSight.
-			if a.kernelFirstSight(ev.Path, ev.Time) {
-				a.enqueueKernelEvent(ev)
-			}
+			a.recordKernelExec(ev)
 		}
 		ring.advance(tail)
 	}

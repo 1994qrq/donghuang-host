@@ -2,6 +2,7 @@ package hostagent
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -27,6 +28,13 @@ func (a *Agent) correlateUploadLocked(state *State, event Event, now time.Time) 
 		return
 	}
 	pairs := state.Events[max(0, len(state.Events)-512):]
+	if !written && a.repeats != nil {
+		// The application reports an upload once it is finished, after the
+		// kernel reported the write. That write may only have been counted.
+		pairs = slices.Concat(pairs, slices.DeleteFunc(slices.Clone(a.repeats.writes), func(w Event) bool {
+			return slices.ContainsFunc(state.Events, func(e Event) bool { return e.ID == w.ID })
+		}))
+	}
 	var before, after Event
 	matches := 0
 	for _, other := range pairs {
@@ -65,6 +73,7 @@ func (a *Agent) correlateUploadLocked(state *State, event Event, now time.Time) 
 		return
 	}
 	joined := Event{ID: sensorID("verified-upload", before.ID, after.ID), Kind: "web_upload_script", Sensor: "correlation", Source: before.Source, Path: after.Path, AssetIDs: before.AssetIDs, VHost: before.VHost, PID: after.PID, Time: after.Time, AuditID: after.AuditID, CausalIDs: []string{before.ID, after.ID}, Summary: "上传请求与网站脚本写入证据关联", Detail: "服务端记录的写入审计编号、站点、请求区间、工作进程和路径均与内核事件相符。只证明文件发生变化，不证明脚本已执行或主机失陷。"}
+	a.returnWriteLocked(state, after)
 	a.addObservationLocked(state, joined, "high")
 }
 

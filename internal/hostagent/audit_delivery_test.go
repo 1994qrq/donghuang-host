@@ -65,7 +65,7 @@ func TestOnlyAuditRecordsProveAuditDelivery(t *testing.T) {
 	}
 }
 
-func TestReconnectingRestartsTheWaitForAuditRecords(t *testing.T) {
+func TestOnlyALongBreakRestartsTheWaitForAuditRecords(t *testing.T) {
 	a, err := New(DefaultConfig(), t.TempDir(), false)
 	if err != nil {
 		t.Fatal(err)
@@ -79,6 +79,12 @@ func TestReconnectingRestartsTheWaitForAuditRecords(t *testing.T) {
 	}
 	a.CollectorState("error", "")
 	a.CollectorState("connected", "")
+	if !a.journalFollowedAt.Equal(first.Add(-time.Hour)) {
+		t.Fatal("a follower that keeps coming back would never report silence")
+	}
+	a.CollectorState("error", "")
+	a.journalLostAt = a.journalLostAt.Add(-2 * auditDeliveryBreak)
+	a.CollectorState("connected", "")
 	if a.journalFollowedAt.Before(first) {
 		t.Fatal("a new follower was judged by the old one's silence")
 	}
@@ -88,7 +94,8 @@ func TestSiteIsNotAuditedWhenRecordsNeverArrive(t *testing.T) {
 	health := AuditHealth{State: "active", Rules: 24, WebReadback: true, WebRoots: []string{"/var/www/html"}}
 	for _, tc := range []struct{ root, delivery, want string }{
 		{"/var/www/html", auditDeliveryReceived, "kernel_verified"},
-		{"/var/www/html", auditDeliveryWaiting, "kernel_verified"},
+		{"/var/www/html", auditDeliveryWaiting, "awaiting_records"},
+		{"/var/www/html", auditDeliveryUnknown, "awaiting_records"},
 		{"/var/www/html", auditDeliveryMissing, "not_received"},
 		{"/srv/other", auditDeliveryReceived, "unverified"},
 		{"/srv/other", auditDeliveryMissing, "unverified"},

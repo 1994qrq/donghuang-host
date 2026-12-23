@@ -36,6 +36,7 @@ const (
 	urgentRefill    = 3 * time.Minute
 	repeatSample    = 5 * time.Minute
 	maxRepeatSample = 6 * time.Hour
+	repeatRecall    = 256 // counted writes that can still be tied to an upload
 )
 
 const siteRewriteKind = "web_script_rewrite"
@@ -59,8 +60,13 @@ type repeatObservations struct {
 	series  map[string]*writeSeries
 	budgets map[string]*urgentBudget
 	counted map[string]countedRepeats
-	aside   []Event // audit records taken back most recently
+	shells  map[string]shellSpell // by service
+	records []Event               // audit records taken back most recently
+	writes  []Event               // site writes counted most recently
 }
+
+// shellSpell is a time in which a service has been starting shells.
+type shellSpell struct{ since, last time.Time }
 
 type repeatTarget struct {
 	first    string // the event that introduced it
@@ -79,6 +85,7 @@ type writeSeries struct {
 
 // repeatSampler spaces samples further and further apart while something goes on.
 type repeatSampler struct {
+	last    time.Time
 	next    time.Time
 	step    time.Duration
 	skipped int
@@ -92,21 +99,25 @@ func (s *repeatSampler) due(at time.Time, longest time.Duration) bool {
 	if s.step == 0 {
 		s.step = min(repeatSample, longest)
 	}
-	s.next = at.Add(s.step)
+	s.last, s.next = at, at.Add(s.step)
 	s.step = min(2*s.step, longest)
 	return true
 }
 
 // urgentBudget bounds how often one kind of observation may ask for an
-// immediate full save. Beyond it the evidence waits for the checkpoint, at most
-// a few minutes away; it is never dropped.
+// immediate full save. Beyond it the evidence waits for the checkpoint, three
+// minutes away at most. Until then it is safe in the journal, which is read
+// again from the last saved position after a crash; only an agent that also
+// stays down until the record is older than the five minutes audit records are
+// accepted for would lose it, and it counts those.
 type urgentBudget struct {
 	left float64
 	at   time.Time
 }
 
 func newRepeatObservations(events []Event) *repeatObservations {
-	r := &repeatObservations{targets: map[string]*repeatTarget{}, series: map[string]*writeSeries{}, budgets: map[string]*urgentBudget{}, counted: map[string]countedRepeats{}}
+	r := &repeatObservations{targets: map[string]*repeatTarget{}, series: map[string]*writeSeries{}, budgets: map[string]*urgentBudget{}, counted: map[string]countedRepeats{}, shells: map[string]shellSpell{}}
+	rewritten := map[*writeSeries][]*repeatTarget{}
 	saved := func(string) (bool, bool) { return true, true }
 	for _, ev := range events {
 		if ev.Sensor != "auditd" || ev.Category != "" || !repeatableKinds[repeatKind(ev.Kind)] {
@@ -115,7 +126,17 @@ func newRepeatObservations(events []Event) *repeatObservations {
 		r.observe(ev, saved)
 		if t := r.targets[repeatKey(ev)]; ev.Kind == siteRewriteKind {
 			// It was being counted already, so it must not be news after a restart.
-			t.inSeries, t.count = true, max(t.count, repeatEvidence+1)
+			t.count = max(t.count, repeatEvidence+1)
+			if s := r.seriesOf(ev); !slices.Contains(rewritten[s], t) {
+				rewritten[s] = append(rewritten[s], t)
+			}
+		}
+	}
+	// Several files with one name pattern were a series. A single one was only
+	// written often, and is news again once it has been left alone for a while.
+	for _, targets := range rewritten {
+		for _, t := range targets {
+			t.inSeries = t.inSeries || len(targets) > 1
 		}
 	}
 	return r
@@ -213,7 +234,27 @@ func (r *repeatObservations) observe(ev Event, held func(string) (held, saved bo
 	if ev.Time.After(t.last) {
 		t.last = ev.Time
 	}
+	if !t.inSeries && quiet > repeatWindow && ev.Kind != "web_egress" {
+		// It had stopped, and whoever does it now need not be who did it before:
+		// a page edited a dozen times by its owner is still worth reporting when
+		// it changes at night. A connection names its destination, so a pause in
+		// those says nothing new.
+		t.count, t.sample = 0, repeatSampler{skipped: t.sample.skipped}
+	}
 	t.count++
+	if ev.Kind == "web_shell" {
+		for _, asset := range ev.AssetIDs {
+			if len(r.shells) >= maxWriteSeries {
+				forgetOldest(r.shells, func(s shellSpell) time.Time { return s.last })
+			}
+			spell := r.shells[asset]
+			if ev.Time.Sub(spell.last) > emergencyWindow {
+				spell.since = ev.Time
+			}
+			spell.last = ev.Time
+			r.shells[asset] = spell
+		}
+	}
 	site := repeatKind(ev.Kind) == "web_script_write"
 	var series *writeSeries
 	if site {
@@ -229,12 +270,23 @@ func (r *repeatObservations) observe(ev Event, held func(string) (held, saved bo
 		return repeatKept
 	}
 	sample, longest := &t.sample, maxRepeatSample
-	if site {
+	switch {
+	case t.inSeries:
 		sample = &series.sample
-	} else if ev.Kind == "web_shell" {
+	case ev.Kind == "web_shell":
 		// The emergency rules look for a shell within half an hour. One that
 		// keeps coming back has to stay visible to them.
 		longest = repeatWindow
+	case ev.Kind == "web_egress":
+		// They also look for a connection of the same service beside it.
+		for _, asset := range ev.AssetIDs {
+			if spell := r.shells[asset]; ev.Time.Sub(spell.last) <= emergencyWindow {
+				longest = repeatWindow
+				if sample.last.Before(spell.since) {
+					sample.next = time.Time{}
+				}
+			}
+		}
 	}
 	switch {
 	case sample.due(ev.Time, longest):
@@ -247,8 +299,9 @@ func (r *repeatObservations) observe(ev Event, held func(string) (held, saved bo
 
 // skippedBefore says how many observations a sample stands for, once.
 func (r *repeatObservations) skippedBefore(ev Event) int {
-	sample := &r.targets[repeatKey(ev)].sample
-	if repeatKind(ev.Kind) == "web_script_write" {
+	t := r.targets[repeatKey(ev)]
+	sample := &t.sample
+	if t.inSeries {
 		sample = &r.seriesOf(ev).sample
 	}
 	n := sample.skipped
@@ -364,6 +417,20 @@ func (r *repeatObservations) applyCounted(state *State, now time.Time) {
 	}
 }
 
+// settleRepeats goes before every full save and repeatsSettled after it. Counts
+// live in memory until then; a crash loses those of the last checkpoint period.
+func (a *Agent) settleRepeats(state *State, now time.Time) {
+	if a.repeats != nil {
+		a.repeats.applyCounted(state, now)
+	}
+}
+
+func (a *Agent) repeatsSettled() {
+	if a.repeats != nil {
+		clear(a.repeats.counted)
+	}
+}
+
 func (a *Agent) repeatsLocked() *repeatObservations {
 	if a.repeats == nil {
 		a.repeats = newRepeatObservations(a.state.Events)
@@ -372,15 +439,14 @@ func (a *Agent) repeatsLocked() *repeatObservations {
 }
 
 // fileObservationLocked records one audit observation according to how often
-// the same thing has been seen. It returns the event as filed, and whether the
-// event itself was kept or only counted.
-func (a *Agent) fileObservationLocked(state *State, ev Event, severity string, now time.Time) (Event, bool) {
+// the same thing has been seen, and returns the event as filed or counted.
+func (a *Agent) fileObservationLocked(state *State, ev Event, severity string, now time.Time) Event {
 	has := func(events []Event, id string) bool {
 		return slices.ContainsFunc(events, func(e Event) bool { return e.ID == id })
 	}
 	if ev.Category != "" || !repeatableKinds[ev.Kind] || has(state.Events, ev.ID) {
 		a.addObservationLocked(state, ev, severity)
-		return ev, true
+		return ev
 	}
 	repeats := a.repeatsLocked()
 	verdict := repeats.observe(ev, func(id string) (bool, bool) { return has(state.Events, id), has(a.state.Events, id) })
@@ -395,12 +461,7 @@ func (a *Agent) fileObservationLocked(state *State, ev Event, severity string, n
 	if verdict != repeatCounted {
 		// Another file of the same call may have been counted a moment ago and
 		// have taken the record they share with it.
-		for _, record := range repeats.aside {
-			if stringIn(ev.CausalIDs, record.ID) && !has(state.Events, record.ID) {
-				record.Sequence = 0
-				a.addObservationLocked(state, record, "")
-			}
-		}
+		a.returnRecordsLocked(state, ev)
 	}
 	a.urgentEvidence = false
 	switch verdict {
@@ -410,6 +471,9 @@ func (a *Agent) fileObservationLocked(state *State, ev Event, severity string, n
 	case repeatCounted:
 		repeats.count(ev, severity)
 		repeats.dropAuditRecord(state, ev.CausalIDs)
+		if ev.Kind == siteRewriteKind {
+			repeats.writes = append(repeats.writes[max(0, len(repeats.writes)-repeatRecall+1):], ev)
+		}
 	case repeatSampled:
 		if n := repeats.skippedBefore(ev); n > 0 {
 			ev.Detail += "；同类行为重复出现时只计数并定期留样，上一份样本之后另有 " + strconv.Itoa(n) + " 次"
@@ -420,7 +484,7 @@ func (a *Agent) fileObservationLocked(state *State, ev Event, severity string, n
 	}
 	wanted := a.urgentEvidence && (verdict == repeatFirst || verdict == repeatSampled && ev.Kind == "web_shell")
 	a.urgentEvidence = before || wanted && repeats.spendUrgent(ev.Kind, now)
-	return ev, verdict != repeatCounted
+	return ev
 }
 
 // dropAuditRecord takes back the system-call record behind an observation that
@@ -436,8 +500,28 @@ func (r *repeatObservations) dropAuditRecord(state *State, causes []string) {
 			if e.ID != id || e.Kind != "audit_record" {
 				return false
 			}
-			r.aside = append(r.aside[max(0, len(r.aside)-7):], e)
+			r.records = append(r.records[max(0, len(r.records)-repeatRecall+1):], e)
 			return true
 		})
 	}
+}
+
+// returnRecordsLocked puts back the audit records an event refers to.
+func (a *Agent) returnRecordsLocked(state *State, ev Event) {
+	for _, record := range a.repeatsLocked().records {
+		if stringIn(ev.CausalIDs, record.ID) {
+			record.Sequence = 0
+			a.addObservationLocked(state, record, "")
+		}
+	}
+}
+
+// returnWriteLocked puts back a write that was only counted, because an upload
+// turned out to be behind it.
+func (a *Agent) returnWriteLocked(state *State, ev Event) {
+	if slices.ContainsFunc(state.Events, func(e Event) bool { return e.ID == ev.ID }) {
+		return
+	}
+	a.returnRecordsLocked(state, ev)
+	a.addObservationLocked(state, ev, "")
 }

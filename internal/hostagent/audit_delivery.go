@@ -15,6 +15,9 @@ const (
 	// The refresh timer runs every minute and systemd records each start in
 	// audit, so a working input is never silent for this long.
 	auditDeliveryQuiet = 10 * time.Minute
+	// auditDeliveryBreak is how long following the journal may be interrupted
+	// without starting that wait again.
+	auditDeliveryBreak = time.Minute
 )
 
 // AuditDelivery answers a question AuditHealth cannot. Rules read back from the
@@ -77,6 +80,8 @@ func siteAuditState(health AuditHealth, delivery AuditDelivery, root string) str
 		return "unverified"
 	case delivery.State == auditDeliveryMissing:
 		return "not_received"
+	case delivery.State != auditDeliveryReceived:
+		return "awaiting_records"
 	}
 	return "kernel_verified"
 }

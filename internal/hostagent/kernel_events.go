@@ -233,7 +233,7 @@ type kernelStatus struct {
 	// Dropped counts events that arrived faster than they could be stored.
 	Dropped uint64 `json:"dropped"`
 	// Unseen counts executions announced by the connector whose process ended
-	// before its program could be read.
+	// or moved on to another program before the first could be read.
 	Unseen uint64 `json:"unseen,omitempty"`
 }
 
@@ -271,15 +271,21 @@ func (a *Agent) kernelFirstSight(path string, now time.Time) bool {
 		a.kernel.Repeats++
 		return false
 	}
-	a.execSeen[path] = now
-	if len(a.execSeen) > 4096 {
-		for p, at := range a.execSeen {
-			if now.Sub(at) >= kernelNoveltyWindow {
-				delete(a.execSeen, p)
-			}
-		}
+	if len(a.execSeen) >= maxRepeatKeys {
+		forgetOldest(a.execSeen, func(at time.Time) time.Time { return at })
 	}
+	a.execSeen[path] = now
 	return true
+}
+
+// recordKernelExec queues the first run of a program. A run that found the queue
+// full was not recorded, so the next one is the first.
+func (a *Agent) recordKernelExec(ev Event) {
+	if a.kernelFirstSight(ev.Path, ev.Time) && !a.enqueueKernelEvent(ev) {
+		a.mu.Lock()
+		delete(a.execSeen, ev.Path)
+		a.mu.Unlock()
+	}
 }
 
 func (a *Agent) countKernelEvents(n int) {
@@ -293,15 +299,17 @@ func (a *Agent) kernelStatusLocked() kernelStatus { return a.kernel }
 // enqueueKernelEvent hands one decoded event to the writer without blocking the
 // kernel reader. A full queue means evidence is being produced faster than it
 // can be stored; that is counted and published, never hidden.
-func (a *Agent) enqueueKernelEvent(ev Event) {
+func (a *Agent) enqueueKernelEvent(ev Event) bool {
 	if a.kernelEvents == nil {
-		return
+		return false
 	}
 	select {
 	case a.kernelEvents <- ev:
+		return true
 	default:
 		a.mu.Lock()
 		a.kernel.Dropped++
 		a.mu.Unlock()
+		return false
 	}
 }

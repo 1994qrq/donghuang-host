@@ -58,3 +58,31 @@ func TestConnectorExecKeepsTheProgramAndSaysWhenItIsGone(t *testing.T) {
 		t.Fatalf("gone = %+v", gone)
 	}
 }
+
+// sh -c 'exec x' is one process that runs two programs. When both had started
+// before the first was read, only the second can be named.
+func TestProgramReplacedBeforeItWasReadIsCounted(t *testing.T) {
+	reads := execReads{}
+	if reads.missed(42, 100) {
+		t.Fatal("a first exec cannot have been missed")
+	}
+	reads.note(42, 150)
+	if reads.missed(42, 200) {
+		t.Fatal("the program was read before the next one started")
+	}
+	reads.note(42, 250)
+	if !reads.missed(42, 230) {
+		t.Fatal("the read at 250 already showed the program started at 230")
+	}
+	for i := range uint32(3 * maxRepeatKeys) {
+		reads.note(i, 1)
+	}
+	if len(reads) > maxRepeatKeys {
+		t.Fatal("unbounded")
+	}
+	b := connectorMessage(connectorExec, 1, 2, 3)
+	binary.LittleEndian.PutUint64(b[connectorHeader+8:], 1234567890123)
+	if got, _ := parseConnectorEvent(b); got.At != 1234567890123 {
+		t.Fatalf("time = %d", got.At)
+	}
+}

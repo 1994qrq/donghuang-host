@@ -83,6 +83,7 @@ func readProcConnector(fd int, buf []byte) (connectorEvent, error) {
 func (a *Agent) watchProcConnector(ctx context.Context, fd int, root string) {
 	defer unix.Close(fd)
 	buf := make([]byte, 4096)
+	reads := execReads{}
 	for ctx.Err() == nil {
 		event, err := readProcConnector(fd, buf)
 		switch {
@@ -102,15 +103,20 @@ func (a *Agent) watchProcConnector(ctx context.Context, fd int, root string) {
 			continue
 		}
 		exe, err := os.Readlink(filepath.Join(root, "proc", strconv.FormatUint(uint64(event.Value), 10), "exe"))
-		if err != nil || exe == "" {
+		unseen := err != nil || exe == ""
+		if reads.missed(event.Value, event.At) || unseen {
 			a.mu.Lock()
 			a.kernel.Unseen++
 			a.mu.Unlock()
+		}
+		if unseen {
 			continue
 		}
-		if ev := connectorExecEvent(int(event.Value), exe, time.Now().UTC()); a.kernelFirstSight(ev.Path, ev.Time) {
-			a.enqueueKernelEvent(ev)
+		var now unix.Timespec
+		if unix.ClockGettime(unix.CLOCK_MONOTONIC, &now) == nil {
+			reads.note(event.Value, uint64(now.Nano()))
 		}
+		a.recordKernelExec(connectorExecEvent(int(event.Value), exe, time.Now().UTC()))
 	}
 	_ = unix.Sendto(fd, connectorRequest(0, false), 0, &unix.SockaddrNetlink{Family: unix.AF_NETLINK})
 }
@@ -125,7 +131,7 @@ func (a *Agent) startProcConnector(ctx context.Context, root, refused string) {
 	}
 	a.kernelEvents = make(chan Event, kernelQueueDepth)
 	a.setKernelSource("connector")
-	a.setKernelState("active", refused+"。已改用内核进程事件连接器；瞬间结束的程序可能来不及读到路径，只计数", 0, 0)
+	a.setKernelState("active", refused+"。已改用内核进程事件连接器；瞬间结束或随即换成另一程序的进程可能来不及读到路径，只计数", 0, 0)
 	go a.flushKernelEvents(ctx)
 	go a.watchProcConnector(ctx, fd, root)
 }

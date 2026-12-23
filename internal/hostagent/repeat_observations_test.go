@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -563,5 +564,168 @@ func TestKeptRepeatStillHasItsAuditRecord(t *testing.T) {
 				t.Errorf("alert %s refers to evidence that is gone", alert.Kind)
 			}
 		}
+	}
+}
+
+// A dozen ordinary edits must not turn a page into something that is only
+// counted from then on. That would hide the one edit that matters.
+func TestPageEditedManyTimesIsStillNews(t *testing.T) {
+	f := newAuditFeed(t)
+	p := "/srv/site/wp-config.php"
+	reported := func(when string) {
+		t.Helper()
+		before := f.saves("journal_security")
+		f.write(feedPHP, p)
+		if f.saves("journal_security") != before+1 {
+			t.Fatal(when, "was not saved at once")
+		}
+		alerts := f.alerts("web_script_write")
+		f.a.mu.Lock()
+		last := f.a.state.Events[len(f.a.state.Events)-1]
+		f.a.mu.Unlock()
+		if last.Path != p || last.Kind != "web_script_write" || !stringIn(alerts[len(alerts)-1].Evidence, last.ID) || alerts[len(alerts)-1].Severity != "high" {
+			t.Fatal(when, "is not on a high alert")
+		}
+	}
+	for i := range 20 {
+		reported(fmt.Sprint("edit ", i))
+		f.wait(2 * time.Hour)
+	}
+	// Also when one of them was a long burst.
+	for range 100 {
+		f.write(feedPHP, p)
+		f.wait(time.Second)
+	}
+	f.wait(2 * time.Hour)
+	reported("an edit after the burst")
+	f.wait(2 * time.Hour)
+	f.restart()
+	reported("an edit after a restart")
+}
+
+// An upload that replaces a script the site itself keeps rewriting is tied to
+// its request, whichever of the two records arrives first.
+func TestUploadOverACountedScriptStillLinks(t *testing.T) {
+	for _, requestFirst := range []bool{false, true} {
+		f := newAuditFeed(t)
+		p := cacheFile(0)
+		surfaces := []webSurface{{AssetID: "web", Root: "/srv/site", Names: []string{"a.example"}}}
+		f.a.webSurfaces.Store(&surfaces)
+		state := f.a.stateCopyLocked("")
+		write := func(n int) Event {
+			f.at = f.at.Add(time.Second)
+			record := Event{ID: fmt.Sprint("record-", n), Kind: "audit_record", Sensor: "auditd", Time: f.at}
+			f.a.addObservationLocked(&state, record, "")
+			ev := Event{ID: fmt.Sprint("write-", n), Kind: "web_script_write", Sensor: "auditd", Source: "local", Time: f.at, AssetIDs: []string{"web"}, PID: 111, Path: p, AuditID: strings.Repeat("a", 32) + ":" + fmt.Sprint(n), CausalIDs: []string{record.ID}}
+			ev = f.a.fileObservationLocked(&state, ev, "high", f.at)
+			f.a.correlateUploadLocked(&state, ev, f.at)
+			return ev
+		}
+		for i := range 60 {
+			write(i)
+		}
+		request := func(n int) Event {
+			return Event{ID: fmt.Sprint("request-", n), Kind: "upload_request_evidence", Time: f.at.Add(2 * time.Second), AssetIDs: []string{"web"}, VHost: "a.example", UploadRef: "request", UploadStart: f.at.Add(-time.Second), UploadPID: 111, UploadPath: p, UploadAuditID: strings.Repeat("a", 32) + ":" + fmt.Sprint(n)}
+		}
+		var w Event
+		if requestFirst {
+			f.a.addObservationLocked(&state, request(60), "")
+			w = write(60)
+		} else {
+			w = write(60)
+			if slices.ContainsFunc(state.Events, func(e Event) bool { return e.ID == w.ID }) {
+				t.Fatal("the write was not counted, so this proves nothing")
+			}
+			for i := 61; i < 90; i++ {
+				write(i)
+			}
+			u := request(60)
+			u.Time, u.UploadStart = w.Time.Add(time.Second), w.Time.Add(-time.Second)
+			f.a.addObservationLocked(&state, u, "")
+			f.a.correlateUploadLocked(&state, u, f.at)
+		}
+		linked := false
+		for _, alert := range state.Alerts {
+			linked = linked || alert.Kind == "web_upload_script" && alert.Severity == "high" && stringIn(alert.Evidence, w.ID)
+		}
+		have := map[string]bool{}
+		for _, e := range state.Events {
+			if have[e.ID] {
+				t.Fatal("recorded twice:", e.ID)
+			}
+			have[e.ID] = true
+		}
+		if !linked || !have[w.ID] || !have["record-60"] {
+			t.Fatalf("request first %v: linked %v, write %v, record %v", requestFirst, linked, have[w.ID], have["record-60"])
+		}
+	}
+}
+
+// The emergency rules want a connection beside the shell, both within half an
+// hour. A service that always talks to its database must not lose the second.
+func TestConnectionsStayVisibleBesideAShell(t *testing.T) {
+	f := newAuditFeed(t)
+	state := f.a.stateCopyLocked("")
+	file := func(kind, id string, at time.Time) {
+		ev := Event{ID: id, Kind: kind, Sensor: "auditd", Source: "local", Path: feedPHP, Time: at, AssetIDs: []string{"web"}}
+		if kind == "web_egress" {
+			ev.Destination, ev.Port = "10.0.0.5", 3306
+		}
+		f.a.fileObservationLocked(&state, ev, "medium", at)
+	}
+	kept := func() (n int, last time.Time) {
+		for _, e := range state.Events {
+			if e.Kind == "web_egress" {
+				n, last = n+1, e.Time
+			}
+		}
+		return n, last
+	}
+	for i := range 12 * 360 {
+		file("web_egress", fmt.Sprint("quiet-", i), f.at.Add(time.Duration(i)*10*time.Second))
+	}
+	before, _ := kept()
+	if before > 30 {
+		t.Fatalf("%d records of one database in half a day", before)
+	}
+	start := f.at.Add(12 * time.Hour)
+	for i := range 8 * 360 {
+		at := start.Add(time.Duration(i) * 10 * time.Second)
+		if i%360 == 0 {
+			file("web_shell", fmt.Sprint("shell-", i), at)
+		}
+		file("web_egress", fmt.Sprint("beside-", i), at)
+		if _, last := kept(); i%360 < 180 && (at.Sub(last) > repeatWindow || i%360 == 0 && !last.Equal(at)) {
+			t.Fatalf("no connection on record for %s, %d minutes after a shell", at.Sub(last), i%360/6)
+		}
+	}
+}
+
+// Repeats alone, without anything else to save, still reach the disk.
+func TestCountsAloneAreSaved(t *testing.T) {
+	f := newAuditFeed(t)
+	for range 60 {
+		f.write(feedPHP, cacheFile(0))
+		f.wait(time.Second)
+	}
+	f.wait(4 * time.Minute)
+	total := func() (n int) {
+		for _, kind := range []string{"web_script_write", siteRewriteKind} {
+			for _, alert := range f.alerts(kind) {
+				n += alert.Count
+			}
+		}
+		return n
+	}
+	have := total()
+	f.a.mu.Lock()
+	open := f.a.state.Alerts[len(f.a.state.Alerts)-1]
+	f.a.repeats.count(Event{Kind: open.Kind, Source: open.Source, AssetIDs: open.AssetIDs, Time: f.at}, "low")
+	f.a.mu.Unlock()
+	if err := f.a.FlushCursor(f.at.Add(time.Minute), true); err != nil {
+		t.Fatal(err)
+	}
+	if got := total(); got != have+1 {
+		t.Fatalf("%d counted, want %d", got, have+1)
 	}
 }
