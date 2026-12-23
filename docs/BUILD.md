@@ -21,8 +21,8 @@ For an offline demo after caching modules, use `python3 -I -B scripts/demo.py`. 
 Run from the root of a clean Git checkout. These commands produce local, unsigned archives under `dist/` and install nothing. Choose one line if you only need one architecture.
 
 ```bash
-DONGHUANG_VERSION=v0.2.2-local.1 bash scripts/build-host-linux.sh amd64
-DONGHUANG_VERSION=v0.2.2-local.1 bash scripts/build-host-linux.sh arm64
+DONGHUANG_VERSION=v0.2.3-local.1 bash scripts/build-host-linux.sh amd64
+DONGHUANG_VERSION=v0.2.3-local.1 bash scripts/build-host-linux.sh arm64
 ```
 
 To compare with an official archive, [check the release](RELEASES.md), check out the exact tagged commit, reproduce its toolchain and set `DONGHUANG_VERSION` to the stable version. Your build remains a local artifact. Verify the signed package separately.

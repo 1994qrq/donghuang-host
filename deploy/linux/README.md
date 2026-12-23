@@ -45,7 +45,7 @@ sudo donghuang status
 Only use this procedure for a signed stable release. From a separately trusted source checkout, place the matching `CHANNEL`, `CHANNEL.sig` and `donghuang-host-linux-amd64.tar.gz` in `downloads/`. Replace the example version with the one independently expected. Use `--arch arm64` with its archive, or omit the flag to verify both.
 
 ```bash
-python3 -I -B scripts/verify_release.py downloads --version v0.2.2 --arch amd64
+python3 -I -B scripts/verify_release.py downloads --version v0.2.3 --arch amd64
 ```
 
 The verifier requires Python 3.10+ and trusted system OpenSSL. No root, network access, on-disk extraction or execution of the package is needed. It uses the public key embedded in this checkout's `deploy/linux/bootstrap.sh`. Verify its SHA-256 fingerprint (DER SPKI) through a separate trusted source:
