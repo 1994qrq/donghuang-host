@@ -331,6 +331,17 @@ def readiness(port):
     return {'ready': code == 200 and response.get('ready') is True and all(checks.values()), 'checks': checks}
 
 
+def settled(port, wait):
+    # A new service answers the console a second or two before its first host
+    # scan ends. That gap is not a failed check.
+    end = time.monotonic() + wait
+    while True:
+        result = readiness(port)
+        if result['ready'] or time.monotonic() >= end:
+            return result
+        time.sleep(1)
+
+
 def diagnostic_snapshot(port):
     report = {'schema': 1, 'readiness': readiness(port)}
     health_code, health = read_diagnostic(port, 'health')
@@ -467,7 +478,7 @@ def doctor(machine):
 
 def status(first=False):
     port = update.console_port(); healthy(port, 150 if first else 0)
-    ready = readiness(port)
+    ready = settled(port, 30 if first else 0)
     state = '核心检查已就绪' if ready['ready'] else '核心检查未通过或不可读；请运行 sudo donghuang doctor'
     print('东皇钟 %s · 控制台可连接 · %s · 127.0.0.1:%d' % (VERSION.read_text().strip(), state, port)); access(port)
     if first and sys.stdout.isatty(): show_key()

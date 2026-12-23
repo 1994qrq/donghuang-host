@@ -189,7 +189,7 @@ if [ -f "$package_dir/VERSION" ]; then
 fi
 if [ -d /etc/audit/rules.d ] && command -v augenrules >/dev/null 2>&1; then
   install -m 0640 -o root -g root "$package_dir/99-donghuang-host.rules" /etc/audit/rules.d/99-donghuang-host.rules
-  if ! augenrules --load; then
+  if ! augenrules --load >/dev/null; then
     echo 'Warning: audit rules were installed but the running kernel rejected reload; inspect auditctl output.' >&2
   fi
 else

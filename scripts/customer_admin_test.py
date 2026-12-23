@@ -30,6 +30,21 @@ class AdminTests(unittest.TestCase):
         self.assertIsNone(m.snapshot_capacity({'write_limit_bytes': True})['write_limit_bytes'])
         self.assertEqual(m.snapshot_capacity(None)['state'],'unknown')
 
+    def test_first_status_waits_for_the_first_host_scan(self):
+        m=load('console-admin.py')
+        early,late={'ready':False,'checks':{}},{'ready':True,'checks':{}}
+        with patch.object(m,'readiness',side_effect=[early,early,late]) as read,patch.object(m.time,'sleep') as rest:
+            self.assertTrue(m.settled(1,30)['ready'])
+            self.assertEqual((read.call_count,rest.call_count),(3,2))
+        # A plain status call reports what it sees, and a service that never
+        # becomes ready is still reported as such.
+        with patch.object(m,'readiness',return_value=early) as read,patch.object(m.time,'sleep') as rest:
+            self.assertFalse(m.settled(1,0)['ready'])
+            self.assertEqual((read.call_count,rest.call_count),(1,0))
+        with patch.object(m,'readiness',return_value=early),patch.object(m.time,'sleep'),\
+             patch.object(m.time,'monotonic',side_effect=[0,10,31]):
+            self.assertFalse(m.settled(1,30)['ready'])
+
     @unittest.skipIf(os.name=='nt','requires a Unix process identity')
     def test_authorization_uses_the_installed_root_only_interpreter(self):
         menu=load('console-admin.py')
