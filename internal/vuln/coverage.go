@@ -437,7 +437,7 @@ func attachCoverage(out *Snapshot, s inventory.Snapshot) {
 				f.CoverageIDs = append(f.CoverageIDs, proof.ID)
 				if proof.State != "checked" && f.Status == "not_affected" {
 					f.Status, f.ReasonCode, f.Reason = "unknown", "coverage_incomplete", "不能确认修复："+proof.Detail
-					f.Priority = max(10, map[string]int{"critical": 50, "high": 40, "medium": 25, "low": 10}[f.Severity])
+					f.Priority = max(10, severityScore(f.Severity))
 				}
 			}
 			continue
@@ -650,7 +650,7 @@ func attachCoverage(out *Snapshot, s inventory.Snapshot) {
 			f.Priority, f.Command, f.Remediation = 0, "", "无需升级；按周期复扫即可"
 		} else if f.Status == "not_affected" && c.State != "checked" {
 			f.Status, f.ReasonCode, f.Reason = "unknown", "coverage_incomplete", "不能确认修复："+c.Detail
-			f.Priority = max(10, map[string]int{"critical": 50, "high": 40, "medium": 25, "low": 10}[f.Severity])
+			f.Priority = max(10, severityScore(f.Severity))
 		}
 	}
 	keys := []string{}

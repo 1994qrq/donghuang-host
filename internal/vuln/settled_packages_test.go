@@ -488,16 +488,19 @@ func TestWorkClassSaysWhatCanBeDone(t *testing.T) {
 }
 
 func TestPriorityPutsInstallableFixesFirst(t *testing.T) {
-	score := func(f Finding, exposed bool) int { f.Path = "debian"; return workPriority(&f, 40, exposed) }
-	fix := score(Finding{Status: "affected", Fixed: "2"}, false)
-	waiting := score(Finding{Status: "affected", ReasonCode: "distro_pending"}, false)
+	score := func(f Finding, points int) int { f.Path = "debian"; return workPriority(&f, points) }
+	fix := score(Finding{Status: "affected", Fixed: "2"}, 40)
+	waiting := score(Finding{Status: "affected", ReasonCode: "distro_pending"}, 40)
 	if fix != 40 || waiting >= fix || waiting < 1 {
 		t.Fatal(fix, waiting)
 	}
-	if score(Finding{Status: "affected", ReasonCode: "distro_pending"}, true) != 40 || score(Finding{Status: "affected", ReasonCode: "distro_pending", KEV: true}, false) != 40 {
-		t.Fatal("an exposed or exploited problem lost its place")
+	if score(Finding{Status: "affected", ReasonCode: "distro_pending"}, severityScore("unknown")+10) >= score(Finding{Status: "affected", Fixed: "2"}, severityScore("unknown")) {
+		t.Fatal("an exposed service without a fix hides an upgrade that is ready")
 	}
-	if score(Finding{Status: "not_affected"}, true) != 0 {
+	if score(Finding{Status: "affected", ReasonCode: "distro_pending", KEV: true}, 40) != 40 {
+		t.Fatal("an exploited problem lost its place")
+	}
+	if score(Finding{Status: "not_affected"}, 40) != 0 {
 		t.Fatal("a settled record kept a priority")
 	}
 }

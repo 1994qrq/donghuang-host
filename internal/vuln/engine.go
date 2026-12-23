@@ -702,7 +702,7 @@ func finishContext(ctx context.Context, out *Snapshot, previous Snapshot, s inve
 		if f.FirstSeen.IsZero() {
 			f.FirstSeen = now
 		}
-		score := map[string]int{"critical": 50, "high": 40, "medium": 25, "low": 10}[f.Severity]
+		score := severityScore(f.Severity)
 		if f.KEV {
 			score += 25
 		}
@@ -713,10 +713,8 @@ func finishContext(ctx context.Context, out *Snapshot, previous Snapshot, s inve
 		if DistroPath(f.Path) {
 			weighted = f.DirectAssetIDs
 		}
-		exposed := false
 		for _, id := range weighted {
 			if a, ok := asset[id]; ok && a.BindScope == "all_interfaces" {
-				exposed = true
 				score += 10
 				break
 			}
@@ -727,7 +725,7 @@ func finishContext(ctx context.Context, out *Snapshot, previous Snapshot, s inve
 		if f.Status == "suspected" || f.ReasonCode == "advisory_conflict" || f.SourceConflictKind != "" {
 			score += 10
 		}
-		f.Priority = workPriority(&f, score, exposed)
+		f.Priority = workPriority(&f, score)
 		position, repeated := unique[f.ID]
 		if repeated {
 			prior := kept[position]

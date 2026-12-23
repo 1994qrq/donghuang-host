@@ -337,7 +337,7 @@ func finishDisplayGroup(g *Finding, raw []Finding, refs []groupMemberRef, assets
 		a, ok := assets[id]
 		exposed = exposed || ok && a.Protocol != "unix" && a.BindScope != "loopback"
 	}
-	score := map[string]int{"critical": 50, "high": 40, "medium": 25, "low": 10}[g.Severity]
+	score := severityScore(g.Severity)
 	if g.KEV {
 		score += 25
 	}
@@ -356,7 +356,7 @@ func finishDisplayGroup(g *Finding, raw []Finding, refs []groupMemberRef, assets
 	if g.Status == "removed" {
 		g.Command, g.Mitigation, g.DetectionCandidate = "", "", ""
 	}
-	g.Priority = workPriority(g, score, exposed)
+	g.Priority = workPriority(g, score)
 	switch {
 	case g.AppInstallationID != "":
 		g.NextAction = "按此应用环境核对依赖与来源；安装版本判断和运行代码复测分别处理"
@@ -392,7 +392,7 @@ func finishDisplayGroup(g *Finding, raw []Finding, refs []groupMemberRef, assets
 			g.NextAction = "升级到发行版修复版本，重启服务并复扫"
 		}
 	case exposed && NeedsAction(*g):
-		g.NextAction = "P5a：确认影响后限制服务端口来源；等待补丁或升级到支持版本"
+		g.NextAction = "发行版还没有发布修复；确认影响后，可先限制能访问该端口的来源"
 	case g.ReasonCode == "distro_unfixed":
 		g.NextAction = "升级到受支持版本；核对可停用的受影响模块（人工变更）"
 	case NeedsAction(*g):

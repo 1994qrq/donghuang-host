@@ -394,3 +394,8 @@ tr.is-open .vuln-more-btn svg {
 .retest-row:not(:disabled):hover .retest-note {
   border-color: var(--brand-border);
 }
+
+/* Notes between the panel head and the table share its left edge. */
+.remediation > .help { padding: 10px 24px 0; }
+.remediation > .target-coverage { padding-inline: 24px; }
+.remediation > .evidence-summary { margin: 12px 24px; }

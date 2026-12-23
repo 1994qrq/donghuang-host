@@ -11,8 +11,8 @@ const (
 	WorkSettled      = "settled"      // nothing to do
 )
 
-// awaitingDiscount puts a record nobody can act on yet behind the ones that
-// have a fix, without hiding its severity.
+// awaitingDiscount puts a record with no fix, or with the fix already installed,
+// behind the ones an upgrade solves, without hiding its severity.
 const awaitingDiscount = 15
 
 func WorkClass(f Finding) string { return workClass(&f) }
@@ -87,12 +87,28 @@ func fixInstalled(f *Finding) bool {
 	return installed(f.ReasonCode)
 }
 
+// severityScore starts the priority. A problem nobody has rated is not known to
+// be harmless, so it ranks above "low".
+func severityScore(severity string) int {
+	switch severity {
+	case "critical":
+		return 50
+	case "high":
+		return 40
+	case "medium":
+		return 25
+	case "low":
+		return 10
+	}
+	return 15
+}
+
 // workPriority adjusts a severity score to what can be done about the record.
-func workPriority(f *Finding, score int, exposed bool) int {
+func workPriority(f *Finding, score int) int {
 	switch class := workClass(f); {
 	case class == WorkSettled:
 		return 0
-	case f.KEV || exposed:
+	case f.KEV:
 	case class == WorkAwaiting || fixInstalled(f) && !f.RuntimeStale:
 		score = max(1, score-awaitingDiscount)
 	}

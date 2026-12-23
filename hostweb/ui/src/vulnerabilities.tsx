@@ -810,6 +810,7 @@ export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
         </details>}
       </div>
       <Panel
+        className="remediation"
         title={tr("修复清单", "Remediation list")}
         action={
           <button className="btn subtle" onClick={exportReport}>
@@ -822,7 +823,7 @@ export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
         {!!data?.record_counts?.unchecked_components&&<p className="help">{tr("另有 ", "Plus ")}{data.record_counts.unchecked_components}{tr(" 个组件覆盖缺口，", " component coverage gaps, ")}{data.record_counts.unassessed_component_advisory_pairs||0}{tr(" 条组件与公告的适用性尚未判定。包含重复 CVE，不能与漏洞数量相加。", " applicability checks pending. Counts may overlap. Do not add to vulnerability totals.")}</p>}
         {!!data?.counts.needs_revalidation&&<p className="help">{data.counts.needs_revalidation}{tr(" 个对象含上次受影响或疑似受影响、尚未重新确认的记录，继续列入待处置；与待核验计数可能重叠。", " targets still pending due to previous confirmed or potential risk. May overlap with pending checks.")}</p>}
         <div className="toolbar">
-          {!!data?.general_coverage_counts?.total ? <span className="help">{tr("通用检查 ", "General checks")}{data.general_coverage_counts.total}{tr(" 项 · 已核对 ", " items · Checked ")}{data.general_coverage_counts.checked || 0}{tr(" · 待核验 ", "· Unverified ")}{data.general_coverage_counts.unchecked || 0}{tr(" · 有缺口 ", "· Gaps ")}{data.general_coverage_counts.checked_with_gaps || 0}{tr(" · 部分完成 ", "· Partial ")}{data.general_coverage_counts.partial || 0}</span> : !!data?.general_unchecked && <Pill level="medium">{data.general_unchecked}{tr(" 条通用覆盖记录未核对完成", " general checks incomplete")}</Pill>}
+          {!!data?.general_coverage_counts?.total ? <span className="help">{tr("通用检查 ", "General checks: ")}{data.general_coverage_counts.total}{tr(" 项 · 已核对 ", " · Checked ")}{data.general_coverage_counts.checked || 0}{tr(" · 待核验 ", " · Unverified ")}{data.general_coverage_counts.unchecked || 0}{tr(" · 有缺口 ", " · Gaps ")}{data.general_coverage_counts.checked_with_gaps || 0}{tr(" · 部分完成 ", " · Partial ")}{data.general_coverage_counts.partial || 0}</span> : !!data?.general_unchecked && <Pill level="medium">{data.general_unchecked}{tr(" 条通用覆盖记录未核对完成", " general checks incomplete")}</Pill>}
           {!!data?.kernel_assessment_counts?.affected && <Pill level="high">{tr("运行内核：", "Running kernel: ")}{data.kernel_assessment_counts.affected}{tr(" 条受影响记录", " affected records")}</Pill>}
           {!!data?.kernel_assessment_counts?.default_affected && <Pill level="high">{tr("默认启动项：", "Default boot: ")}{data.kernel_assessment_counts.default_affected}{tr(" 条版本风险", " version risks")}</Pill>}
           {!!data?.kernel_assessment_counts?.unassessed && <Pill level="medium">{data.kernel_assessment_counts.unassessed}{tr(" 条内核公告尚未判定", " kernel advisories unverified")}</Pill>}
@@ -836,7 +837,7 @@ export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
 
         {runtimeID && <div className="evidence-summary"><strong>{tr("当前列表限定为所选运行组件", "Filtered to selected runtime component")}</strong><p>{tr("完整实例与版本证据可在漏洞详情中查看。", "See vulnerability details for full instance and version evidence.")}</p><button className="btn subtle" onClick={() => { setRuntimeID(""); setPage(1); const p = routeParams(); p.delete("runtime"); history.replaceState(null, "", `#vulnerabilities${p.size ? "?" + p.toString() : ""}`); }}>{tr("取消组件筛选", "Clear component")}</button></div>}
         <div className="toolbar" aria-label={tr("在野利用筛选", "KEV filter")}>
-          {(["repair", "suspected", "awaiting", "undetermined"] as const).map((work) => (
+          {(kevOnly || !!data?.counts.kev) && (["repair", "suspected", "awaiting", "undetermined"] as const).map((work) => (
             <button key={work} className="btn subtle" aria-pressed={kevOnly && status === `work:${work}`} onClick={() => filterKnown(`work:${work}`, true)}>KEV · {workLabels[work]}</button>
           ))}
           <button className="btn subtle" aria-pressed={kevOnly && !status} onClick={()=>filterKnown("",true)}>{tr("全部 KEV（含历史）", "All KEV incl. history")}</button>
