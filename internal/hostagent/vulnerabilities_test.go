@@ -54,7 +54,7 @@ func TestVulnerabilityActionableReasonsAndOverview(t *testing.T) {
 	a.vulnState.Findings = []vuln.Finding{
 		{ID: "confirmed", Status: "affected"},
 		{ID: "window", Status: "suspected", ReasonCode: "upstream_match"},
-		{ID: "pending", Status: "unknown", ReasonCode: "distro_pending", AssetIDs: []string{"listener"}},
+		{ID: "pending", Status: "unknown", ReasonCode: "distro_pending", AssetIDs: []string{"listener"}, DirectAssetIDs: []string{"listener"}},
 		{ID: "triage", Status: "unknown", ReasonCode: "distro_triage"},
 		{ID: "fixed", Status: "not_affected"},
 	}

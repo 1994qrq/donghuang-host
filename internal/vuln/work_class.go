@@ -32,14 +32,16 @@ func workClass(f *Finding) string {
 }
 
 // NeedsAction selects the default work list. A problem without a fix stays on
-// it only when a service uses the package or it is known to be exploited, since
-// limiting access is then worth doing while waiting.
+// it only when limiting access while waiting is worth the effort: it is known to
+// be exploited, it is in a service's own package, or it is a serious one in a
+// library a service loads. The rest is counted as awaiting.
 func NeedsAction(f Finding) bool {
 	switch workClass(&f) {
 	case WorkRepair, WorkSuspected:
 		return true
 	case WorkAwaiting:
-		return f.KEV || len(f.AssetIDs) > 0 || len(f.DirectAssetIDs) > 0
+		serious := f.Severity == "critical" || f.Severity == "high"
+		return f.KEV || len(f.DirectAssetIDs) > 0 || serious && len(f.AssetIDs) > 0
 	case WorkUndetermined:
 		return f.NeedsRevalidation || f.KEV
 	}
