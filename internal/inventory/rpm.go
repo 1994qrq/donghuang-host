@@ -5,10 +5,12 @@ import (
 	"context"
 	"donghuang/internal/workload"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -28,34 +30,110 @@ func (b *rpmOutput) Write(p []byte) (int, error) {
 	return b.Buffer.Write(p)
 }
 
-func rpmQuery(ctx context.Context, args ...string) ([]Package, error) {
+// rpmRun returns what rpm printed and its exit code, or -1 if it did not finish.
+func rpmRun(ctx context.Context, args ...string) (string, int, error) {
 	cmd := exec.CommandContext(ctx, "/usr/bin/rpm", args...)
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "LANG=C", "LC_ALL=C"}
 	var out rpmOutput
 	cmd.Stdout = &out
 	err := cmd.Run()
+	code := 0
 	if err != nil {
+		code = -1
 		var status *exec.ExitError
-		if errors.As(err, &status) && status.ExitCode() == 1 && strings.Contains(out.String(), " is not owned by any package") {
-			return []Package{}, nil
+		if errors.As(err, &status) {
+			code = status.ExitCode()
 		}
+	}
+	return out.String(), code, err
+}
+
+const (
+	rpmOwnerPaths = 4096
+	rpmOwnerBatch = 64
+	rpmNotOwned   = " is not owned by any package"
+)
+
+type rpmRunner func(ctx context.Context, args ...string) (string, int, error)
+
+// rpmFileOwners looks up the packages of several files. One rpm process per
+// file costs several times as much as one for all of them.
+func rpmFileOwners(ctx context.Context, paths []string, run rpmRunner, owners map[string][]Package) error {
+	if len(paths) == 0 {
+		return nil
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	out, code, err := run(ctx, append([]string{"-qf", "--qf", rpmFormat, "--"}, paths...)...)
+	if len(paths) == 1 {
+		found, err := rpmRecords(out, code, err)
+		if err != nil {
+			return errors.New("RPM file ownership query failed")
+		}
+		owners[paths[0]] = found
+		return nil
+	}
+	if found, ok := matchRPMOwners(paths, out, code); ok {
+		for path, packages := range found {
+			owners[path] = packages
+		}
+		return nil
+	}
+	// The other half still gets its answer when one file cannot be resolved.
+	half := len(paths) / 2
+	return errors.Join(rpmFileOwners(ctx, paths[:half], run, owners), rpmFileOwners(ctx, paths[half:], run, owners))
+}
+
+// matchRPMOwners assigns one line of output to each path. rpm does not say
+// which path a record answers, but it answers in order, prints at least one
+// line for each path it can resolve and exits with the number of the others.
+// As many lines as paths therefore only fit when no path is without an answer.
+func matchRPMOwners(paths []string, out string, code int) (map[string][]Package, bool) {
+	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+	if len(lines) != len(paths) {
+		return nil, false
+	}
+	owners, unowned := map[string][]Package{}, 0
+	for i, path := range paths {
+		if lines[i] == "file "+path+rpmNotOwned {
+			owners[path] = []Package{}
+			unowned++
+			continue
+		}
+		found := parseRPMPackages(lines[i])
+		if len(found) != 1 || strings.Count(lines[i], "\t") != 8 {
+			return nil, false
+		}
+		owners[path] = found
+	}
+	return owners, code == unowned
+}
+
+func rpmQuery(ctx context.Context, args ...string) ([]Package, error) {
+	return rpmRecords(rpmRun(ctx, args...))
+}
+
+func rpmRecords(out string, code int, err error) ([]Package, error) {
+	if code == 1 && strings.Contains(out, rpmNotOwned) {
+		return []Package{}, nil
 	}
 	// A partially parsed package database must not look like a complete inventory.
 	if err == nil {
 		seen := map[string]bool{}
-		for _, line := range strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n") {
+		for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
 			fields := strings.Split(line, "\t")
 			if len(fields) != 9 || len(parseRPMPackages(line)) != 1 {
-				return parseRPMPackages(out.String()), errors.New("RPM inventory contains malformed records")
+				return parseRPMPackages(out), errors.New("RPM inventory contains malformed records")
 			}
 			key := strings.Join(fields[:3], "\x00")
 			if seen[key] {
-				return parseRPMPackages(out.String()), errors.New("RPM database contains duplicate installed records")
+				return parseRPMPackages(out), errors.New("RPM database contains duplicate installed records")
 			}
 			seen[key] = true
 		}
 	}
-	return parseRPMPackages(out.String()), err
+	return parseRPMPackages(out), err
 }
 
 func parseRPMPackages(data string) []Package {
@@ -173,27 +251,27 @@ func rpmInventoryCached(parent context.Context, root string, files map[string]bo
 	}
 	sort.Strings(paths)
 	var incomplete error
-	if len(paths) > 512 {
-		paths = paths[:512]
-		incomplete = errors.New("RPM file ownership exceeded 512 paths")
+	if len(paths) > rpmOwnerPaths {
+		paths = paths[:rpmOwnerPaths]
+		incomplete = fmt.Errorf("RPM file ownership exceeded %d paths", rpmOwnerPaths)
 	}
+	unknown := []string{}
 	for _, p := range paths {
 		if found, ok := cache.owners[p]; reuse && ok {
 			owners[p] = found
 			continue
 		}
-		if ctx.Err() != nil {
-			incomplete = ctx.Err()
-			continue
-		}
+		unknown = append(unknown, p)
+	}
+	for batch := range slices.Chunk(unknown, rpmOwnerBatch) {
 		if err := workload.Checkpoint(ctx, "核验 RPM 文件归属"); err != nil {
 			incomplete = err
-			continue
+			break
 		}
-		found, queryErr := rpmQuery(ctx, "-qf", "--qf", rpmFormat, "--", p)
-		if queryErr == nil {
-			owners[p] = found
-		} else if queryErr != nil {
+		if err := rpmFileOwners(ctx, batch, rpmRun, owners); err != nil {
+			if incomplete = ctx.Err(); incomplete != nil {
+				break
+			}
 			incomplete = errors.New("RPM file ownership query failed")
 		}
 	}
