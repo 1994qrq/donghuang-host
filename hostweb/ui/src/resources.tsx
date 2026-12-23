@@ -71,7 +71,7 @@ export function ResourceStatus({ api, snapshotAt, state, children }: {
         {snapshotAt && <><span>{tr("最近快照 ", "Latest snapshot ")}<time dateTime={snapshotAt}>{time(snapshotAt)}</time></span><span aria-hidden="true">·</span></>}
         <span className="snapshot-state" role="status">{snapshotLabels[state]}</span>
       </span>
-      {b && b.jobs.length > 0 && <span className="budget-jobs">{b.jobs.length}{tr(" 项后台任务", " background tasks")}</span>}
+      {b && b.jobs.length > 0 && <span className="budget-jobs">{b.jobs.length}{tr(" 项后台任务", b.jobs.length === 1 ? " background task" : " background tasks")}</span>}
       {lowSpace && <span className="budget-warning">{disk.free_inodes === 0 ? tr("文件节点已耗尽", "No free inodes") : tr("数据分区余量偏低 · 可用 {0}", "Low data space · {0} free", gib(disk.available_bytes))}</span>}
       {failed.length > 0 && <span className="budget-warning">{result.error ? tr("上次记录：", "Last record: ") : ""}{failed.length}{tr(" 个通道曾写入失败", " channels with write failures")}</span>}
       {!!snapshotWarning && <span className="budget-warning">{result.error ? tr("上次记录 · ", "Last record · ") : ""}{snapshotWarning}</span>}
