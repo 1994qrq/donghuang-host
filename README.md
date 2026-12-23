@@ -6,7 +6,7 @@
 
 A new installation **observes first**. Detection and rule-based blocking work without a model. The English and Chinese console listens on loopback by default.
 
-**[Watch a 20-second replay →](https://safe.anyroute.top/en/#player)**　[Signed packages](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.2)　[System requirements](deploy/linux/README.md#before-installing)
+**[Try the SSH block threshold →](https://safe.anyroute.top/en/#player)**　[Signed packages](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.2)　[System requirements](deploy/linux/README.md#before-installing)
 
 ## Install on Linux
 

@@ -6,7 +6,7 @@
 
 新装默认**只观察**。基础检测和规则封禁都不需要模型。管理页只监听本机，支持中文和英文。
 
-**[看 20 秒登录回放 →](https://safe.anyroute.top/#player)**　[下载签名包](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.2)　[先看系统要求](deploy/linux/README.zh-CN.md#安装前)
+**[试试 SSH 封禁阈值 →](https://safe.anyroute.top/#player)**　[下载签名包](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.2)　[先看系统要求](deploy/linux/README.zh-CN.md#安装前)
 
 ## 一键安装 · Linux
 
