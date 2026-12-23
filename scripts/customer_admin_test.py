@@ -73,6 +73,62 @@ class AdminTests(unittest.TestCase):
             fake['v1/resources']=(401,{'error':private})
             self.assertNotIn('channel_failures',menu.diagnostic_snapshot(18083))
 
+    def test_doctor_separates_loaded_rules_from_received_records(self):
+        menu=load('console-admin.py')
+        base=dict(channel_failures={},readiness={'ready':True},version_matches=True,audit_active=True,audit_lost=0,journal_lag_seconds=0)
+        def advice(received):
+            return [n for n in menu.diagnostic_notes(dict(base,audit_received=received))[1] if 'enable-audit' in n]
+        self.assertEqual(len(advice(False)),1)
+        self.assertEqual(advice(True),[])
+        # Still waiting for the first record is not a finding.
+        self.assertEqual(advice(None),[])
+        for state,want in (('received','received'),('missing','missing'),('private-untrusted',None),(None,None)):
+            with patch.object(menu,'read_diagnostic',return_value=(200,{'audit_delivery':{'state':state}})):
+                self.assertEqual(menu.audit_delivery(18083,'k'),want)
+
+    def run_enable_audit(self, unit, yes=True, answer=None, delivery='received', tools=True):
+        menu=load('console-admin.py'); calls=[]; state=dict(unit)
+        def ctl(*args):
+            calls.append(args)
+            if args[0]=='show': return '\n'.join('%s=%s'%i for i in state.items())
+            if args[0]=='restart': state['ActiveState']='active'
+            return ''
+        with tempfile.TemporaryDirectory() as folder, patch.object(menu,'AUDIT_RULES',Path(folder) if tools else Path(folder)/'absent'), \
+             patch.object(menu.Path,'exists',return_value=True), patch.object(menu,'ctl',side_effect=ctl), \
+             patch.object(menu,'mutation_guard') as guard, patch.object(menu.update,'console_port',return_value=18083), \
+             patch.object(menu,'credentials',return_value=('k'*32,'fixture')), patch.object(menu,'audit_delivery',return_value=delivery), \
+             patch.object(menu.time,'sleep'), patch.object(menu.time,'monotonic',side_effect=range(0,10000,100)), \
+             patch.object(menu.sys,'stdin') as stdin, patch('builtins.input',return_value=answer), patch.object(menu.sys,'stdout',new_callable=io.StringIO) as output:
+            stdin.isatty.return_value=answer is not None
+            try: menu.enable_audit(yes); error=None
+            except ValueError as e: error=str(e)
+        return [c for c in calls if c[0]!='show'], error, output.getvalue(), guard.called
+
+    def test_enable_audit_persists_for_every_unit_kind(self):
+        closed=dict(LoadState='loaded',ActiveState='inactive')
+        for kind,persist in (('disabled',('enable','systemd-journald-audit.socket')),('static',('add-wants','sockets.target','systemd-journald-audit.socket'))):
+            calls,error,output,guarded=self.run_enable_audit(dict(closed,UnitFileState=kind))
+            self.assertIsNone(error)
+            self.assertEqual(calls,[persist,('restart','systemd-journald.service','systemd-journald-audit.socket')])
+            self.assertTrue(guarded)
+            self.assertIn('已收到审计记录',output)
+        # Already open: nothing on the host is touched, only delivery is checked.
+        calls,error,_,_=self.run_enable_audit(dict(LoadState='loaded',ActiveState='active',UnitFileState='static'))
+        self.assertEqual((calls,error),([],None))
+
+    def test_enable_audit_changes_nothing_without_consent_or_a_usable_unit(self):
+        closed=dict(LoadState='loaded',ActiveState='inactive',UnitFileState='disabled')
+        for options,expect_error in ((dict(yes=False),True),(dict(yes=False,answer='no'),False),(dict(tools=False),True)):
+            calls,error,_,_=self.run_enable_audit(closed,**options)
+            self.assertEqual(calls,[]); self.assertEqual(error is not None,expect_error)
+        for load_state in ('masked','not-found'):
+            calls,error,_,_=self.run_enable_audit(dict(closed,LoadState=load_state))
+            self.assertEqual(calls,[]); self.assertIsNotNone(error)
+
+    def test_enable_audit_does_not_claim_success_before_a_record_arrives(self):
+        calls,error,output,_=self.run_enable_audit(dict(LoadState='loaded',ActiveState='inactive',UnitFileState='disabled'),delivery='missing')
+        self.assertTrue(calls); self.assertIn('尚未收到',error); self.assertNotIn('已收到审计记录',output)
+
     def test_go_timestamps_on_python_310(self):
         # Pure conversion also runs on the Windows Python 3.10 development host.
         import ast,datetime,re

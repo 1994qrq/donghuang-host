@@ -251,6 +251,9 @@ type Agent struct {
 	urgentEvidence    bool
 	repeats           *repeatObservations
 	journalLagSeconds int64
+	// Evidence that audit records reach this process; see AuditDelivery.
+	auditReceivedAt   time.Time
+	journalFollowedAt time.Time
 	seenProcesses     map[string]time.Time
 	streams           int
 	configPath        string
@@ -498,6 +501,9 @@ func (a *Agent) persistFor(reason saveReason, s State) error {
 func (a *Agent) CollectorState(state, detail string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if state == "connected" && a.status.Collector != state {
+		a.journalFollowedAt = time.Now()
+	}
 	a.status.Collector = state
 	a.status.CollectorDetail = detail
 	a.touchReadModelLocked()
@@ -869,6 +875,9 @@ func (a *Agent) Process(ctx context.Context, line []byte, now time.Time) error {
 	a.status.LastRecord = now.UTC()
 	if err != nil {
 		a.status.ParseErrors++
+	}
+	if isAuditRecord(row) {
+		a.auditReceivedAt = now
 	}
 	native, recordAt := auditRecordMetadataRow(row)
 	if !recordAt.IsZero() {

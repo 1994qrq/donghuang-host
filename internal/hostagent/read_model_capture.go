@@ -146,6 +146,7 @@ func (a *Agent) copyReadRootsLocked(now time.Time, groups *groupReadView, releas
 		services: a.services, webSensor: a.webSensor, webDropped: a.webDropped,
 		fim: a.fim, kernel: a.kernel, exposure: a.exposure,
 		sensorSources: a.sensorSources, serviceScan: a.serviceScan, journalLagSeconds: a.journalLagSeconds,
+		auditReceivedAt: a.auditReceivedAt, journalFollowedAt: a.journalFollowedAt,
 		readDetachedGroups: groups, readCapturedAt: now, readReleaseGroups: release,
 		retests: append([]Retest(nil), a.retests...)}
 	p.assessView.Store(a.assessView.Load())

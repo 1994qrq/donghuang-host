@@ -553,14 +553,14 @@ func (a *Agent) serveV1(w http.ResponseWriter, r *http.Request, runner CommandRu
 			apiError(w, err)
 			return
 		}
-		root, lag, replay := a.sensorRoot, a.journalLagSeconds, a.status.Replay
+		root, lag, replay, feed := a.sensorRoot, a.journalLagSeconds, a.status.Replay, a.auditIntakeLocked()
 		a.mu.Unlock()
 		now := time.Now().UTC()
 		h := AuditHealth{State: "unavailable"}
 		if root != "" && !replay {
 			h = readAuditHealth(root, now)
 		}
-		writeAPI(w, map[string]any{"state": h.State, "updated": h.Updated, "sampled_at": now, "lost": h.Lost, "rules": h.Rules, "journal_lag_seconds": lag})
+		writeAPI(w, map[string]any{"state": h.State, "updated": h.Updated, "sampled_at": now, "lost": h.Lost, "rules": h.Rules, "journal_lag_seconds": lag, "delivery": feed.delivery(h, now)})
 	case path == "resources" && r.Method == http.MethodGet:
 		writeAPI(w, a.resourceStatus())
 	case path == "source-protection" && r.Method == http.MethodGet:
@@ -614,19 +614,19 @@ func (a *Agent) serveV1(w http.ResponseWriter, r *http.Request, runner CommandRu
 		// like that service having nothing to report.
 		result["service_logs"] = a.serviceLogCoverageLocked()
 		surfaces, gaps, ports := a.webSurfaces.Load(), a.webSurfaceGaps.Load(), a.webSessionPorts.Load()
+		feed := a.auditIntakeLocked()
 		result["captured_at"] = time.Now().UTC()
 		result["generation"] = a.ReadModelGeneration()
 		a.mu.Unlock()
 		health := readAuditHealth(root, time.Now())
+		delivery := feed.delivery(health, time.Now())
+		result["audit_delivery"] = delivery
 		targets, policyState := assistantHTTPPolicy()
 		result["assistant_http"] = map[string]any{"state": policyState, "targets": len(targets)}
 		if surfaces != nil {
 			out := append([]webSurface{}, (*surfaces)...)
 			for i := range out {
-				out[i].AuditState = "unverified"
-				if auditCoversRoot(health, out[i].Root) {
-					out[i].AuditState = "kernel_verified"
-				}
+				out[i].AuditState = siteAuditState(health, delivery, out[i].Root)
 			}
 			result["web_surfaces"] = out
 		}

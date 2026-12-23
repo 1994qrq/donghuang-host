@@ -205,7 +205,7 @@ if [ "$enable_journal_audit" = true ]; then
   fi
   systemctl is-active --quiet systemd-journald-audit.socket
 elif ! systemctl is-active --quiet systemd-journald-audit.socket; then
-  echo 'Warning: auditd rules alone do not deliver events to journald. Re-run with --enable-journal-audit to enable that shared input; this may restart journald.' >&2
+  echo '系统日志未开启审计接收，网站脚本写入等检测没有数据来源。需要时运行 sudo donghuang enable-audit，会先说明影响。 / The system journal does not receive audit records, so checks such as website script writes have no data. Run sudo donghuang enable-audit to review and enable it.' >&2
 fi
 systemctl daemon-reload
 "$python_bin" -I /usr/local/share/donghuang-host/resource-profile.py --install

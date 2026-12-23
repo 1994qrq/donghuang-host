@@ -32,7 +32,7 @@ ssh -N -L 127.0.0.1:18083:127.0.0.1:18083 admin@server.example
 
 Keep the tunnel open. Visit `http://127.0.0.1:18083` on the workstation. Do not expose a new public port or put the token in a URL. Use **管理令牌** (admin token) → **进入控制台** (enter console). Switch between English and Simplified Chinese at sign-in or in the top bar. Server messages, AI replies and evidence may use another language. Check **首页** (home), **设置** (settings and sensors), **资产漏洞 → 资产** (inventory) and **待处理** (inbox). Allow inventory and advisory checks to finish. Incomplete coverage does not establish safety. Online checks can send package names and versions to OSV.
 
-The default is observation; basic detection needs no model. Review provider, data and costs before enabling **AI 助手 → 模型** (models). Deterministic blocking, autonomous response and emergency stops are independent. Pausing autonomy does not disable emergency stops. Host-wide or root-command grants require an interactive root terminal. The agent is non-root but can read sensitive state and manage network rules. Optional `--enable-journal-audit` may restart journald; schedule a maintenance window. Audit records may include full arguments, so keep credentials off command lines. Journald rates cover all host sources.
+The default is observation; basic detection needs no model. Review provider, data and costs before enabling **AI 助手 → 模型** (models). Deterministic blocking, autonomous response and emergency stops are independent. Pausing autonomy does not disable emergency stops. Host-wide or root-command grants require an interactive root terminal. The agent is non-root but can read sensitive state and manage network rules. Website script writes, commands started by web services and similar checks need the system journal to receive audit records. Ubuntu 24.04 ships with that input closed. `donghuang doctor` and the console say whether records arrive; `sudo donghuang enable-audit` opens the input after explaining the impact, and restarts journald. Audit records may include full arguments, so keep credentials off command lines. Journald rates cover all host sources.
 
 Use **防护 → IP 白名单** (management allowlist) and keep a second login route. Check the IP actually observed by the server. Use an address or canonical CIDR. Review blocks that will be removed before confirming. Allowed sources are exempt from this product's source blocks, inbound source restrictions and rate limits. They do not get console access or exemption from other firewalls or application authentication.
 
@@ -51,6 +51,7 @@ Run `sudo donghuang` for the local menu. Commands that display a token are for a
 | `sudo donghuang key` | View the complete administrator token |
 | `sudo donghuang reset-key` / `set-key` | Generate a new token or enter one privately (32+ characters); displays the active token |
 | `sudo donghuang port 28083` | Check, change and verify the port; restore configuration on failure |
+| `sudo donghuang enable-audit` | Let the system journal receive audit records, then confirm that Donghuang gets them. Asks first |
 | `sudo donghuang update` | Use the configured signed channel, if available |
 
 Unattended installation does not log the token. Change any `DONGHUANG_HOST_TOKEN` override where it was set. Port and key changes briefly restart the service and may be refused during active observation or response. Update any reverse proxy upstream and host settings yourself.
@@ -85,7 +86,7 @@ sudo bash install.sh
 
 **第一次登录。** 安装成功会显示版本、回环地址、SSH 转发命令及完整管理密钥。把转发命令复制到**自己的电脑**运行，用平时 SSH 登录的账号和服务器地址，保持窗口打开；然后在自己电脑的浏览器打开输出的 `http://127.0.0.1:端口`。SSH 加密这段连接，不必开放新的公网端口。已在服务器设置 HTTPS 反代的用户也可以继续使用自己的域名。不要把管理密钥放在 URL 里。
 
-登录后先看首页的采集状态，再到「资产」确认监听服务。默认只观察，不配置模型也能使用基础检测。资产和漏洞结果会在后台逐步出现，覆盖不全不代表安全。需要 AI 时再进入「AI 模型」核对接口、外发和费用。规则封禁、自主处置、紧急停服分别配置。额外的 `--enable-journal-audit` 集成可能重启系统 journald，须先评估维护窗口。执行审计可能记录完整命令参数，请勿把秘密放进命令行。
+登录后先看首页的采集状态，再到「资产」确认监听服务。默认只观察，不配置模型也能使用基础检测。资产和漏洞结果会在后台逐步出现，覆盖不全不代表安全。需要 AI 时再进入「AI 模型」核对接口、外发和费用。规则封禁、自主处置、紧急停服分别配置。网站脚本写入、网站服务启动命令等检测，需要系统日志接收审计记录；Ubuntu 24.04 默认没有打开。`donghuang doctor` 和控制台会写明有没有收到记录；`sudo donghuang enable-audit` 会先说明影响，再打开接收并重启 journald。执行审计可能记录完整命令参数，请勿把秘密放进命令行。
 
 即使未配置模型，在线漏洞检查也可能向 OSV 提交组件名称和版本。非 root 代理仍可读取敏感状态和管理网络规则。整机授权或包含 root 命令的授权须在 root 交互终端核实，暂停自主运行不会关闭紧急停服。资源栏的 journald 速率包含主机全部日志来源。
 
@@ -107,6 +108,7 @@ sudo bash install.sh
 | `sudo donghuang reset-key` | 生成新密钥并显示；验证旧密钥失效 |
 | `sudo donghuang set-key` | 隐藏输入自选密钥（至少 32 个字符），再显示已生效的密钥 |
 | `sudo donghuang port 28083` | 先检查占用，再修改并验证端口；失败恢复原配置 |
+| `sudo donghuang enable-audit` | 让系统日志接收审计记录，并确认东皇钟真的收到；执行前会先询问 |
 | `sudo donghuang update` | 仅在已绑定签名下载仓时查询并安装稳定版 |
 
 无人值守安装不会把密钥写进安装日志。忘记密钥时登录服务器，运行 `sudo donghuang key` 即可。已有 `DONGHUANG_HOST_TOKEN` 环境覆盖时，查看以运行中服务为准，更换要在原环境配置中完成。改端口或更换密钥会短暂重启主服务；已开启独立观察或正在执行处置时，管理命令会拒绝中断它。若使用反代，改端口还要同步反代的上游和 Host，菜单不会替你改网站配置。

@@ -246,6 +246,9 @@ export function Home({
       out.push({ key: "web-sources", what: webDisabled ? tr("网站日志采集已关闭", "Web log collection disabled") : sites.length ? tr("访问日志：{0}", "Access log: {0}", webDetail) : tr("站点日志覆盖尚未确认", "Site log coverage unconfirmed"),
         why: tr("{0}请核对停用、共享或无法关联站点的日志。", "{0}Check disabled, shared or unmapped site logs.", siteGaps ? tr("另有 {0} 项站点发现缺口。", "{0} additional site discovery gaps.", siteGaps) : ""), go: "settings/sensors", action: tr("核对站点", "Review sites") });
     }
+    if (s?.audit_health?.state === "active" && s.audit_delivery?.state === "missing") {
+      out.push({key:"audit-delivery",what:tr("审计记录没有送到东皇钟", "Audit records are not reaching Donghuang"),why:tr("网站脚本写入等检测目前没有数据来源。在服务器运行 sudo donghuang enable-audit 可打开。", "Checks such as website script writes have no data. Run sudo donghuang enable-audit on the server to enable it."),go: "settings/sensors",action:tr("查看说明", "View details")});
+    }
     if (s && (s.audit_health?.state !== "active" || s.kernel_events?.state !== "active" || (s.journal_lag_seconds ?? 0) >= 30)) {
       out.push({key:"audit",what:tr("运行行为采集需要核对", "Review behaviour collection"),why:tr("审计、进程跟踪或日志延迟未达到正常状态，部分短时行为可能缺少证据。", "Audit, process tracking or log delay needs attention. Short-lived activity may lack evidence."),go: "settings/sensors",action:tr("看采集状态", "View sensors")});
     }
@@ -382,7 +385,8 @@ export function Home({
     { key: "files", label: tr("关键文件", "Critical files"), state: fimUncovered.length || fimUnwatched ? "part" : planeState(fileMonitor?.state), detail: watched === undefined ? undefined : tr("监控 {0} 个目标", "Watching {0} targets", watched) },
     { key: "services", label: tr("服务登录", "Service logins"), state: serviceLogs?.state === "active" && (!activeFiles || activeFiles !== serviceFiles.length) ? "part" : planeState(serviceLogs?.state), detail: serviceFiles.length ? tr("{0}/{1} 日志在读", "Reading {0}/{1} logs", activeFiles, serviceFiles.length) : undefined },
     { key: "kernel", label: tr("进程跟踪", "Process tracking"), state: planeState(currentSensors?.kernel_events?.state), detail: currentSensors?.kernel_events?.cpus ? `${currentSensors.kernel_events.rings}/${currentSensors.kernel_events.cpus} CPU` : undefined },
-    { key: "audit", label: tr("内核审计", "Kernel audit"), state: (currentSensors?.journal_lag_seconds ?? 0) >= 30 ? "part" : planeState(currentSensors?.audit_health?.state) },
+    { key: "audit", label: tr("内核审计", "Kernel audit"), state: (currentSensors?.journal_lag_seconds ?? 0) >= 30 ? "part" : currentSensors?.audit_health?.state !== "active" ? planeState(currentSensors?.audit_health?.state) : currentSensors.audit_delivery?.state === "received" ? "on" : currentSensors.audit_delivery?.state === "missing" ? "part" : "unknown",
+      detail: currentSensors?.audit_health?.state !== "active" ? undefined : currentSensors.audit_delivery?.state === "missing" ? tr("未收到记录", "No records") : currentSensors.audit_delivery?.state === "waiting" ? tr("等待首条记录", "Awaiting first record") : undefined },
     {
       key: "vuln",
       label: tr("漏洞核对", "Vulnerability checks"),

@@ -84,9 +84,9 @@ ssh -N -L 127.0.0.1:18083:127.0.0.1:18083 admin@server.example
 
 在 x86_64 和 arm64 上，助手按实际服务范围装载 IPv4 和 IPv6 `saddr_fam` 规则，双向回读完整后才撤下宽规则。拒绝或回读不符时尝试恢复 `broad_fallback`（可能包含 Unix socket），本次启动不重复试装。内核锁定时只读核对，覆盖不足报错。查看「设置 → 传感器实际采集状态」中的过滤模式和丢失计数。地址族匹配不能补齐按程序路径审计的范围缺口，root 服务启动的其他可执行文件未必受同一连接规则覆盖。
 
-新装默认沿用宿主机的 journal 审计接收状态。关闭、屏蔽或缺失的接收套接字不会因主服务启动被拉起。升级时，旧主服务已依赖且仍在工作的静态审计套接字保留启动依赖。其他由系统启用的接收由系统管理。检查 `systemctl is-active systemd-journald-audit.socket`、`donghuang doctor --json` 和控制台采集状态。主服务就绪不能证明执行审计已经接通。
+新装默认沿用宿主机的 journal 审计接收状态。关闭、屏蔽或缺失的接收套接字不会因主服务启动被拉起。升级时，旧主服务已依赖且仍在工作的静态审计套接字保留启动依赖。其他由系统启用的接收由系统管理。主服务就绪不能证明审计已经接通，内核读回规则也不能：`doctor` 分别给出 `audit_active`（规则已加载）和 `audit_received`（记录已送达）。Debian 12 和 Ubuntu 22.04 默认接收审计记录，Ubuntu 24.04 默认不接收。
 
-主机执行审计可能把命令及参数写进 journal、audit 日志或系统转发目的地，不要传入明文秘密。装有 audit 工具的系统可在默认安装时加载东皇钟规则。`sudo bash install.sh --enable-journal-audit` 是另选的共享接收集成，必要时会重启 journald，须先确认宿主机策略及维护窗口。默认安装不替你改写 `journald.conf`。用 `journalctl --disk-usage` 核对占用。容量上限管理保留量，不能保证降低每日写入。审计、内核和 rsyslog 可能各保留副本。
+主机执行审计可能把命令及参数写进 journal、audit 日志或系统转发目的地，不要传入明文秘密。装有 audit 工具的系统可在默认安装时加载东皇钟规则。需要打开接收时运行 `sudo donghuang enable-audit`；用解压的安装包安装时，也可以加 `sudo bash install.sh --enable-journal-audit`。两者都可能重启 journald，请先确认宿主机策略。恢复原状：`sudo systemctl disable --now systemd-journald-audit.socket`，再重启 `systemd-journald`。默认安装不替你改写 `journald.conf`。用 `journalctl --disk-usage` 核对占用。容量上限管理保留量，不能保证降低每日写入。审计、内核和 rsyslog 可能各保留副本。
 
 ## 升级、恢复与卸载
 

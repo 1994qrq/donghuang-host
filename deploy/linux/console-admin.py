@@ -20,6 +20,8 @@ import time
 
 HERE = Path(__file__).resolve().parent
 UNIT = 'donghuang-host.service'
+AUDIT_SOCKET = 'systemd-journald-audit.socket'
+AUDIT_RULES = Path('/etc/audit/rules.d')
 TOKEN = Path('/var/lib/donghuang-host/admin.token')
 VERSION = HERE / 'VERSION'
 spec = importlib.util.spec_from_file_location('donghuang_update', HERE / 'update.py')
@@ -220,6 +222,54 @@ def change_port(new, proxy_reviewed):
         access(new)
 
 
+def audit_delivery(port, key):
+    _, sensors = read_diagnostic(port, 'v1/sensors', key)
+    state = diagnostic_object(sensors.get('audit_delivery')).get('state')
+    return state if state in ('received','waiting','missing','unknown') else None
+
+
+def audit_socket():
+    rows = ctl('show', AUDIT_SOCKET, '-p', 'LoadState,ActiveState,UnitFileState').splitlines()
+    return dict(row.split('=', 1) for row in rows if '=' in row)
+
+
+def enable_audit(assume_yes=False):
+    """Let journald receive audit records. This is a host-wide setting, so say so first."""
+    if not AUDIT_RULES.is_dir() or not Path('/usr/sbin/auditctl').exists():
+        raise ValueError('未安装审计工具。请先安装（Debian / Ubuntu：sudo apt install auditd；RHEL 系：sudo dnf install audit），再重新运行官网安装命令加 --repair，然后执行本命令')
+    socket_state = audit_socket()
+    if socket_state.get('LoadState') != 'loaded':
+        raise ValueError('系统没有可用的 journald 审计接收单元，或管理员已屏蔽；未修改')
+    if socket_state.get('ActiveState') != 'active':
+        print('这会让系统日志（journald）接收内核审计记录，对整台主机生效：')
+        print('· 会重启 systemd-journald，正在运行的服务不会停止。')
+        print('· 日志写入量会增加；审计记录可能包含命令的完整参数，请勿在命令行里写密码。')
+        print('· 恢复原状：sudo systemctl disable --now %s，再重启 systemd-journald。' % AUDIT_SOCKET)
+        if not assume_yes:
+            if not sys.stdin.isatty(): raise ValueError('请在终端运行，或确认上述影响后加 --yes')
+            if input('输入 YES 继续：').strip() != 'YES':
+                print('已取消，未修改。'); return
+        with ExitStack() as stack:
+            mutation_guard(stack)
+            if socket_state.get('UnitFileState') == 'static':
+                # A static unit has nothing to enable; without this link the
+                # input would close again at the next boot.
+                ctl('add-wants', 'sockets.target', AUDIT_SOCKET)
+            else:
+                ctl('enable', AUDIT_SOCKET)
+            # systemd refuses to start the socket while journald runs without it.
+            ctl('restart', 'systemd-journald.service', AUDIT_SOCKET)
+        if audit_socket().get('ActiveState') != 'active':
+            raise ValueError('审计接收未能启动。请查看 systemctl status ' + AUDIT_SOCKET)
+        print('审计接收已打开，正在确认东皇钟收到记录（最多约两分钟）…')
+    port = update.console_port(); key, _ = credentials()
+    deadline = time.monotonic() + 130
+    while (state := audit_delivery(port, key)) != 'received' and time.monotonic() < deadline: time.sleep(5)
+    if state != 'received':
+        raise ValueError('审计接收已打开，但东皇钟尚未收到记录。请稍后用 sudo donghuang doctor 复核')
+    print('东皇钟已收到审计记录。')
+
+
 def access(port):
     user = os.environ.get('SUDO_USER') or 'root'
     if not re.fullmatch(r'[a-zA-Z_][a-zA-Z0-9_.-]{0,31}', user): user = 'root'
@@ -319,6 +369,7 @@ def diagnostic_snapshot(port):
     audit = diagnostic_object(sensors.get('audit_health'))
     report['audit_lost'] = diagnostic_number(audit.get('lost'))
     report['audit_active'] = audit.get('state') == 'active' if audit.get('state') else None
+    report['audit_received'] = {'received':True,'missing':False}.get(diagnostic_object(sensors.get('audit_delivery')).get('state'))
     report['journal_lag_seconds'] = diagnostic_number(sensors.get('journal_lag_seconds'))
     for plane in ('file_integrity','kernel_events','service_logs'):
         source = diagnostic_object(sensors.get(plane))
@@ -360,6 +411,8 @@ def diagnostic_notes(report):
         notes.append('数据分区余量偏低或不可读。升级前核对空间、文件节点与备份需求。')
     if report.get('audit_active') is not True or report.get('audit_lost') != 0 or report.get('journal_lag_seconds') is None or report['journal_lag_seconds'] >= 30:
         notes.append('请核对审计规则、累计丢失和日志延迟；无告警不等于没有活动。')
+    if report.get('audit_received') is False:
+        notes.append('审计规则已加载，但东皇钟没有收到审计记录：网站脚本写入等检测目前没有数据来源。运行 sudo donghuang enable-audit 打开系统日志的审计接收。')
     if not all(report.get(field) for field in ('kernel_events','file_integrity','service_logs')):
         notes.append('有采集渠道未确认，可能没有对应服务。请对照实际业务核对覆盖。')
     if not report.get('sites') or report.get('sites') != report.get('reading') or report.get('site_gaps') != 0:
@@ -398,7 +451,7 @@ def doctor(machine):
         mode = {'observe':'观察','enforce':'已开启'}.get(report.get('mode'),'待核实')
         print('规则封禁：%s；自主处置开关：%s；自主授权生效：%s；独立紧急停服：%s' % (mode,flag(report.get('autonomy_enabled')),flag(report.get('autonomy_effective')),flag(report.get('emergency_enabled'))))
         print('进程跟踪：%s；文件监控：%s；服务日志：%s；站点日志在读：%s/%s' % (flag(report['kernel_events']),flag(report['file_integrity']),flag(report['service_logs']),count('reading'),count('sites')))
-        print('审计活跃：%s；审计累计丢失：%s；最近日志延迟（秒）：%s' % (flag(report['audit_active']),count('audit_lost'),count('journal_lag_seconds')))
+        print('审计规则已加载：%s；审计记录已送达：%s；审计累计丢失：%s；最近日志延迟（秒）：%s' % (flag(report['audit_active']),flag(report['audit_received']),count('audit_lost'),count('journal_lag_seconds')))
         print('数据分区可用（字节）：%s；进程启动以来写入（字节）：%s' % (count('data_free_bytes'),count('process_write_bytes')))
         snap = report.get('vulnerability_snapshot') or {}
         if snap.get('logical_bytes') and snap.get('write_limit_bytes') and snap.get('stored_bytes') and snap.get('read_limit_bytes'):
@@ -445,13 +498,15 @@ def main():
         # Use the exact interpreter chosen by the installer, even on RPM
         # systems whose /usr/bin/python3 is too old for these helpers.
         return os.execv(sys.executable, [sys.executable, '-I', '-B', str(HERE / 'repair-authorize.py'), *sys.argv[2:]])
-    parser.add_argument('command', nargs='?', choices=['status','key','reset-key','set-key','port','update','welcome','logs','doctor'])
+    parser.add_argument('command', nargs='?', choices=['status','key','reset-key','set-key','port','update','welcome','logs','doctor','enable-audit'])
     parser.add_argument('--json', action='store_true', help='仅用于 doctor：输出不含日志正文和主机标识的固定字段')
+    parser.add_argument('--yes', action='store_true', help='仅用于 enable-audit：已了解影响，不再询问')
     parser.add_argument('number', nargs='?', type=int); parser.add_argument('--proxy-reviewed', action='store_true')
     args = parser.parse_args()
     if os.geteuid() != 0: raise ValueError('请使用 sudo donghuang')
     cmd = args.command
     if args.json and cmd != 'doctor':parser.error('--json 仅用于 doctor')
+    if args.yes and cmd != 'enable-audit':parser.error('--yes 仅用于 enable-audit')
     if cmd is None and not sys.stdin.isatty(): cmd = 'status'
     if cmd is None:
         print('东皇钟 · 本机管理\n1  查看访问地址与管理密钥\n2  生成新的随机密钥\n3  自定义管理密钥\n4  修改控制台端口\n5  查看运行状态和版本\n6  检查并安装官方稳定版\n7  查看近期运行日志\n8  只读诊断采集、权限和磁盘\n0  退出')
@@ -467,6 +522,7 @@ def main():
     elif cmd == 'port': change_port(args.number if args.number is not None else int(input('新端口（1024–65535）：')), args.proxy_reviewed)
     elif cmd == 'update': os.execl('/bin/bash','bash',str(HERE / 'bootstrap.sh'))
     elif cmd == 'logs': show_logs()
+    elif cmd == 'enable-audit': enable_audit(args.yes)
     elif cmd == 'doctor': raise SystemExit(doctor(args.json))
 
 
