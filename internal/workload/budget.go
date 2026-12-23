@@ -44,6 +44,7 @@ type View struct {
 	SmallHost        bool      `json:"small_host"`
 	Workers          int       `json:"background_workers"`
 	InventorySeconds int       `json:"inventory_interval_seconds"`
+	MemoryReleases   uint64    `json:"memory_releases"`
 	Jobs             []Job     `json:"jobs"`
 }
 type Budget struct {
@@ -85,20 +86,20 @@ func (b *Budget) Update(s Sample) {
 		}
 	}
 	b.sample = s
-	pause := (s.HostKnown || s.Known) && s.HostAvailable < 64*MiB || s.Known && s.Headroom < 24*MiB
+	pause := (s.HostKnown || s.Known) && s.HostAvailable < pauseHost || s.Known && s.Headroom < pauseHeadroom
 	if pause {
 		if b.mode != "paused" {
 			b.pausedSince = time.Now().UTC()
 			b.servicePause = false
 		}
-		b.servicePause = b.servicePause || s.Known && s.Headroom < 24*MiB
+		b.servicePause = b.servicePause || s.Known && s.Headroom < pauseHeadroom
 		b.mode, b.reason, b.slots = "paused", "可用内存不足，后台扫描等待资源恢复", 1
 		b.good = 0
 		return
 	}
 	if !s.Known {
 		if b.mode == "paused" {
-			if !b.servicePause && s.HostKnown && s.HostAvailable > 128*MiB {
+			if !b.servicePause && s.HostKnown && s.HostAvailable > resumeHost {
 				b.good++
 				if b.good >= 3 {
 					b.mode, b.reason, b.slots = "unknown", "主机内存已恢复；服务限额仍待核验，按单任务保守预算继续", 1
@@ -116,7 +117,7 @@ func (b *Budget) Update(s Sample) {
 		b.good = 0
 		return
 	}
-	recover := s.HostAvailable > 128*MiB && s.Headroom > 48*MiB
+	recover := s.HostAvailable > resumeHost && s.Headroom > resumeHeadroom
 	if b.mode == "paused" {
 		if recover {
 			b.good++
@@ -162,7 +163,7 @@ func (b *Budget) Update(s Sample) {
 func (b *Budget) Snapshot() View {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	v := View{Sample: b.sample, Mode: b.mode, Reason: b.reason, Workers: b.slots, InventorySeconds: 300, SmallHost: b.mode == "limited" && b.small, Jobs: []Job{}}
+	v := View{Sample: b.sample, Mode: b.mode, Reason: b.reason, Workers: b.slots, InventorySeconds: 300, MemoryReleases: process.count(), SmallHost: b.mode == "limited" && b.small, Jobs: []Job{}}
 	v.PausedSince, v.LastInventory, v.Resume = b.pausedSince, b.lastInventory, "主机可用内存超过128 MiB、服务余量超过48 MiB，连续3次采样满足后恢复"
 	if b.mode == "paused" && !b.servicePause && !b.sample.Known {
 		v.Resume = "主机可用内存连续3次超过128 MiB后恢复保守单任务；服务限额仍标为待核验"
@@ -294,7 +295,7 @@ func (b *Budget) Monitor(ctx context.Context, root string) {
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
 	for {
-		b.Update(ReadSample(root))
+		b.Update(ReadSampleFor(root, resumeHeadroom, resumeHost))
 		select {
 		case <-ctx.Done():
 			return

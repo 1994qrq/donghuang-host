@@ -100,7 +100,7 @@ func loadSnapshotFile(f *os.File, input *snapshotInput, size int64, withDigest b
 			return errors.New("读取大型漏洞历史时可用内存不足，保留原文件；请释放内存或调高服务内存预算后重试")
 		}
 		if runtime.GOOS == "linux" && (sampled.IsZero() || time.Since(sampled) > 250*time.Millisecond) {
-			sample := workload.ReadSample("/")
+			sample := workload.ReadSampleFor("/", 32<<20, 32<<20)
 			sampled = time.Now()
 			if (sample.HostKnown && sample.HostAvailable < 32<<20) || (sample.Known && sample.Headroom < 32<<20) {
 				return errors.New("主机或服务内存余量不足，暂停读取大型漏洞历史；文件已保留，释放资源后可重试")
