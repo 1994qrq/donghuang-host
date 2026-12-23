@@ -58,8 +58,11 @@ type RuntimeUse struct {
 	State        string   `json:"state"`
 	Processes    []string `json:"processes,omitempty"`
 	ProcessCount int      `json:"process_count"`
+	Users        []string `json:"users,omitempty"` // what to restart: units or program names, for replaced files only
 	EvidenceID   string   `json:"evidence_id"`
 }
+
+const runtimeUserNames = 8
 
 type collectedProcess struct {
 	Process           Process
@@ -496,6 +499,9 @@ func runtimeUses(rows []collectedProcess, owners map[string][]Package) []Runtime
 			processes[key] = map[string]bool{}
 		}
 		processes[key][RuntimeProcessKey(p)] = true
+		if name := processUser(p); strings.HasSuffix(state, "stale") && name != "" && !contains(uses[key].Users, name) {
+			uses[key].Users = append(uses[key].Users, name)
+		}
 	}
 	for _, row := range rows {
 		p := row.Process
@@ -510,6 +516,11 @@ func runtimeUses(rows []collectedProcess, owners map[string][]Package) []Runtime
 		}
 		attributedExe := false
 		for _, m := range p.mappings {
+			// One replaced file sets the state to "stale", which would hide that
+			// another file of the same process could not be checked.
+			if m.Unverified && p.RuntimeState == "stale" && p.ExecutionScope.HostDerived() {
+				add(p, Package{}, "unknown")
+			}
 			bound := m.HostMatch || m.HostStale
 			ps := owners[m.Path]
 			if m.Deleted && bound && len(ps) > 0 && m.Path == strings.TrimSuffix(p.Executable, " (deleted)") {
@@ -550,6 +561,8 @@ func runtimeUses(rows []collectedProcess, owners map[string][]Package) []Runtime
 		if len(u.Processes) > 64 {
 			u.Processes = u.Processes[:64]
 		}
+		sort.Strings(u.Users)
+		u.Users = u.Users[:min(len(u.Users), runtimeUserNames)]
 		out = append(out, *u)
 	}
 	return out

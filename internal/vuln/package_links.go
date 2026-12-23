@@ -7,6 +7,7 @@ import "donghuang/internal/inventory"
 // are walked once per scan instead of once per advisory.
 type packageLinks struct {
 	inventory inventory.Snapshot
+	staleness *inventory.PackageStaleness
 	manager   string
 	exact     bool // rpm keeps several versions of one name installed
 	links     map[string]*packageLink
@@ -20,7 +21,7 @@ type packageLink struct {
 }
 
 func linkPackages(s inventory.Snapshot, path string) *packageLinks {
-	l := &packageLinks{inventory: s, manager: "dpkg", links: map[string]*packageLink{}, evidence: map[string][]string{}}
+	l := &packageLinks{inventory: s, staleness: inventory.NewPackageStaleness(s), manager: "dpkg", links: map[string]*packageLink{}, evidence: map[string][]string{}}
 	if path == "alinux" {
 		l.manager, l.exact = "rpm", true
 	}
@@ -39,7 +40,7 @@ func linkPackages(s inventory.Snapshot, path string) *packageLinks {
 			link.assets = append(link.assets, a.ID)
 			link.evidence = append(link.evidence, a.EvidenceIDs...)
 			for _, process := range a.Processes {
-				link.stale = link.stale || process.RuntimeState == "stale"
+				link.stale = link.stale || l.staleness.Unowned(process)
 				link.unknown = link.unknown || process.RuntimeState == "unknown"
 			}
 			return link
@@ -62,8 +63,6 @@ func (l *packageLinks) key(p inventory.Package) string {
 	}
 	return p.Name
 }
-
-func (l *packageLinks) linked(p inventory.Package) bool { return l.links[l.key(p)] != nil }
 
 func (l *packageLinks) runtimeUnknown(p inventory.Package) bool {
 	link := l.links[l.key(p)]
@@ -88,10 +87,11 @@ func (l *packageLinks) finding(p inventory.Package, id, path, status, reason, fi
 		l.evidence[key] = ids
 	}
 	f.EvidenceIDs = shared(l.evidence[key])
+	f.RuntimeStale = l.staleness.Package(p.Name, p.Architecture)
 	runtimeUnknown := false
 	if link != nil {
 		f.AssetIDs, f.DirectAssetIDs, f.IndirectAssetIDs = shared(link.assets), shared(link.direct), shared(link.indirect)
-		f.RuntimeStale, runtimeUnknown = link.stale, link.unknown
+		f.RuntimeStale, runtimeUnknown = f.RuntimeStale || link.stale, link.unknown
 	}
 	if f.RuntimeStale && status == "not_affected" {
 		f.Status = "unknown"

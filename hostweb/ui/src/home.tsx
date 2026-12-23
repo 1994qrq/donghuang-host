@@ -311,6 +311,18 @@ export function Home({
           action: tr("去看是哪几个", "Review targets"),
         });
       }
+      const restart = vuln.restart_pending;
+      if (restart) {
+        out.push({
+          key: "vuln-restart",
+          what: tr("{0} 个软件包已升级，旧版本仍在运行", "{0} packages upgraded, old copies still running", restart.packages),
+          why: restart.services?.length
+            ? tr("仍在使用旧文件：{0}。重启后修复才会生效。", "Still using old files: {0}. The fix takes effect after a restart.", restart.services.join(tr("、", ", ")))
+            : tr("有进程仍在使用旧文件，重启相关服务后修复才会生效。", "Processes still use old files. The fix takes effect after the related services restart."),
+          go: "vulnerabilities",
+          action: tr("查看软件包", "View packages"),
+        });
+      }
     }
     if (data && (!data.surface || planeState(data.surface.state) !== "on")) {
       out.push({ key: "inventory", what: tr("资产清点或画像尚未完整", "Inventory or profiling incomplete"), why: tr("核对未识别的服务、实际监听和运行版本。监听范围不代表公网可达。", "Check unidentified services, actual listeners and running versions. Binding does not establish Internet reachability."), go:"assets", action:tr("查看资产", "View assets") });

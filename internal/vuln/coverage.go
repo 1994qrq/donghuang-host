@@ -536,7 +536,10 @@ func attachCoverage(out *Snapshot, s inventory.Snapshot) {
 				continue
 			}
 			for _, p := range a.Processes {
-				if p.PID <= 0 || p.Executable == "" || p.StartTicks == "" || p.RuntimeState != "current" {
+				// The host-wide proof already excludes an older copy of this package,
+				// so a replaced file of another package does not count against it.
+				mapped := p.RuntimeState == "current" || p.RuntimeState == "stale" && DistroPath(f.Path) && c.RuntimeProofID != ""
+				if p.PID <= 0 || p.Executable == "" || p.StartTicks == "" || !mapped {
 					fail("运行身份或文件映射未确认更新")
 				}
 				if p.ExecutionScope == nil || p.ExecutionScope.Kind == "unknown" {
@@ -639,6 +642,11 @@ func attachCoverage(out *Snapshot, s inventory.Snapshot) {
 		f.CoverageIDs = []string{c.ID}
 		if fixedOnDisk {
 			f.Status, f.ReasonCode, f.Reason = "unknown", "fixed_on_disk", "安装的版本已包含该修复，本轮核对全部进程也没有发现旧文件仍在使用；没有监听服务可供复测，因此不出具修复证明"
+			f.Priority, f.Command, f.Remediation = 0, "", "无需升级；按周期复扫即可"
+		} else if f.Status == "not_affected" && f.Path == "recent_ai" && f.ReasonCode == "distro_confirmed" {
+			// The notice itself has nothing left to verify. Any doubt about running
+			// copies belongs to the distribution's own record of the same number.
+			f.Status, f.ReasonCode, f.Reason = "unknown", "fixed_on_disk", "发行版情报确认安装的版本已包含该修复；运行中的程序是否已更新，以同一编号的系统包记录为准"
 			f.Priority, f.Command, f.Remediation = 0, "", "无需升级；按周期复扫即可"
 		} else if f.Status == "not_affected" && c.State != "checked" {
 			f.Status, f.ReasonCode, f.Reason = "unknown", "coverage_incomplete", "不能确认修复："+c.Detail

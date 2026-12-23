@@ -102,7 +102,7 @@ func (c *runtimeProbeContext) coreMappingsUnchanged(pd *processDirectory, p Proc
 	if err != nil || len(b) > 2<<20 {
 		return false
 	}
-	m, truncated, err := parseRuntimeMappings(b, 128)
+	m, truncated, err := parseRuntimeMappings(b, processMappingLimit)
 	if err != nil || truncated {
 		return false
 	}

@@ -120,8 +120,8 @@ func TestDistroAttachmentKeepsPerAdvisoryVersionFactsIndependent(t *testing.T) {
 	a := Advisory{ID: "CVE-2099-0001", Component: "php", Ecosystem: "ubuntu", Versions: facts}
 	b := Advisory{ID: "CVE-2099-0002", Component: "php", Ecosystem: "ubuntu", Versions: facts}
 	findings := []Finding{{Path: "ubuntu", Ecosystem: "ubuntu", Component: "php", Vulnerability: a.ID, Status: "affected"}, {Path: "ubuntu", Ecosystem: "ubuntu", Component: "php", Vulnerability: b.ID, Status: "not_affected"}}
-	attachDistro(&a, findings, true)
-	attachDistro(&b, findings, true)
+	attachDistro(&a, findings, true, nil)
+	attachDistro(&b, findings, true, nil)
 	if a.Versions[0].DistroStatus != "affected" || b.Versions[0].DistroStatus != "not_affected" || facts[0].DistroStatus != "" {
 		t.Fatal("one advisory rewrote another advisory's version evidence")
 	}

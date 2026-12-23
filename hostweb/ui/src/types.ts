@@ -256,6 +256,7 @@ export type Summary = {
     group_state?: string;
     work_counts?: WorkCounts;
     kev_by_work?: WorkCounts;
+    restart_pending?: { packages: number; services?: string[] };
     affected: number;
     suspected: number;
     unknown: number;

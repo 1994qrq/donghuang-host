@@ -25,6 +25,7 @@ const (
 
 	settledPackagesBytes = 512 << 10
 	settledPackageNames  = 24
+	settledRestartNames  = 8
 	// A repaired finding stays visible this long before joining the package line.
 	settledHistory = 30 * 24 * time.Hour
 )
@@ -38,6 +39,7 @@ type SettledPackage struct {
 	Records          int      `json:"records"`
 	Advisories       int      `json:"advisories"`
 	Runtime          string   `json:"runtime"`
+	Restart          []string `json:"restart,omitempty"` // units or programs still running an older copy
 	OriginUnverified bool     `json:"origin_unverified,omitempty"`
 	IDs              string   `json:"ids,omitempty"`
 	IDsOmitted       bool     `json:"ids_omitted,omitempty"`
@@ -60,6 +62,7 @@ type SettledSummary struct {
 	Stale      int       `json:"stale"`
 	Unverified int       `json:"unverified"`
 	Origin     int       `json:"origin_unverified"`
+	Restart    []string  `json:"restart,omitempty"` // what still runs those stale copies
 	CheckedAt  time.Time `json:"checked_at"`
 	Retained   bool      `json:"retained,omitempty"`
 }
@@ -84,6 +87,11 @@ func (s *SettledPackages) Summary() *SettledSummary {
 		switch {
 		case item.Runtime == RuntimeStale:
 			out.Stale += item.PackageCount
+			for _, name := range item.Restart {
+				if len(out.Restart) < settledRestartNames {
+					out.Restart = appendUnique(out.Restart, name)
+				}
+			}
 		case item.OriginUnverified:
 			out.Origin += item.PackageCount
 		case item.Runtime != RuntimeVerified:
@@ -195,6 +203,7 @@ type DistroMatch struct {
 	links     *packageLinks
 	before    map[string]*Finding
 	settled   map[string]bool // earlier finding IDs now covered by a package line
+	suspected map[string]bool // advisories a notice raised before the distribution answered
 	packages  map[string]*settledEntry
 	now       time.Time
 }
@@ -206,8 +215,11 @@ type settledEntry struct {
 }
 
 func newDistroMatch(path string, src Source, s inventory.Snapshot, previous []Finding) *DistroMatch {
-	m := &DistroMatch{Findings: []Finding{}, path: path, source: src, inventory: s, links: linkPackages(s, path), before: map[string]*Finding{}, settled: map[string]bool{}, packages: map[string]*settledEntry{}, now: time.Now().UTC()}
+	m := &DistroMatch{Findings: []Finding{}, path: path, source: src, inventory: s, links: linkPackages(s, path), before: map[string]*Finding{}, settled: map[string]bool{}, suspected: map[string]bool{}, packages: map[string]*settledEntry{}, now: time.Now().UTC()}
 	for i := range previous {
+		if f := &previous[i]; f.Path == "recent_ai" && keepsFinding(f, SettledFixed, m.now) {
+			m.suspected[f.Vulnerability] = true
+		}
 		if previous[i].Path == path {
 			m.before[previous[i].ID] = &previous[i]
 		}
@@ -216,9 +228,10 @@ func newDistroMatch(path string, src Source, s inventory.Snapshot, previous []Fi
 }
 
 // settle records a verdict on the package line, or reports false when it needs
-// a finding: a service uses the package, or it closes an earlier open problem.
+// a finding because it closes an earlier open problem. A service using the
+// package changes nothing: the line says whether an older copy still runs.
 func (m *DistroMatch) settle(p inventory.Package, id, kind string) bool {
-	if m.links.linked(p) {
+	if kind == SettledFixed && m.suspected[id] {
 		return false
 	}
 	key := identity(id, p.Name, p.Architecture, m.path)
@@ -241,25 +254,23 @@ func (m *DistroMatch) settle(p inventory.Package, id, kind string) bool {
 	return true
 }
 
+// keepsFinding holds an open problem as a finding until its repair is proven,
+// and the proven repair for a while after that.
 func keepsFinding(f *Finding, kind string, now time.Time) bool {
-	if f.RuntimeStale || len(f.PendingRuntimeProcesses) > 0 || f.Status != "not_affected" && (len(f.AssetIDs) > 0 || len(f.RuntimeTargetKeys) > 0) {
-		return true
-	}
-	if kind != SettledFixed {
+	switch {
+	case kind != SettledFixed:
 		return false
+	case len(f.PendingRuntimeProcesses) > 0:
+		return true
+	case !f.RepairedAt.IsZero():
+		return now.Sub(f.RepairedAt) < settledHistory
 	}
-	if f.ReasonCode == "fixed_on_disk" {
-		repaired := f.LastConfirmedAt
-		if repaired.IsZero() {
-			repaired = f.FirstSeen
-		}
-		return now.Sub(repaired) < settledHistory
-	}
-	return historicalRisk(*f) || f.ReasonCode == "distro_pending" || f.ReasonCode == "distro_unfixed"
+	return openProblem(f)
 }
 
 // settleFindings moves verdicts reached after matching, such as Canonical's
-// per-CVE status, onto the package lines by the same rule.
+// per-CVE status, onto the package lines by the same rule. Both runtime codes
+// are only ever reached from an installed fix.
 func (m *DistroMatch) settleFindings(findings []Finding) []Finding {
 	installed := map[string]inventory.Package{}
 	for _, p := range m.inventory.Packages {
@@ -267,7 +278,7 @@ func (m *DistroMatch) settleFindings(findings []Finding) []Finding {
 	}
 	kept := findings[:0]
 	for _, f := range findings {
-		if f.Path == m.path && f.Status == "not_affected" {
+		if f.Path == m.path && (f.Status == "not_affected" || f.Status == "unknown" && (f.ReasonCode == "runtime_stale" || f.ReasonCode == "runtime_unverified")) {
 			if p, ok := installed[f.Component+"\x00"+f.Installed+"\x00"+f.Architecture]; ok && m.settle(p, f.Vulnerability, SettledFixed) {
 				continue
 			}
@@ -293,14 +304,79 @@ func (m *DistroMatch) unsettled(previous []Finding) []Finding {
 	return kept
 }
 
-func (m *DistroMatch) Settled() *SettledPackages {
-	out := &SettledPackages{Path: m.path, CheckedAt: m.now, SourceSHA256: m.source.SHA256, Items: []SettledPackage{}}
-	stale := map[string]bool{}
-	for _, use := range m.inventory.RuntimeUses {
-		if use.State == "stale" {
-			stale[use.Package+"\x00"+use.Architecture] = true
+// verdict is what the package lines say about one advisory.
+func (m *DistroMatch) verdict(source, version, id string) string {
+	if m == nil {
+		return ""
+	}
+	for _, kind := range []string{SettledFixed, SettledUnimportant} {
+		entry := m.packages[kind+"\x00"+source+"\x00"+version]
+		if entry == nil {
+			continue
+		}
+		if _, listed := entry.ids[id]; listed {
+			if kind == SettledFixed {
+				return "not_affected"
+			}
+			return distroUnimportant
 		}
 	}
+	return ""
+}
+
+// answers reports that the package lines settle a notice for every service it
+// was raised for. A service without a package version is never answered.
+func (m *DistroMatch) answers(id string, assets []string, facts []VersionFact) bool {
+	answered := map[string]bool{}
+	for _, v := range facts {
+		if m.verdict(v.Source, v.Version, id) == "" {
+			return false
+		}
+		answered[v.AssetID] = true
+	}
+	for _, asset := range assets {
+		if !answered[asset] {
+			return false
+		}
+	}
+	return len(facts) > 0
+}
+
+// unanswered drops new notices the package lines already settle, so they
+// neither become records nor spend the model budget.
+func (m *DistroMatch) unanswered(ads []Advisory) []Advisory {
+	if m == nil {
+		return ads
+	}
+	kept := make([]Advisory, 0, len(ads))
+	for _, ad := range ads {
+		if !m.answers(ad.ID, ad.AssetIDs, ad.Versions) {
+			kept = append(kept, ad)
+		}
+	}
+	return kept
+}
+
+// settleNotices does the same for records of earlier notices, unless one was
+// an open problem whose repair still has to be shown.
+func (m *DistroMatch) settleNotices(findings []Finding) []Finding {
+	components := map[string]recentComponent{}
+	for _, c := range recentComponents(m.inventory) {
+		components[c.Name] = c
+	}
+	kept := make([]Finding, 0, len(findings))
+	for _, f := range findings {
+		c, known := components[f.Component]
+		if f.Path == "recent_ai" && known && f.Ecosystem == c.Ecosystem && !m.suspected[f.Vulnerability] && m.answers(f.Vulnerability, c.Assets, c.Facts) {
+			continue
+		}
+		kept = append(kept, f)
+	}
+	return kept
+}
+
+func (m *DistroMatch) Settled() *SettledPackages {
+	out := &SettledPackages{Path: m.path, CheckedAt: m.now, SourceSHA256: m.source.SHA256, Items: []SettledPackage{}}
 	unattested := unattestedRuntimePackages(m.inventory)
 	for _, entry := range m.packages {
 		item := entry.item
@@ -309,15 +385,18 @@ func (m *DistroMatch) Settled() *SettledPackages {
 		for _, p := range entry.packages {
 			architectures[p.Name]++
 		}
-		for key, p := range entry.packages {
+		for _, p := range entry.packages {
 			name := p.Name
 			if architectures[p.Name] > 1 {
 				name += ":" + p.Architecture
 			}
 			item.Packages = append(item.Packages, name)
 			item.OriginUnverified = item.OriginUnverified || originUnverified(m.path, p.Name, item.Source, unattested)
-			if stale[key] {
+			if m.links.staleness.Package(p.Name, p.Architecture) {
 				item.Runtime = RuntimeStale
+				for _, name := range m.links.staleness.Users(p.Name, p.Architecture) {
+					item.Restart = appendUnique(item.Restart, name)
+				}
 			} else if item.Runtime == RuntimeVerified && !inventory.PackageRuntimeComplete(m.inventory, p.Name, p.Architecture) {
 				item.Runtime = RuntimeUnverified
 			}
@@ -325,6 +404,8 @@ func (m *DistroMatch) Settled() *SettledPackages {
 		sort.Strings(item.Packages)
 		item.PackageCount = len(item.Packages)
 		item.Packages = item.Packages[:min(len(item.Packages), settledPackageNames)]
+		sort.Strings(item.Restart)
+		item.Restart = item.Restart[:min(len(item.Restart), settledRestartNames)]
 		ids := make([]string, 0, len(entry.ids))
 		for id := range entry.ids {
 			ids = append(ids, id)
@@ -391,6 +472,7 @@ func retainSettled(previous *SettledPackages) *SettledPackages {
 		if kept.Items[i].Runtime == RuntimeVerified {
 			kept.Items[i].Runtime = RuntimeUnverified
 		}
+		kept.Items[i].Restart = nil
 	}
 	return &kept
 }

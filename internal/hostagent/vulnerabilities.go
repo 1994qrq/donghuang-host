@@ -927,6 +927,7 @@ func (a *Agent) vulnerabilitySummaryLocked(traces ...*summaryTiming) map[string]
 	if state == "current" && !a.vulnState.Completed.IsZero() {
 		result["kev_by_status"], result["kev_by_work"] = overview.kevByStatus, overview.kevByWork
 	}
+	a.addRestartsLocked(result)
 	return result
 }
 
@@ -993,7 +994,17 @@ func (a *Agent) vulnerabilitySummaryLegacyLocked(traces ...*summaryTiming) map[s
 	if groupState == "current" && !a.vulnState.Completed.IsZero() {
 		result["kev_by_status"], result["kev_by_work"] = kevByStatus, kevByWork
 	}
+	a.addRestartsLocked(result)
 	return result
+}
+
+// addRestartsLocked reports upgrades that have not taken effect: the package is
+// fixed on disk while a process still runs the old copy. The advisories are
+// settled, so no finding in the list would mention it.
+func (a *Agent) addRestartsLocked(result map[string]any) {
+	if settled := a.vulnState.Settled.Summary(); settled != nil && settled.Stale > 0 {
+		result["restart_pending"] = map[string]any{"packages": settled.Stale, "services": settled.Restart}
+	}
 }
 
 func stringIn(values []string, wanted string) bool {

@@ -601,11 +601,14 @@ func scan(ctx context.Context, path string, cache *scanCache) (Snapshot, error) 
 		seen := map[string]bool{}
 		mappedSeen := map[string]bool{}
 		for _, proc := range a.Processes {
-			for _, mapped := range proc.MappedFiles {
-				for _, p := range owners[mapped] {
-					if !mappedSeen[p.Name] {
-						a.RuntimePackages = append(a.RuntimePackages, p)
-						mappedSeen[p.Name] = true
+			// A service that still runs a replaced library uses its package too.
+			for _, files := range [][]string{proc.MappedFiles, proc.StaleMappedFiles} {
+				for _, mapped := range files {
+					for _, p := range owners[mapped] {
+						if !mappedSeen[p.Name] {
+							a.RuntimePackages = append(a.RuntimePackages, p)
+							mappedSeen[p.Name] = true
+						}
 					}
 				}
 			}

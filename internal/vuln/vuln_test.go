@@ -122,6 +122,14 @@ func TestDebianSourceVersionAndRuntime(t *testing.T) {
 	os.WriteFile(path, []byte(`{"foo":{"CVE-2099-0001":{"description":"synthetic parser fixture","releases":{"bookworm":{"status":"resolved","fixed_version":"1:2.0-2","urgency":"high"}}}}}`), 0600)
 	s := inventory.Snapshot{OS: map[string]string{"ID": "debian", "VERSION_ID": "12"}, Packages: []inventory.Package{{Name: "libfoo", Version: "1:2.0-2+b1", Source: "foo (1:2.0-2)", Architecture: "amd64"}}, Assets: []inventory.Asset{{ID: "a", RuntimePackages: []inventory.Package{{Name: "libfoo"}}, Processes: []inventory.Process{{RuntimeState: "stale"}}}}}
 	m, e := Debian(context.Background(), path, Source{}, s, nil)
+	if e != nil || len(m.Findings) != 0 || m.Records != 1 {
+		t.Fatal(m, e)
+	}
+	if items, _ := m.Settled().Find("CVE-2099-0001"); len(items) != 1 || items[0].Runtime == RuntimeVerified {
+		t.Fatal("a service with replaced files was reported as verified", items)
+	}
+	earlier := []Finding{{ID: identity("CVE-2099-0001", "libfoo", "amd64", "debian"), Path: "debian", Status: "affected"}}
+	m, e = Debian(context.Background(), path, Source{}, s, earlier)
 	if e != nil || len(m.Findings) != 1 || m.Findings[0].Status != "unknown" || !m.Findings[0].RuntimeStale {
 		t.Fatal(m, e)
 	}

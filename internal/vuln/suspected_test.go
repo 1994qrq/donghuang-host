@@ -72,7 +72,7 @@ func TestDistroProofMustMatchExactPackageAndCVE(t *testing.T) {
 			a := windowFixture()
 			f := base
 			f.Component, f.Vulnerability = tc.component, tc.id
-			attachDistro(&a, []Finding{f}, tc.ready)
+			attachDistro(&a, []Finding{f}, tc.ready, nil)
 			if got := recentFinding(a).Status; got != tc.want {
 				t.Fatal(got)
 			}
@@ -142,7 +142,7 @@ func TestUpstreamExtractionDoesNotGuess(t *testing.T) {
 
 func TestRecentDependencyCannotClearStaleRuntime(t *testing.T) {
 	a := Advisory{ID: "CVE-2099-0001", Component: "example", Ecosystem: "npm", KnownStatus: "not_affected"}
-	attachDistro(&a, []Finding{{Vulnerability: a.ID, Component: a.Component, Ecosystem: a.Ecosystem, Path: "osv", Status: "unknown", RuntimeStale: true}}, true)
+	attachDistro(&a, []Finding{{Vulnerability: a.ID, Component: a.Component, Ecosystem: a.Ecosystem, Path: "osv", Status: "unknown", RuntimeStale: true}}, true, nil)
 	f := recentFinding(a)
 	if f.Status != "unknown" || !f.RuntimeStale || f.ReasonCode != "runtime_stale" {
 		t.Fatal(f)

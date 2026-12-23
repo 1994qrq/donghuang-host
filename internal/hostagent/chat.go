@@ -864,6 +864,9 @@ func (a *Agent) hostOverviewLocked(now time.Time, z *aliaser) map[string]any {
 			break
 		}
 	}
+	if settled := a.vulnState.Settled.Summary(); settled != nil && settled.Stale > 0 {
+		vulnerabilities["upgraded_but_old_copy_still_running"] = map[string]any{"packages": settled.Stale, "restart": settled.Restart}
+	}
 	return map[string]any{
 		"configuration_risks": risks,
 		"open_matters":        matters,

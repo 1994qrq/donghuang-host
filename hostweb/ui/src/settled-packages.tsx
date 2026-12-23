@@ -13,6 +13,7 @@ export type SettledSummary = {
   headers: number;
   stale: number;
   unverified: number;
+  restart?: string[];
   origin_unverified: number;
   checked_at: string;
   retained?: boolean;
@@ -25,6 +26,7 @@ type SettledPackage = {
   package_count: number;
   advisories: number;
   runtime: string;
+  restart?: string[];
   origin_unverified?: boolean;
 };
 export type SettledMatch = { total: number; complete: boolean; items: SettledPackage[] };
@@ -37,7 +39,10 @@ const kinds: Record<string, string> = labelsForUI(() => ({
 
 function runtimeText(item: SettledPackage) {
   if (item.kind !== "fixed") return "";
-  if (item.runtime === "stale") return tr("仍有进程在使用旧文件，需要重启相关服务", "Processes still use old files. Restart the related services.");
+  if (item.runtime === "stale")
+    return item.restart?.length
+      ? tr("仍在使用旧文件：{0}", "Still using old files: {0}", item.restart.join(tr("、", ", ")))
+      : tr("仍有进程在使用旧文件，需要重启相关服务", "Processes still use old files. Restart the related services.");
   if (item.origin_unverified) return tr("安装来源未核对", "Package origin not verified");
   if (item.runtime !== "verified") return tr("运行中的进程尚未核对完整", "Running processes not fully checked");
   return tr("没有进程在使用旧文件", "No process uses old files");
@@ -92,7 +97,9 @@ export function SettledPackages({ api, revision, summary }: { api: Props["api"];
       {summary.stale > 0 && (
         <p className="help" role="status">
           <strong>{tr("{0} 个软件包已经升级，但仍有进程在使用旧文件。", "{0} packages were upgraded, but processes still use the old files.", summary.stale)}</strong>
-          {tr("请在维护窗口重启相关服务，再重新扫描。", " Restart the related services in a maintenance window, then rescan.")}
+          {summary.restart?.length
+            ? tr("涉及 {0}。请在维护窗口重启，再重新扫描。", " Affected: {0}. Restart them in a maintenance window, then rescan.", summary.restart.join(tr("、", ", ")))
+            : tr("请在维护窗口重启相关服务，再重新扫描。", " Restart the related services in a maintenance window, then rescan.")}
         </p>
       )}
       <details className="target-coverage" onToggle={(event) => setOpen(event.currentTarget.open)}>

@@ -196,7 +196,7 @@ func matchesAdvisory(f Finding, id string) bool {
 	return false
 }
 
-func attachDistro(a *Advisory, findings []Finding, ready bool) {
+func attachDistro(a *Advisory, findings []Finding, ready bool, lines *DistroMatch) {
 	a.DistroReady = ready
 	if len(a.Versions) == 0 {
 		for _, f := range findings {
@@ -217,8 +217,9 @@ func attachDistro(a *Advisory, findings []Finding, ready bool) {
 	for i := range a.Versions {
 		v := &a.Versions[i]
 		v.DistroStatus, v.DistroFixed = "", ""
-		for _, f := range findings {
-			if !DistroPath(f.Path) || f.Ecosystem != a.Ecosystem || f.Component != v.Package || !matchesAdvisory(f, a.ID) {
+		for j := range findings {
+			f := &findings[j]
+			if !DistroPath(f.Path) || f.Ecosystem != a.Ecosystem || f.Component != v.Package || !matchesAdvisory(*f, a.ID) {
 				continue
 			}
 			if f.Path == "alinux" && (f.Installed != v.Version || v.AssetID == "" || !containsString(f.AssetIDs, v.AssetID)) {
@@ -229,6 +230,12 @@ func attachDistro(a *Advisory, findings []Finding, ready bool) {
 				if f.ReasonCode == "distro_unimportant" {
 					v.DistroStatus = distroUnimportant
 				}
+			}
+		}
+		if v.DistroStatus == "" {
+			// A package line can include an older copy that still runs.
+			if v.DistroStatus = lines.verdict(v.Source, v.Version, a.ID); v.DistroStatus == "not_affected" && v.RuntimeStale {
+				v.DistroStatus = "unknown"
 			}
 		}
 		allFixed = allFixed && v.DistroStatus == "not_affected"

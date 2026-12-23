@@ -83,6 +83,7 @@ func assetComponent(a inventory.Asset) string {
 
 func recentComponents(s inventory.Snapshot) []recentComponent {
 	groups := map[string]*recentComponent{}
+	staleness := inventory.NewPackageStaleness(s)
 	terms := map[string]string{"php": "PHP", "nginx": "nginx", "apache": "Apache HTTP Server", "nodejs": "Node.js", "python": "Python", "mysql": "MySQL", "mariadb": "MariaDB", "redis": "Redis", "ssh": "OpenSSH"}
 	add := func(a inventory.Asset, kind string, packages []inventory.Package) {
 		term := terms[kind]
@@ -107,10 +108,11 @@ func recentComponents(s inventory.Snapshot) []recentComponent {
 			eid := identity("dpkg", p.Name, p.Version, p.Architecture, p.Source)
 			g.Evidence = appendUnique(g.Evidence, eid)
 			source, version := SourcePackage(p.Name, p.Version, p.Source)
-			live, stale := false, false
+			live, stale := false, staleness.Package(p.Name, p.Architecture)
 			for _, pr := range a.Processes {
-				live = live || (pr.PID > 0 && pr.StartTicks != "" && pr.RuntimeState == "current")
-				stale = stale || pr.RuntimeState == "stale"
+				unowned := staleness.Unowned(pr)
+				live = live || (pr.PID > 0 && pr.StartTicks != "" && (pr.RuntimeState == "current" || pr.RuntimeState == "stale" && !unowned))
+				stale = stale || unowned
 			}
 			g.Facts = append(g.Facts, VersionFact{Package: p.Name, Source: source, Version: version, Upstream: upstreamVersion(version), AssetID: a.ID, EvidenceID: eid, Running: live && !stale, RuntimeStale: stale})
 		}

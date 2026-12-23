@@ -440,6 +440,7 @@ func (e *Engine) Scan(ctx context.Context, s inventory.Snapshot, previous Snapsh
 			progress("正在区分发行版待修复、延期和不修复状态")
 			statusSources, _ := e.Fetcher.ubuntuStatuses(ctx, s, out.Findings, o.IntervalMinutes)
 			out.Sources = append(out.Sources, statusSources...)
+			out.Findings = distro.settleFindings(out.Findings)
 		}
 		progress("正在批量核对实际安装的应用依赖")
 		if ctx.Err() != nil {
@@ -466,14 +467,14 @@ func (e *Engine) Scan(ctx context.Context, s inventory.Snapshot, previous Snapsh
 				return interrupted()
 			}
 			ads, sources, warnings := e.Fetcher.Recent(ctx, s, out.Findings)
-			ads = withoutRuntimeDuplicates(ads, runtimeFindings)
+			ads = distro.unanswered(withoutRuntimeDuplicates(ads, runtimeFindings))
 			out.Sources = append(out.Sources, sources...)
 			out.Warnings = append(out.Warnings, warnings...)
 			// Pull the public exploitation signals before scheduling the limited
 			// model budget; queue order must not be publication-time-only.
 			queue := make([]Finding, len(ads))
 			for i := range ads {
-				attachDistro(&ads[i], out.Findings, distroReady)
+				attachDistro(&ads[i], out.Findings, distroReady, distro)
 				queue[i] = recentFinding(ads[i])
 			}
 			queueSources, queueWarnings := e.Fetcher.Enrich(ctx, queue)
@@ -603,12 +604,12 @@ func (e *Engine) Scan(ctx context.Context, s inventory.Snapshot, previous Snapsh
 		out.Warnings = append(out.Warnings, "离线模式：OSV 精确查询、新公告检索和 EPSS 暂停；只对导入的发行版情报匹配")
 	}
 	if distro != nil {
-		out.Findings = distro.settleFindings(out.Findings)
+		out.Findings = distro.settleNotices(distro.settleFindings(out.Findings))
 		out.Settled = distro.Settled()
 		if stale := out.Settled.Summary(); stale != nil && stale.Stale > 0 {
 			out.Warnings = append(out.Warnings, fmt.Sprintf("%d 个软件包已经升级，但仍有进程在使用旧文件；请在维护窗口重启相关服务后复扫", stale.Stale))
 		}
-		previous.Findings = distro.unsettled(previous.Findings)
+		previous.Findings = distro.settleNotices(distro.unsettled(previous.Findings))
 	}
 	if err := finishContext(ctx, &out, previous, s); err != nil {
 		return interrupted()

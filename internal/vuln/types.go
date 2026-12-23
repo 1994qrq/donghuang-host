@@ -106,6 +106,7 @@ type Finding struct {
 	LastConfirmedStatus     string                    `json:"last_confirmed_status,omitempty"`
 	LastConfirmedAt         time.Time                 `json:"last_confirmed_at,omitempty"`
 	NeedsRevalidation       bool                      `json:"needs_revalidation,omitempty"`
+	RepairedAt              time.Time                 `json:"repaired_at,omitzero"` // when an open problem was first seen with its fix installed
 	PendingKernelVersion    string                    `json:"pending_kernel_version,omitempty"`
 	KernelRestartReady      bool                      `json:"kernel_restart_ready,omitempty"`
 	LastRemoval             *RemovalEvidence          `json:"last_removal,omitempty"`

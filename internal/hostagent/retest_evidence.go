@@ -4,6 +4,7 @@ import (
 	"donghuang/internal/vuln"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -176,6 +177,18 @@ func (a *Agent) retestBaselineLocked(group vuln.Finding) []RetestSubject {
 	return values
 }
 
+// settledMatches lists the package lines that report one advisory as fixed for
+// an installed package.
+func settledMatches(settled *vuln.SettledPackages, id, component string) []vuln.SettledPackage {
+	items, _ := settled.Find(id)
+	return slices.DeleteFunc(items, func(item vuln.SettledPackage) bool {
+		return item.Kind != vuln.SettledFixed || !slices.ContainsFunc(item.Packages, func(name string) bool {
+			name, _, _ = strings.Cut(name, ":")
+			return name == component
+		})
+	})
+}
+
 func evaluateRetest(r Retest, scan vuln.Snapshot) retestVerdict {
 	v := retestVerdict{Outcome: "unsure", ReasonCode: "evidence_incomplete", Detail: "缺少可比较的复测证据", Members: []RetestMember{}, ProofIDs: []string{}}
 	if scan.State == "interrupted" || scan.State == "stale" {
@@ -242,6 +255,11 @@ func evaluateRetest(r Retest, scan vuln.Snapshot) retestVerdict {
 		for _, f := range scan.Findings {
 			if vuln.MemberKey(f) == subject.Key && f.Vulnerability == r.Vulnerability {
 				matches = append(matches, f)
+			}
+		}
+		if len(matches) == 0 && vuln.DistroPath(subject.Path) {
+			for _, item := range settledMatches(scan.Settled, r.Vulnerability, subject.Component) {
+				m.Detail = "发行版情报显示安装的 " + item.Source + " " + item.Version + " 已包含该修复，记录已并入软件包核对结果；这一项不单独出具修复证明"
 			}
 		}
 		memberFixed := len(matches) > 0

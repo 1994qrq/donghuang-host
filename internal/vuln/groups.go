@@ -4,6 +4,7 @@ import (
 	"context"
 	"sort"
 	"strings"
+	"time"
 
 	"donghuang/internal/inventory"
 )
@@ -142,6 +143,12 @@ func buildPreparedGroupCore(ctx context.Context, raw []Finding, prepared groupPr
 			g.NeedsRevalidation = g.NeedsRevalidation || f.NeedsRevalidation
 			if f.NeedsRevalidation && statusRank(f.LastConfirmedStatus) > statusRank(g.LastConfirmedStatus) {
 				g.LastConfirmedStatus, g.LastConfirmedAt = f.LastConfirmedStatus, f.LastConfirmedAt
+			}
+			// A group is repaired when its last open member was.
+			if f.RepairedAt.IsZero() || g.RepairedAt.IsZero() {
+				g.RepairedAt = time.Time{}
+			} else if f.RepairedAt.After(g.RepairedAt) {
+				g.RepairedAt = f.RepairedAt
 			}
 			if g.RuntimeDisposition != f.RuntimeDisposition {
 				g.RuntimeDisposition = "mixed"

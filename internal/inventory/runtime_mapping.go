@@ -7,14 +7,19 @@ import (
 	"strings"
 )
 
+// A PHP worker with ImageMagick maps about 150 executable files, a Java or
+// browser process several hundred. The byte budgets already bound the work.
+const processMappingLimit = 1024
+
 type runtimeMapping struct {
-	Path      string
-	Major     uint64
-	Minor     uint64
-	Inode     uint64
-	Deleted   bool
-	HostMatch bool
-	HostStale bool
+	Path       string
+	Major      uint64
+	Minor      uint64
+	Inode      uint64
+	Deleted    bool
+	HostMatch  bool
+	HostStale  bool
+	Unverified bool // the file at this path could not be matched to the mapping
 }
 
 // maps has five whitespace-delimited columns followed by an unquoted pathname.
@@ -97,7 +102,7 @@ func collectRuntimeMappings(pd *processDirectory, proc *Process, bytesLeft *int6
 		mark("unknown", "maps_unreadable_or_over_budget")
 		return
 	}
-	mappings, truncated, parseErr := parseRuntimeMappings(b, 128)
+	mappings, truncated, parseErr := parseRuntimeMappings(b, processMappingLimit)
 	if truncated || parseErr != nil {
 		proc.MapsState = "partial"
 		mark("unknown", "maps_incomplete")
@@ -123,6 +128,7 @@ func collectRuntimeMappings(pd *processDirectory, proc *Process, bytesLeft *int6
 			m.HostStale = proc.ExecutionScope.HostDerived() && scopedErr == nil && host != nil && os.SameFile(scoped, host)
 			mark("stale", "mapped_file_deleted:"+digest(m.Path))
 		} else if scopedErr != nil || !matchesMapping(scoped, m.Major, m.Minor, m.Inode) {
+			m.Unverified = true
 			mark("unknown", "mapped_file_identity_unverified:"+digest(m.Path))
 		}
 		if m.HostMatch {
