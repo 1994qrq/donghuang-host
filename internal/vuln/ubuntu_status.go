@@ -29,12 +29,12 @@ type ubuntuCVE struct {
 	} `json:"packages"`
 }
 
-func applyUbuntuStatus(f *Finding, ad ubuntuCVE, src Source, s inventory.Snapshot, p inventory.Package) bool {
+func applyUbuntuStatus(f *Finding, ad ubuntuCVE, src Source, links *packageLinks, p inventory.Package) bool {
 	if ad.ID != f.Vulnerability || f.Path != "ubuntu" {
 		return false
 	}
 	name, version := SourcePackage(p.Name, p.Version, p.Source)
-	release := map[string]string{"24.04": "noble", "22.04": "jammy"}[s.OS["VERSION_ID"]]
+	release := map[string]string{"24.04": "noble", "22.04": "jammy"}[links.inventory.OS["VERSION_ID"]]
 	for _, pkg := range ad.Packages {
 		if pkg.Name != name {
 			continue
@@ -68,7 +68,7 @@ func applyUbuntuStatus(f *Finding, ad ubuntuCVE, src Source, s inventory.Snapsho
 			default:
 				continue
 			}
-			base := packageFinding(s, p, f.Vulnerability, "ubuntu", status, reason, fixed)
+			base := links.finding(p, f.Vulnerability, "ubuntu", status, reason, fixed)
 			if base.ReasonCode == "" {
 				base.ReasonCode = code
 			}
@@ -117,6 +117,7 @@ func (f *Fetcher) ubuntuStatuses(ctx context.Context, s inventory.Snapshot, find
 	// A separate bounded cache prevents hundreds of detailed records from
 	// evicting the main distro feeds or starving lower-priority classifications.
 	statusFetcher := &Fetcher{Dir: filepath.Join(f.Dir, "ubuntu-status"), Client: f.Client, parent: f.owner()}
+	links := linkPackages(s, "ubuntu")
 	packages := map[string]inventory.Package{}
 	for _, p := range s.Packages {
 		packages[p.Name+"="+p.Version] = p
@@ -201,7 +202,7 @@ func (f *Fetcher) ubuntuStatuses(ctx context.Context, s inventory.Snapshot, find
 			// An opportunistic refresh replaces the cached classification, rather
 			// than appending a second copy of its reference to the same finding.
 			*v = originals[index]
-			if applyUbuntuStatus(v, ad, src, s, packages[v.Component+"="+v.Installed]) {
+			if applyUbuntuStatus(v, ad, src, links, packages[v.Component+"="+v.Installed]) {
 				src.Records++
 			}
 		}

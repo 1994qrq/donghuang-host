@@ -6,12 +6,19 @@ func historicalRisk(f Finding) bool {
 	return f.NeedsRevalidation || f.LastConfirmedStatus == "affected" || f.LastConfirmedStatus == "suspected" || f.Status == "affected" || f.Status == "suspected" || f.Status == "unknown" && (f.PreviousStatus == "affected" || f.PreviousStatus == "suspected")
 }
 
+// settledReason marks verdicts that leave nothing to do although no receipt
+// certifies a repair: the fix is installed, or the distribution rates the
+// problem as having no real security impact.
+func settledReason(f *Finding) bool {
+	return f.Status == "unknown" && (f.ReasonCode == "fixed_on_disk" || f.ReasonCode == "distro_unimportant")
+}
+
 // Unavailable current evidence remains unknown, while unresolved earlier risk
 // remains actionable. A source outage must not silently empty the work queue.
 func carryConfirmedHistory(out *Snapshot, previous Snapshot, now time.Time) {
-	old := map[string]Finding{}
-	for _, f := range previous.Findings {
-		old[f.ID] = f
+	old := map[string]*Finding{}
+	for i := range previous.Findings {
+		old[previous.Findings[i].ID] = &previous.Findings[i]
 	}
 	for i := range out.Findings {
 		f := &out.Findings[i]
@@ -33,6 +40,6 @@ func carryConfirmedHistory(out *Snapshot, previous Snapshot, now time.Time) {
 		if f.Status == "affected" || f.Status == "suspected" || f.Status == "not_affected" {
 			f.LastConfirmedStatus, f.LastConfirmedAt = f.Status, now
 		}
-		f.NeedsRevalidation = f.Status == "unknown" && (f.LastConfirmedStatus == "affected" || f.LastConfirmedStatus == "suspected")
+		f.NeedsRevalidation = f.Status == "unknown" && !settledReason(f) && (f.LastConfirmedStatus == "affected" || f.LastConfirmedStatus == "suspected")
 	}
 }

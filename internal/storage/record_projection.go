@@ -59,7 +59,7 @@ func (s *RecordStore) Projection(ctx context.Context, view, source DomainGenerat
 		}
 	}
 	switch filter.Work {
-	case "", "pending", "archived", "version_excluded_runtime_pending":
+	case "", "pending", "archived", "version_excluded_runtime_pending", "repair", "suspected", "awaiting", "undetermined", "settled":
 	default:
 		return ProjectionPage{}, ErrProjectionQuery
 	}
@@ -110,6 +110,9 @@ func (s *RecordStore) Projection(ctx context.Context, view, source DomainGenerat
 			if with != "" {
 				where += " AND NOT EXISTS(SELECT 1 FROM verified_ids v WHERE v.id=p.record_id)"
 			}
+		case "repair", "suspected", "awaiting", "undetermined", "settled":
+			where += " AND json_extract(CAST(p.head AS TEXT),'$.work')=?"
+			args = append(args, filter.Work)
 		case "version_excluded_runtime_pending":
 			where += " AND json_extract(CAST(p.head AS TEXT),'$.version_excluded_runtime_pending')=1"
 		}

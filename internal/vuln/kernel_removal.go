@@ -38,9 +38,9 @@ func kernelFindingRelease(f Finding) string {
 }
 
 func assessKernelRemovals(out *Snapshot, previous Snapshot, s inventory.Snapshot) {
-	old := map[string]Finding{}
-	for _, f := range previous.Findings {
-		old[f.ID] = f
+	old := map[string]*Finding{}
+	for i := range previous.Findings {
+		old[previous.Findings[i].ID] = &previous.Findings[i]
 	}
 	for i := range out.Findings {
 		f := &out.Findings[i]
@@ -98,7 +98,10 @@ func assessKernelRemovals(out *Snapshot, previous Snapshot, s inventory.Snapshot
 	}
 }
 
-func kernelRemovalCoverage(f Finding) Coverage {
-	r := f.LastRemoval
-	return Coverage{ID: r.ProofID, Kind: "kernel_removal", Path: f.Path, Ecosystem: f.Ecosystem, Component: f.Component, Architecture: f.Architecture, Version: f.Installed, FindingID: f.ID, Conclusion: "removed", CollectedAt: r.CollectedAt, State: "checked", Detail: r.Scope, Records: 1, RuntimeProofVersion: 3, RuntimeProofID: r.ProofID, TargetKeys: []string{r.SubjectKey}, EvidenceIDs: append([]string{}, f.EvidenceIDs...), EvidenceCount: len(f.EvidenceIDs), EvidenceDigest: hash([]byte(strings.Join(f.EvidenceIDs, "\n")))}
+func removalCoverage(f Finding) Coverage {
+	r, kind := f.LastRemoval, "kernel_removal"
+	if f.ReasonCode == "package_removed" {
+		kind = "package_removal"
+	}
+	return Coverage{ID: r.ProofID, Kind: kind, Path: f.Path, Ecosystem: f.Ecosystem, Component: f.Component, Architecture: f.Architecture, Version: f.Installed, FindingID: f.ID, Conclusion: "removed", CollectedAt: r.CollectedAt, State: "checked", Detail: r.Scope, Records: 1, RuntimeProofVersion: 3, RuntimeProofID: r.ProofID, TargetKeys: []string{r.SubjectKey}, EvidenceIDs: append([]string{}, f.EvidenceIDs...), EvidenceCount: len(f.EvidenceIDs), EvidenceDigest: hash([]byte(strings.Join(f.EvidenceIDs, "\n")))}
 }

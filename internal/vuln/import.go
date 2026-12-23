@@ -47,16 +47,16 @@ func (e *Engine) Import(ctx context.Context, kind string, reader io.Reader, s in
 		return Source{}, err
 	}
 	src := Source{ID: id, URL: raw, State: "imported", Imported: true, Retrieved: time.Now().UTC(), Checked: time.Now().UTC(), SHA256: sum, Detail: "管理员提供的离线文件；导入时间不代表源发布时间"}
-	var findings []Finding
+	var match *DistroMatch
 	if s.OS["ID"] == "ubuntu" {
-		findings, err = Ubuntu(ctx, tmp.Name(), src, s)
+		match, err = Ubuntu(ctx, tmp.Name(), src, s, nil)
 	} else {
-		findings, err = Debian(ctx, tmp.Name(), src, s)
+		match, err = Debian(ctx, tmp.Name(), src, s, nil)
 	}
 	if err != nil {
 		return Source{}, err
 	}
-	src.Records = len(findings)
+	src.Records = match.Records
 	path := filepath.Join(e.Dir, "offline-"+id+".feed")
 	if err = replaceFile(tmp.Name(), path); err != nil {
 		return Source{}, err

@@ -184,11 +184,11 @@ func TestUbuntuDetailedReasonsAndSourceIdentity(t *testing.T) {
 			raw := `{"id":"CVE-2099-0001","packages":[{"name":"php8.3","statuses":[{"release_codename":"noble","status":"` + tc.status + `","description":"` + tc.desc + `"}]}]}`
 			json.Unmarshal([]byte(raw), &ad)
 			f := Finding{Vulnerability: ad.ID, Path: "ubuntu"}
-			if !applyUbuntuStatus(&f, ad, Source{}, s, p) || f.Status != tc.want || f.ReasonCode != tc.code {
+			if !applyUbuntuStatus(&f, ad, Source{}, linkPackages(s, "ubuntu"), p) || f.Status != tc.want || f.ReasonCode != tc.code {
 				t.Fatal(f)
 			}
 			ad.ID = "CVE-2099-0002"
-			if applyUbuntuStatus(&f, ad, Source{}, s, p) {
+			if applyUbuntuStatus(&f, ad, Source{}, linkPackages(s, "ubuntu"), p) {
 				t.Fatal("mismatched CVE applied")
 			}
 		})

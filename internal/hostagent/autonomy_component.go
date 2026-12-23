@@ -100,7 +100,7 @@ func (a *Agent) componentTasksLocked(now time.Time, candidates map[string]autono
 	groups := make(map[string][]int)
 	for i := range findings {
 		f := &findings[i]
-		if f.Status == "affected" || f.Status == "suspected" || f.Status == "unknown" && (f.Severity == "high" || f.Severity == "critical") {
+		if vuln.WorthInvestigating(f) {
 			id := aliasedComponentID(f, aliases)
 			groups[id] = append(groups[id], i)
 		}

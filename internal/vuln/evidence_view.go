@@ -15,6 +15,10 @@ import (
 const evidenceViewDomain = "vulnerability-view"
 const evidenceViewKind = "group-view"
 
+// groupViewRules changes with the meaning of the stored counts and index, so a
+// view written by another version is rebuilt instead of misread.
+const groupViewRules = 2
+
 var ErrGroupViewExpired = errors.New("漏洞视图已过期，等待新一轮证据视图")
 var ErrGroupViewBinding = errors.New("漏洞视图与采集证据不一致")
 
@@ -60,7 +64,7 @@ type GroupViewBinding struct {
 
 type GroupViewSummary struct {
 	Total                           int
-	Status, Reasons                 map[string]int
+	Status, Reasons, Work           map[string]int
 	Actionable, KEV, Restart        int
 	NeedsRevalidation               int
 	VersionExcludedRuntimePending   int
@@ -76,7 +80,7 @@ type FindingMetrics struct {
 
 func NewFindingMetrics() *FindingMetrics {
 	return &FindingMetrics{
-		summary: GroupViewSummary{Status: map[string]int{}, Reasons: map[string]int{}},
+		summary: GroupViewSummary{Status: map[string]int{}, Reasons: map[string]int{}, Work: map[string]int{}},
 		cves:    map[string]struct{}{}, advisories: map[string]struct{}{}, other: map[string]struct{}{},
 	}
 }
@@ -88,6 +92,8 @@ func VersionExcludedRuntimePending(f Finding) bool {
 func (m *FindingMetrics) Add(f Finding) {
 	m.summary.Total++
 	m.summary.Status[f.Status]++
+	work := WorkClass(f)
+	m.summary.Work[work]++
 	if f.Status == "unknown" {
 		m.summary.Reasons[f.ReasonCode]++
 	}
@@ -96,7 +102,7 @@ func (m *FindingMetrics) Add(f Finding) {
 	}
 	// The console count excludes resolved rows. Its explicit KEV filter still
 	// allows users to find such rows when examining historical evidence.
-	if f.KEV && f.Status != "not_affected" && f.Status != "removed" {
+	if f.KEV && work != WorkSettled {
 		m.summary.KEV++
 	}
 	if f.RuntimeStale {
@@ -134,6 +140,7 @@ func (m *FindingMetrics) Summary() GroupViewSummary {
 }
 
 type groupViewHeader struct {
+	Rules   int
 	Binding GroupViewBinding
 	Summary GroupViewSummary
 }
@@ -143,6 +150,7 @@ type groupViewIndex struct {
 	Path                          string   `json:"path"`
 	Search                        string   `json:"search"`
 	Reasons                       []string `json:"reasons"`
+	Work                          string   `json:"work"`
 	Actionable                    bool     `json:"actionable"`
 	KEV                           bool     `json:"kev"`
 	VersionExcludedRuntimePending bool     `json:"version_excluded_runtime_pending"`
@@ -261,7 +269,7 @@ func (store *EvidenceStore) BuildGroupView(ctx context.Context, binding GroupVie
 				if finding.ID != row.ID || (finding.Path == "upstream_runtime") != (kind == runtimeGroupKind) {
 					return view, storage.ErrProjectionData
 				}
-				index := groupViewIndex{Severity: finding.Severity, Path: finding.Path, Search: FindingSearchText(finding), Reasons: append([]string{finding.ReasonCode}, finding.ReasonCodes...), Actionable: NeedsAction(finding), KEV: finding.KEV, VersionExcludedRuntimePending: VersionExcludedRuntimePending(finding)}
+				index := groupViewIndex{Severity: finding.Severity, Path: finding.Path, Search: FindingSearchText(finding), Reasons: append([]string{finding.ReasonCode}, finding.ReasonCodes...), Work: WorkClass(finding), Actionable: NeedsAction(finding), KEV: finding.KEV, VersionExcludedRuntimePending: VersionExcludedRuntimePending(finding)}
 				head, err := json.Marshal(index)
 				if err != nil {
 					return view, err
@@ -290,7 +298,7 @@ func (store *EvidenceStore) BuildGroupView(ctx context.Context, binding GroupVie
 	if err = flush(); err != nil {
 		return view, err
 	}
-	header, err := json.Marshal(groupViewHeader{Binding: binding, Summary: counts})
+	header, err := json.Marshal(groupViewHeader{Rules: groupViewRules, Binding: binding, Summary: counts})
 	if err != nil {
 		return view, err
 	}
@@ -373,6 +381,9 @@ func (store *EvidenceStore) ReadGroupWorkView(ctx context.Context, view int64, b
 		if err := json.Unmarshal(raw, &header); err != nil {
 			return err
 		}
+		if header.Rules != groupViewRules {
+			return ErrGroupViewBinding
+		}
 		actual := header.Binding
 		if actual.Raw != binding.Raw || actual.Group != binding.Group || actual.Inventory != binding.Inventory || actual.Runtime != binding.Runtime || !actual.ValidUntil.Equal(binding.ValidUntil) {
 			return ErrGroupViewBinding
@@ -407,7 +418,7 @@ func (store *EvidenceStore) ReadGroupWorkView(ctx context.Context, view int64, b
 }
 
 func (s GroupViewSummary) validate() error {
-	if s.Total < 0 || s.Total > 50000 || s.Status == nil || s.Reasons == nil || s.CVEs < 0 {
+	if s.Total < 0 || s.Total > 50000 || s.Status == nil || s.Reasons == nil || s.Work == nil || s.CVEs < 0 {
 		return storage.ErrProjectionData
 	}
 	for _, count := range []int{s.Actionable, s.KEV, s.Restart, s.NeedsRevalidation, s.VersionExcludedRuntimePending, s.SecurityAdvisories, s.Other} {
@@ -415,25 +426,20 @@ func (s GroupViewSummary) validate() error {
 			return storage.ErrProjectionData
 		}
 	}
-	remaining := s.Total
-	for _, count := range s.Status {
-		if count < 0 || count > remaining {
+	for _, part := range []struct {
+		counts map[string]int
+		total  int
+	}{{s.Status, s.Total}, {s.Work, s.Total}, {s.Reasons, s.Status["unknown"]}} {
+		remaining := part.total
+		for _, count := range part.counts {
+			if count < 0 || count > remaining {
+				return storage.ErrProjectionData
+			}
+			remaining -= count
+		}
+		if remaining != 0 {
 			return storage.ErrProjectionData
 		}
-		remaining -= count
-	}
-	if remaining != 0 {
-		return storage.ErrProjectionData
-	}
-	remaining = s.Status["unknown"]
-	for _, count := range s.Reasons {
-		if count < 0 || count > remaining {
-			return storage.ErrProjectionData
-		}
-		remaining -= count
-	}
-	if remaining != 0 {
-		return storage.ErrProjectionData
 	}
 	return nil
 }

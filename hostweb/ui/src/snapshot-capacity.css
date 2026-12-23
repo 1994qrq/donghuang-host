@@ -19,6 +19,6 @@
 .coverage-help strong { display:block; margin-bottom:3px; color:var(--brand); }
 .coverage-filters { display:flex; flex-wrap:wrap; align-items:end; gap:12px; padding-block:12px; }
 .coverage-filters label { display:grid; gap:6px; min-width:0; max-width:100%; }
-.coverage-filters select { min-height:40px; max-width:100%; }
+.coverage-filters :is(select, input) { min-height:40px; max-width:100%; }
 .coverage-help { padding:12px 14px; border-inline-start:3px solid var(--brand); background:var(--surface-panel); line-height:1.7; }
 @media(max-width:600px) { .coverage-filters label { width:100%; } }

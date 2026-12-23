@@ -222,7 +222,7 @@ export function Home({
   const danger = inbox?.danger ?? 0;
   const needsYou = inbox?.needs_you ?? 0;
   const vuln = data?.vulnerabilities;
-  const kev = vuln?.group_state === "current" ? vuln.kev_by_status : undefined;
+  const kev = vuln?.group_state === "current" ? vuln.kev_by_work : undefined;
   const posture = data?.posture;
   const currentSensors = sensors.error ? undefined : sensors.data;
   const serviceLogs = currentSensors?.service_logs as
@@ -301,12 +301,13 @@ export function Home({
           action: tr("去看查到哪一步", "Review scan progress"),
         });
       }
-      if (vuln.group_state === "current" && (vuln.affected ?? 0) > 0) {
+      const repair = vuln.work_counts?.repair ?? 0;
+      if (vuln.group_state === "current" && repair > 0) {
         out.push({
           key: "vuln-affected",
-          what: tr("{0} 个风险对象判定受影响", "{0} targets assessed as affected", vuln.affected),
+          what: tr("{0} 个风险对象需要修复", "{0} targets need a fix", repair),
           why: tr("先核对已知在野利用项和运行版本。对象数不是独立软件数，也不代表已被利用。", "Check known exploitation and running versions first. Several targets may share software. Exposure alone does not prove exploitation."),
-          go: "vulnerabilities",
+          go: "vulnerabilities?work=repair",
           action: tr("去看是哪几个", "Review targets"),
         });
       }
@@ -468,11 +469,11 @@ export function Home({
           </section>
 
           <HomeExecutionStatus api={api} go={go} summary={data} snapshotPending={snapshotPending} revision={revision} />
-          {kev && kev.affected + kev.suspected + kev.unknown > 0 && <section className="fs-card" aria-label={tr("在野利用风险", "Active exploitation risk")}>
+          {kev && kev.repair + kev.suspected + kev.awaiting + kev.undetermined > 0 && <section className="fs-card" aria-label={tr("在野利用风险", "Active exploitation risk")}>
             <header className="fs-head"><h3>{tr("优先核对：已知在野利用", "Priority · Known exploitation")}</h3><span className="fs-sub">{snapshotPending ? tr("上次快照", "Previous snapshot") : tr("最近扫描", "Last scan")} · {time(vuln?.completed_at)}</span></header>
             <p className="fs-note">{tr("这些风险已列入 CISA KEV。以下按本机适用性分组，同一漏洞可能涉及多个对象。列入目录不能证明本机已被入侵。", "These vulnerabilities appear in CISA KEV. Groups reflect local applicability. A catalog entry does not establish compromise.")}</p>
             <div className="fs-actions">
-              {([['affected',tr("受影响", "Affected")],['suspected',tr("疑似受影响", "Possibly affected")],['unknown',tr("待核实", "Unverified")]] as const).map(([statusKey,label]) => <button key={statusKey} className={statusKey === 'affected' && kev.affected ? 'btn primary' : 'btn'} disabled={!kev[statusKey]} onClick={()=>go(`vulnerabilities?kev=true&status=${statusKey}`)}>{label} {kev[statusKey]}<ArrowRightIcon size={16}/></button>)}
+              {([['repair',tr("需要修复", "Fix needed")],['suspected',tr("疑似受影响", "Possibly affected")],['awaiting',tr("等待发行版修复", "Awaiting distribution fix")],['undetermined',tr("暂时无法判断", "Unknown")]] as const).map(([work,label]) => <button key={work} className={work === 'repair' && kev.repair ? 'btn primary' : 'btn'} disabled={!kev[work]} onClick={()=>go(`vulnerabilities?kev=true&work=${work}`)}>{label} {kev[work]}<ArrowRightIcon size={16}/></button>)}
             </div>
           </section>}
           <div className="fs-figures">

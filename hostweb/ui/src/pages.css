@@ -10,6 +10,9 @@
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
 }
+.metric-grid.five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
 .metric {
   display: flex;
   flex-direction: column;
@@ -546,10 +549,11 @@ button.metric:first-child {
   .arsenal-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .metric-grid {
+  .metric-grid,
+  .metric-grid.five {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .metric:nth-child(3) {
+  .metric:nth-child(odd) {
     padding-left: 4px;
     border-left: 0;
   }

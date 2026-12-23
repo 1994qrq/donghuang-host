@@ -160,6 +160,7 @@ type Snapshot struct {
 	RuntimeHostKey     string                                `json:"runtime_host_key,omitempty"`
 	RuntimeEvidence    map[string]inventory.RuntimeComponent `json:"runtime_evidence,omitempty"`
 	Findings           []Finding                             `json:"findings"`
+	Settled            *SettledPackages                      `json:"settled_packages,omitempty"`
 	Sources            []Source                              `json:"sources"`
 	Warnings           []string                              `json:"warnings"`
 	Coverage           []Coverage                            `json:"coverage,omitempty"`

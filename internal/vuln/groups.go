@@ -289,7 +289,13 @@ func finishDisplayGroup(g *Finding, raw []Finding, refs []groupMemberRef, assets
 		g.ReasonCode = "distro_confirmed"
 		g.Reason = "本机二进制包均有发行版不受影响结论；上游或模型线索不覆盖回补证据"
 	}
-	if g.SourcePackage != "" && (g.Path == "ubuntu" || g.Path == "debian") {
+	// Only an available fix is worth a command. An upgrade changes nothing when
+	// the fix is already installed or the distribution has not published one.
+	upgradable := g.Fixed != "" && workClass(g) != WorkSettled && !fixInstalled(g)
+	if DistroPath(g.Path) && !upgradable {
+		g.Command = ""
+	}
+	if upgradable && g.SourcePackage != "" && (g.Path == "ubuntu" || g.Path == "debian") {
 		names := []string{}
 		for _, p := range g.Packages {
 			if packageName.MatchString(p.Name) {
@@ -301,7 +307,7 @@ func finishDisplayGroup(g *Finding, raw []Finding, refs []groupMemberRef, assets
 			g.Command = "sudo apt-get update && sudo apt-get install --only-upgrade " + strings.Join(names, " ")
 		}
 	}
-	if g.Path == "alinux" {
+	if upgradable && g.Path == "alinux" {
 		names := []string{}
 		for _, p := range g.Packages {
 			if rpmPackageName.MatchString(p.Name) {
@@ -340,23 +346,26 @@ func finishDisplayGroup(g *Finding, raw []Finding, refs []groupMemberRef, assets
 	if g.Status == "suspected" {
 		score += 10
 	}
-	if g.Status == "not_affected" || g.Status == "removed" {
-		score = 0
-	}
 	if g.Status == "removed" {
 		g.Command, g.Mitigation, g.DetectionCandidate = "", "", ""
 	}
-	g.Priority = min(score, 100)
+	g.Priority = workPriority(g, score, exposed)
 	switch {
 	case g.AppInstallationID != "":
 		g.NextAction = "按此应用环境核对依赖与来源；安装版本判断和运行代码复测分别处理"
 		if g.DiskAssessment == "not_affected" {
 			g.NextAction = "该安装元数据版本已排除；继续核验运行代码，或由管理员接管尚未确认的运行范围"
 		}
+	case g.Status == "removed" && g.ReasonCode == "package_removed":
+		g.NextAction = "软件包已卸载，无需处理；移除不计为漏洞修复"
 	case g.Status == "removed":
 		g.NextAction = "保留本地移除回执，另行核验救援镜像；移除不计为漏洞修复"
 	case g.Status == "not_affected":
 		g.NextAction = "保留修复记录，按周期复扫"
+	case g.ReasonCode == "fixed_on_disk":
+		g.NextAction = "安装的版本已包含修复，无需升级；按周期复扫"
+	case g.ReasonCode == "distro_unimportant":
+		g.NextAction = "发行版评定为没有实际安全影响，无需处理；评定变化后会重新列出"
 	case g.Path == "alinux_kernel":
 		g.NextAction = "核对内核修复版本；在维护窗口升级并重启主机，复扫当前运行内核"
 		if g.PendingKernelVersion != "" {
@@ -367,6 +376,8 @@ func finishDisplayGroup(g *Finding, raw []Finding, refs []groupMemberRef, assets
 		}
 	case g.RuntimeStale && g.Status != "affected":
 		g.NextAction = "在维护窗口重启关联服务，然后复扫"
+	case fixInstalled(g):
+		g.NextAction = "安装的版本已包含修复，无需升级；补齐运行进程核对后复扫"
 	case g.Fixed != "":
 		if g.Path == "upstream_runtime" {
 			g.NextAction = "核对每个安装的上游安全版本，更新并重启对应实例后复扫"
@@ -428,7 +439,8 @@ func severityWeight(s string) int {
 	return map[string]int{"critical": 4, "high": 3, "medium": 2, "low": 1}[s]
 }
 func reasonWeight(s string) int {
-	return map[string]int{"runtime_stale": 100, "distro_pending": 90, "distro_unfixed": 80, "upstream_match": 70, "feed_unavailable": 60}[s]
+	// Reasons that settle a member never speak for one that is still open.
+	return map[string]int{"runtime_stale": 100, "distro_pending": 90, "distro_unfixed": 80, "upstream_match": 70, "feed_unavailable": 60, "fixed_on_disk": -1, "distro_unimportant": -1}[s]
 }
 func containsString(v []string, x string) bool {
 	for _, s := range v {

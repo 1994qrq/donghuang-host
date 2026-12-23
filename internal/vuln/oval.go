@@ -119,7 +119,10 @@ func walkOVAL(ctx context.Context, path string, fn func(*xml.Decoder, xml.StartE
 		}
 	}
 }
-func Ubuntu(ctx context.Context, path string, src Source, snapshot inventory.Snapshot) ([]Finding, error) {
+
+// Ubuntu matches installed packages against Canonical's OVAL feed. previous
+// supplies the findings whose history a package line may not hide.
+func Ubuntu(ctx context.Context, path string, src Source, snapshot inventory.Snapshot, previous []Finding) (*DistroMatch, error) {
 	idx := ovalIndex{Tests: map[string]ovalTest{}, Objects: map[string]ovalObject{}, States: map[string]ovalState{}, Variables: map[string][]string{}}
 	e := walkOVAL(ctx, path, func(d *xml.Decoder, s xml.StartElement) error {
 		switch s.Name.Local {
@@ -176,7 +179,7 @@ func Ubuntu(ctx context.Context, path string, src Source, snapshot inventory.Sna
 	for _, p := range snapshot.Packages {
 		installed[p.Name] = append(installed[p.Name], p)
 	}
-	out := []Finding{}
+	out := newDistroMatch("ubuntu", src, snapshot, previous)
 	platformOK := false
 	expectedRelease := map[string]string{"24.04": "noble", "22.04": "jammy"}[snapshot.OS["VERSION_ID"]]
 	e = walkOVAL(ctx, path, func(d *xml.Decoder, s xml.StartElement) error {
@@ -223,23 +226,38 @@ func Ubuntu(ctx context.Context, path string, src Source, snapshot inventory.Sna
 				status = "not_affected"
 				reason = "Canonical OVAL 版本条件不成立，安装版本已包含发行版修复"
 			}
-			f := packageFinding(snapshot, p, def.Metadata.Advisory.CVE, "ubuntu", status, reason, fixed)
+			code := "distro_confirmed"
+			if status == "unknown" {
+				code, reason = idx.unknownReason(def.Criteria, p)
+			}
+			out.Records++
+			kind := ""
+			if status == "not_affected" {
+				kind = SettledFixed
+			} else if fixed == "" && kernelHeaderPackage(p) {
+				kind = SettledHeaders
+			}
+			if kind != "" && out.settle(p, def.Metadata.Advisory.CVE, kind) {
+				continue
+			}
+			f := out.links.finding(p, def.Metadata.Advisory.CVE, "ubuntu", status, reason, fixed)
 			if f.ReasonCode == "" {
-				f.ReasonCode = "distro_confirmed"
-				if status == "unknown" {
-					f.ReasonCode, f.Reason = idx.unknownReason(def.Criteria, p)
-				}
+				f.ReasonCode = code
 			}
 			f.Summary = clip(def.Metadata.Description, 3000)
 			f.Severity = severity(def.Metadata.Advisory.Severity)
-			f.References = []Reference{{URL: "https://ubuntu.com/security/" + def.Metadata.Advisory.CVE, Published: def.Metadata.Advisory.Public, Updated: idx.Updated, Retrieved: src.Retrieved, SHA256: src.SHA256, Excerpt: clip(def.Metadata.Description, 4000)}}
+			f.References = []Reference{{URL: "https://ubuntu.com/security/" + def.Metadata.Advisory.CVE, Published: def.Metadata.Advisory.Public, Updated: idx.Updated, Retrieved: src.Retrieved, SHA256: src.SHA256}}
+			if f.ReasonCode == "distro_triage" {
+				// This text identifies the cached Canonical status for the record.
+				f.References[0].Excerpt = clip(def.Metadata.Description, 4000)
+			}
 			for _, ref := range def.Metadata.References {
 				if ref.Source == "USN" && strings.HasPrefix(ref.URL, "https://ubuntu.com/security/notices/") {
 					f.References = append(f.References, Reference{URL: ref.URL, Title: ref.ID, Retrieved: src.Retrieved, SHA256: src.SHA256, Excerpt: "Canonical OVAL 关联的安全公告"})
 				}
 			}
-			out = append(out, f)
-			if len(out) > 50000 {
+			out.Findings = append(out.Findings, f)
+			if len(out.Findings) > 50000 {
 				return errors.New("OVAL finding budget exceeded")
 			}
 		}
@@ -248,8 +266,12 @@ func Ubuntu(ctx context.Context, path string, src Source, snapshot inventory.Sna
 	if e == nil && !platformOK {
 		return nil, errors.New("OVAL release does not match host")
 	}
-	return out, e
+	if e != nil {
+		return nil, e
+	}
+	return out, nil
 }
+
 func (i ovalIndex) names(t ovalTest) []string {
 	o, ok := i.Objects[t.Object.Ref]
 	if !ok || o.Name.Operation != "" && o.Name.Operation != "equals" {

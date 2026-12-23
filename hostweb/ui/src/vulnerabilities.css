@@ -267,7 +267,7 @@ tr.is-open .vuln-more-btn svg {
   line-height: 1.7;
 }
 @media (max-width: 1150px) {
-  button.metric:nth-child(3) {
+  button.metric:nth-child(odd) {
     border-left: 0;
   }
   button.metric:nth-child(n + 3) {

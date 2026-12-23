@@ -226,6 +226,9 @@ func attachDistro(a *Advisory, findings []Finding, ready bool) {
 			}
 			if v.DistroStatus == "" || statusRank(f.Status) > statusRank(v.DistroStatus) {
 				v.DistroStatus, v.DistroFixed = f.Status, f.Fixed
+				if f.ReasonCode == "distro_unimportant" {
+					v.DistroStatus = distroUnimportant
+				}
 			}
 		}
 		allFixed = allFixed && v.DistroStatus == "not_affected"
@@ -236,6 +239,21 @@ func attachDistro(a *Advisory, findings []Finding, ready bool) {
 	} else if allFixed {
 		a.KnownStatus = "not_affected"
 	}
+}
+
+// distroUnimportant is a VersionFact status: the distribution looked at this
+// advisory and rates it as having no real security impact in its package.
+const distroUnimportant = "unimportant"
+
+func ratedUnimportant(a Advisory) bool {
+	unimportant := false
+	for _, v := range a.Versions {
+		if v.DistroStatus != distroUnimportant && v.DistroStatus != "not_affected" {
+			return false
+		}
+		unimportant = unimportant || v.DistroStatus == distroUnimportant
+	}
+	return unimportant
 }
 
 func assessAdvisory(a Advisory, extra []UpstreamRange) (string, string, string, []Condition) {
@@ -251,6 +269,9 @@ func assessAdvisory(a Advisory, extra []UpstreamRange) (string, string, string, 
 	}
 	if !a.DistroReady {
 		return "unknown", "feed_unavailable", "发行版情报不可用或已过期，不能把查询失败视为暂无修复记录", conditions
+	}
+	if ratedUnimportant(a) {
+		return "unknown", "distro_unimportant", "发行版已将此项评定为没有实际安全影响；上游版本范围不覆盖这项评定", conditions
 	}
 	ranges := append(append([]UpstreamRange{}, a.Ranges...), extra...)
 	for _, ref := range a.References {
@@ -300,10 +321,6 @@ func statusRank(status string) int {
 		return rank
 	}
 	return 2
-}
-
-func NeedsAction(f Finding) bool {
-	return f.Status == "affected" || f.Status == "suspected" || f.RuntimeStale || f.Status == "unknown" && (f.NeedsRevalidation || f.ReasonCode == "distro_pending" || f.ReasonCode == "distro_unfixed" || f.KEV)
 }
 
 func sortAdvisories(ads []Advisory, s inventory.Snapshot) {

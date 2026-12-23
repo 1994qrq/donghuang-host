@@ -512,7 +512,7 @@ func (a *Agent) subjectRefsLocked(s ChatSubject) (ChatRef, []ChatRef, error) {
 	}
 	linked := 0
 	for _, f := range candidates {
-		if linked >= 3 || f.Status == "not_affected" {
+		if linked >= 3 || vuln.WorkClass(f) == vuln.WorkSettled {
 			continue
 		}
 		if hostFindings > 0 && vuln.NeedsAction(f) {
@@ -731,6 +731,7 @@ func (a *Agent) chatContextLocked(c Conversation, z *aliaser, now time.Time) map
 			item["installed_version"] = f.Installed
 			item["fixed_version"] = f.Fixed
 			item["status"] = f.Status
+			item["what_can_be_done"] = workMeaning[vuln.WorkClass(f)]
 			item["severity"] = f.Severity
 			item["summary"] = clipRunes(f.Summary, 600)
 			item["reason"] = z.text(f.Reason)
@@ -788,6 +789,14 @@ func (a *Agent) chatContextLocked(c Conversation, z *aliaser, now time.Time) map
 	return out
 }
 
+var workMeaning = map[string]string{
+	vuln.WorkRepair:       "现在就能处理：升级到已有的修复版本，或重启仍在使用旧文件的服务",
+	vuln.WorkSuspected:    "只是上游版本范围命中，先核对是否真的受影响",
+	vuln.WorkAwaiting:     "受影响，但发行版还没有发布修复；没有可升级的版本，只能收紧访问并等待公告",
+	vuln.WorkUndetermined: "证据不足，尚不能判断是否受影响",
+	vuln.WorkSettled:      "无需处理：修复已包含在安装版本中、影响轻微，或软件已卸载",
+}
+
 // hostOverviewLocked is the whole-server picture given to the model when the
 // owner asks an open question: counts and titles only, no addresses.
 func (a *Agent) hostOverviewLocked(now time.Time, z *aliaser) map[string]any {
@@ -805,12 +814,15 @@ func (a *Agent) hostOverviewLocked(now time.Time, z *aliaser) map[string]any {
 		}
 		matters = append(matters, map[string]any{"urgency": map[string]string{riskDanger: "需要马上看", riskAttention: "需要确认", riskRoutine: "可以归档", riskStale: "旧提醒"}[g.Risk], "title": title, "occurrences": g.Count, "last_seen": g.Last.Format(time.RFC3339)})
 	}
-	affected, exploited, critical := 0, 0, 0
+	affected, exploited, critical, awaiting := 0, 0, 0, 0
 	for _, f := range a.groupedVulnerabilitiesLocked().Each {
 		if f.Status != "affected" {
 			continue
 		}
 		affected++
+		if vuln.WorkClass(f) == vuln.WorkAwaiting {
+			awaiting++
+		}
 		if f.KEV {
 			exploited++
 		}
@@ -842,9 +854,15 @@ func (a *Agent) hostOverviewLocked(now time.Time, z *aliaser) map[string]any {
 		}
 	}
 	_, groupState := a.groupViewLocked()
-	vulnerabilities := map[string]any{"scan_state": a.vulnState.State, "evidence_state": groupState, "confirmed_affected": affected, "high_or_critical": critical, "known_exploited": exploited}
+	vulnerabilities := map[string]any{"scan_state": a.vulnState.State, "evidence_state": groupState, "confirmed_affected": affected, "of_which_no_fix_released_yet": awaiting, "high_or_critical": critical, "known_exploited": exploited}
 	if groupState != "current" {
 		vulnerabilities = map[string]any{"scan_state": a.vulnState.State, "evidence_state": groupState, "detail": "版本风险证据尚未核验，不能作零风险判断"}
+	}
+	for _, c := range a.vulnState.Coverage {
+		if c.ReasonCode == vuln.KernelUnsupported {
+			vulnerabilities["not_checked"] = c.Detail
+			break
+		}
 	}
 	return map[string]any{
 		"configuration_risks": risks,

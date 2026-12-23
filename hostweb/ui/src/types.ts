@@ -254,7 +254,8 @@ export type Summary = {
   vulnerabilities?: {
     state: string;
     group_state?: string;
-    kev_by_status?: {affected: number; suspected: number; unknown: number};
+    work_counts?: WorkCounts;
+    kev_by_work?: WorkCounts;
     affected: number;
     suspected: number;
     unknown: number;
@@ -268,6 +269,7 @@ export type Summary = {
       priority: number;
       fixed_version?: string;
       kev: boolean;
+      work_class?: string;
     }[];
   };
   surface?: {
@@ -658,4 +660,13 @@ export type ConversationItem = {
   messages: number;
   last: string;
   open_suggestions: number;
+};
+
+// Vulnerability records counted by what the owner can do about them.
+export type WorkCounts = {
+  repair: number;
+  suspected: number;
+  awaiting: number;
+  undetermined: number;
+  settled: number;
 };

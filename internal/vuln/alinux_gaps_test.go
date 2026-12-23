@@ -51,7 +51,7 @@ func TestAlinuxAbsorptionRequiresSameEvidenceAndNeverConfirmedRisk(t *testing.T)
 			s.Status = "ready"
 			s.CollectedAt = time.Now().UTC()
 			p := s.Packages[0]
-			legacy := alinuxFinding(s, p, rows[0].CVEs[0], []alinuxThreshold{{Advisory: rows[0], Package: rows[0].Packages[0]}}, src, nil)
+			legacy := alinuxFinding(linkPackages(s, "alinux"), p, rows[0].CVEs[0], []alinuxThreshold{{Advisory: rows[0], Package: rows[0].Packages[0]}}, src, nil)
 			switch mode {
 			case "evidence_changed":
 				legacy.EvidenceIDs = []string{"other"}

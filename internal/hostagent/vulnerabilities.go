@@ -472,7 +472,12 @@ func (a *Agent) vulnerabilityList(r *http.Request) (map[string]any, error) {
 	}
 	q := r.URL.Query()
 	work := q.Get("work")
-	if work != "" && work != "pending" && work != "archived" && work != "version_excluded_runtime_pending" {
+	workClass := false
+	switch work {
+	case "", "pending", "archived", "version_excluded_runtime_pending":
+	case vuln.WorkRepair, vuln.WorkSuspected, vuln.WorkAwaiting, vuln.WorkUndetermined, vuln.WorkSettled:
+		workClass = true
+	default:
 		return nil, errors.New("工作列表筛选无效")
 	}
 	var coldPage vuln.GroupViewPage
@@ -514,10 +519,12 @@ func (a *Agent) vulnerabilityList(r *http.Request) (map[string]any, error) {
 	workIndex := a.workReviewIndexLocked()
 	items := []vuln.Finding{}
 	workViews := map[string]vulnerabilityWorkView{}
+	workClasses := map[string]string{}
 	total, offset := 0, (page-1)*limit
 	search := strings.ToLower(q.Get("q"))
 	counts := map[string]int{"affected": 0, "suspected": 0, "actionable": 0, "unknown": 0, "not_affected": 0, "kev": 0, "restart": 0, "needs_revalidation": 0, "pending_work": 0, "manual_archived": 0, "version_excluded_runtime_pending": 0}
 	appendItem := func(f vuln.Finding) {
+		workClasses[f.ID] = vuln.WorkClass(f)
 		if f.AppInstallationID != "" || f.ReasonCode == "legacy_app_subject" {
 			workViews[f.ID] = a.workReviewViewLocked(f, false, workIndex)
 		}
@@ -557,7 +564,7 @@ func (a *Agent) vulnerabilityList(r *http.Request) (map[string]any, error) {
 			if status := q.Get("status"); status == "actionable" && !vuln.NeedsAction(f) || status != "" && status != "actionable" && status != f.Status {
 				continue
 			}
-			if work == "pending" && workState != "pending" || work == "archived" && workState != "archived" || work == "version_excluded_runtime_pending" && !versionExcluded {
+			if work == "pending" && workState != "pending" || work == "archived" && workState != "archived" || work == "version_excluded_runtime_pending" && !versionExcluded || workClass && work != vuln.WorkClass(f) {
 				continue
 			}
 			if reason := q.Get("reason"); reason != "" && reason != f.ReasonCode && !stringIn(f.ReasonCodes, reason) {
@@ -613,6 +620,20 @@ func (a *Agent) vulnerabilityList(r *http.Request) (map[string]any, error) {
 	result["general_coverage_counts"] = breakdown.general
 	result["target_coverage_counts"] = breakdown.targets
 	result["target_review_counts"] = breakdown.reasons
+	result["work_counts"], result["work_classes"] = workCountsOf(summary), workClasses
+	for _, c := range s.Coverage {
+		if c.ReasonCode == vuln.KernelUnsupported {
+			result["kernel_gap"] = c.Detail
+			break
+		}
+	}
+	if settled := s.Settled.Summary(); settled != nil {
+		result["settled_packages"] = settled
+		if search != "" {
+			matches, complete := s.Settled.Search(search)
+			result["settled_match"] = map[string]any{"total": len(matches), "complete": complete, "items": matches[:min(len(matches), 3)]}
+		}
+	}
 	if engine != nil {
 		result["snapshot_capacity"] = engine.SnapshotCapacity()
 	}
@@ -634,6 +655,23 @@ func (a *Agent) vulnerabilityList(r *http.Request) (map[string]any, error) {
 		result["source_counts"] = map[string]int{"total": len(s.Sources), "available": available}
 	}
 	return result, nil
+}
+
+// settledPackages pages through the packages whose installed version already
+// answers the advisories, so the console can show what the counts stand for.
+func (a *Agent) settledPackages(r *http.Request) (map[string]any, error) {
+	page, limit, err := pagination(r)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.mu.LockContext(r.Context(), time.Second); err != nil {
+		return nil, err
+	}
+	settled := a.vulnState.Settled
+	a.mu.Unlock()
+	matches, complete := settled.Search(r.URL.Query().Get("q"))
+	start := min((page-1)*limit, len(matches))
+	return map[string]any{"items": matches[start:min(start+limit, len(matches))], "total": len(matches), "complete": complete, "page": page, "limit": limit, "summary": settled.Summary()}, nil
 }
 
 func (a *Agent) vulnerabilityMetadataVersion() string {
@@ -661,6 +699,14 @@ func (a *Agent) serveVulnerabilities(w http.ResponseWriter, r *http.Request, pat
 			}
 			general, _ := coverageOverview(s.Coverage)
 			writeAPI(w, map[string]any{"evidence_version": version, "coverage": general, "sources": s.Sources, "warnings": s.Warnings, "kernel": s.Kernel})
+			return
+		case "vulnerabilities/settled":
+			v, err := a.settledPackages(r)
+			if err != nil {
+				apiError(w, err)
+			} else {
+				writeAPI(w, v)
+			}
 			return
 		case "vulnerabilities/coverage":
 			v, err := a.vulnerabilityCoverage(r)
@@ -735,7 +781,7 @@ func (a *Agent) serveVulnerabilities(w http.ResponseWriter, r *http.Request, pat
 			}
 			runtimeEvidence, runtimeTotal := a.runtimeEvidenceForFindingLocked(f)
 			result := map[string]any{"finding": f, "asset_links": links, "runtime_evidence": runtimeEvidence, "runtime_evidence_total": runtimeTotal, "state": a.vulnState.State, "completed_at": a.vulnState.Completed, "revision": a.revision, "running": a.vulnRunning, "retest": a.retestForLocked(f.ID), "verification_coverage": proofs}
-			result["work_review"] = a.workReviewViewLocked(f, true)
+			result["work_review"], result["work_class"] = a.workReviewViewLocked(f, true), vuln.WorkClass(f)
 			if readMode != nil {
 				result["evidence_read"] = readMode
 			}
@@ -877,9 +923,9 @@ func (a *Agent) vulnerabilitySummaryLocked(traces ...*summaryTiming) map[string]
 	started = time.Now()
 	archived, top := a.overviewWork(groups, overview)
 	trace.duration("vuln_work_counts", started)
-	result := map[string]any{"state": a.vulnState.State, "group_state": state, "affected": overview.affected, "suspected": overview.suspected, "unknown": overview.unknown, "pending_work": overview.actionable - archived, "manual_archived": archived, "completed_at": a.vulnState.Completed, "top": top}
+	result := map[string]any{"state": a.vulnState.State, "group_state": state, "affected": overview.affected, "suspected": overview.suspected, "unknown": overview.unknown, "pending_work": overview.actionable - archived, "manual_archived": archived, "completed_at": a.vulnState.Completed, "top": top, "work_counts": overview.work}
 	if state == "current" && !a.vulnState.Completed.IsZero() {
-		result["kev_by_status"] = overview.kevByStatus
+		result["kev_by_status"], result["kev_by_work"] = overview.kevByStatus, overview.kevByWork
 	}
 	return result
 }
@@ -911,10 +957,16 @@ func (a *Agent) vulnerabilitySummaryLegacyLocked(traces ...*summaryTiming) map[s
 	started = time.Now()
 	affected, suspected, unknown := 0, 0, 0
 	var kevByStatus kevStatusCounts
+	var classes, kevByWork workCounts
 	pending, archived := 0, 0
 	top := []map[string]any{}
 	for _, f := range groups.Each {
 		kevByStatus.add(f)
+		class := vuln.WorkClass(f)
+		classes.add(class)
+		if f.KEV {
+			kevByWork.add(class)
+		}
 		if f.Status == "unknown" {
 			unknown++
 		}
@@ -931,15 +983,15 @@ func (a *Agent) vulnerabilitySummaryLegacyLocked(traces ...*summaryTiming) map[s
 		if work == "pending" {
 			pending++
 			if len(top) < 3 {
-				top = append(top, map[string]any{"id": f.ID, "vulnerability": f.Vulnerability, "component": f.Component, "status": f.Status, "reason_code": f.ReasonCode, "severity": f.Severity, "priority": f.Priority, "fixed_version": f.Fixed, "kev": f.KEV})
+				top = append(top, vulnerabilityTopItem(f))
 			}
 		}
 	}
 	trace.duration("vuln_work_counts", started)
 	_, groupState := a.groupViewLocked()
-	result := map[string]any{"state": a.vulnState.State, "group_state": groupState, "affected": affected, "suspected": suspected, "unknown": unknown, "pending_work": pending, "manual_archived": archived, "completed_at": a.vulnState.Completed, "top": top}
+	result := map[string]any{"state": a.vulnState.State, "group_state": groupState, "affected": affected, "suspected": suspected, "unknown": unknown, "pending_work": pending, "manual_archived": archived, "completed_at": a.vulnState.Completed, "top": top, "work_counts": classes}
 	if groupState == "current" && !a.vulnState.Completed.IsZero() {
-		result["kev_by_status"] = kevByStatus
+		result["kev_by_status"], result["kev_by_work"] = kevByStatus, kevByWork
 	}
 	return result
 }

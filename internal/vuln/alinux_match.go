@@ -133,6 +133,7 @@ func Alinux(ctx context.Context, rows []AlinuxAdvisory, src Source, s inventory.
 		}
 		versions[key][p.Version] = true
 	}
+	links := linkPackages(s, "alinux")
 	appendPackage := func(p inventory.Package, running bool) error {
 		matches := byPackage[p.Name+"/"+p.Architecture]
 		origin, reason := alinuxProvenance(p, origins)
@@ -162,7 +163,7 @@ func Alinux(ctx context.Context, rows []AlinuxAdvisory, src Source, s inventory.
 		}
 		sort.Strings(ids)
 		for _, id := range ids {
-			f := alinuxFinding(s, p, id, matches[id], src, origins, options)
+			f := alinuxFinding(links, p, id, matches[id], src, origins, options)
 			if running {
 				f.Path, f.SubjectKind = "alinux_kernel", "running_kernel"
 				f.ID = identity("alinux_kernel", s.Kernel.SubjectKey, id)
@@ -178,7 +179,7 @@ func Alinux(ctx context.Context, rows []AlinuxAdvisory, src Source, s inventory.
 						if candidate == nil || !image.BootEntry || candidate.Name != p.Name || candidate.Architecture != p.Architecture || candidate.Version == p.Version {
 							continue
 						}
-						trial := alinuxFinding(s, *candidate, id, matches[id], src, origins, options)
+						trial := alinuxFinding(links, *candidate, id, matches[id], src, origins, options)
 						if trial.Status != "not_affected" {
 							continue
 						}
@@ -276,9 +277,9 @@ func Alinux(ctx context.Context, rows []AlinuxAdvisory, src Source, s inventory.
 	return out, coverage, nil
 }
 
-func alinuxFinding(s inventory.Snapshot, p inventory.Package, id string, thresholds []alinuxThreshold, src Source, origins map[string]AlinuxOrigin, supplied ...AlinuxMatchOptions) Finding {
+func alinuxFinding(links *packageLinks, p inventory.Package, id string, thresholds []alinuxThreshold, src Source, origins map[string]AlinuxOrigin, supplied ...AlinuxMatchOptions) Finding {
 	options := alinuxMatchOptions(supplied)
-	f := packageFinding(s, p, id, "alinux", "unknown", "尚未取得可比较的修复版本", "")
+	f := links.finding(p, id, "alinux", "unknown", "尚未取得可比较的修复版本", "")
 	f.SourcePackage, f.SourceVersion = p.Source, p.Version
 	f.RecordKind = "cve"
 	if !cvePattern.MatchString(id) {
@@ -373,14 +374,8 @@ func alinuxFinding(s inventory.Snapshot, p inventory.Package, id string, thresho
 	if f.Status == "not_affected" && f.RuntimeStale {
 		f.Status, f.ReasonCode, f.Reason = "unknown", "runtime_stale", "磁盘包已升级但关联进程仍映射旧文件，重启服务后复扫"
 	}
-	for _, a := range s.Assets {
-		if containsString(f.AssetIDs, a.ID) {
-			for _, pr := range a.Processes {
-				if pr.RuntimeState == "unknown" && f.Status == "not_affected" {
-					f.Status, f.ReasonCode, f.Reason = "unknown", "runtime_unverified", "关联运行文件无法核验，不能仅凭磁盘包确认修复"
-				}
-			}
-		}
+	if f.Status == "not_affected" && links.runtimeUnknown(p) {
+		f.Status, f.ReasonCode, f.Reason = "unknown", "runtime_unverified", "关联运行文件无法核验，不能仅凭磁盘包确认修复"
 	}
 	f.Remediation = "核对发行版公告并安装修复包，在维护窗口重启受影响服务后重新扫描"
 	if f.Fixed != "" {

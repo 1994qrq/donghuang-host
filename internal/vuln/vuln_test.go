@@ -121,19 +121,22 @@ func TestDebianSourceVersionAndRuntime(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "debian.json")
 	os.WriteFile(path, []byte(`{"foo":{"CVE-2099-0001":{"description":"synthetic parser fixture","releases":{"bookworm":{"status":"resolved","fixed_version":"1:2.0-2","urgency":"high"}}}}}`), 0600)
 	s := inventory.Snapshot{OS: map[string]string{"ID": "debian", "VERSION_ID": "12"}, Packages: []inventory.Package{{Name: "libfoo", Version: "1:2.0-2+b1", Source: "foo (1:2.0-2)", Architecture: "amd64"}}, Assets: []inventory.Asset{{ID: "a", RuntimePackages: []inventory.Package{{Name: "libfoo"}}, Processes: []inventory.Process{{RuntimeState: "stale"}}}}}
-	f, e := Debian(context.Background(), path, Source{}, s)
-	if e != nil || len(f) != 1 || f[0].Status != "unknown" || !f[0].RuntimeStale {
-		t.Fatal(f, e)
+	m, e := Debian(context.Background(), path, Source{}, s, nil)
+	if e != nil || len(m.Findings) != 1 || m.Findings[0].Status != "unknown" || !m.Findings[0].RuntimeStale {
+		t.Fatal(m, e)
 	}
 	s.Assets = nil
-	f, e = Debian(context.Background(), path, Source{}, s)
-	if e != nil || f[0].Status != "not_affected" {
-		t.Fatal(f, e)
+	m, e = Debian(context.Background(), path, Source{}, s, nil)
+	if e != nil || len(m.Findings) != 0 || m.Records != 1 {
+		t.Fatal(m, e)
+	}
+	if items, complete := m.Settled().Find("cve-2099-0001"); !complete || len(items) != 1 || items[0].Kind != SettledFixed || items[0].Source != "foo" || items[0].Version != "1:2.0-2" {
+		t.Fatal(items, complete)
 	}
 	s.Packages[0].Source = "foo (1:2.0-1)"
-	f, e = Debian(context.Background(), path, Source{}, s)
-	if e != nil || f[0].Status != "affected" {
-		t.Fatal(f, e)
+	m, e = Debian(context.Background(), path, Source{}, s, nil)
+	if e != nil || len(m.Findings) != 1 || m.Findings[0].Status != "affected" || len(m.packages) != 0 {
+		t.Fatal(m, e)
 	}
 }
 func TestOSVExactVersionAndRescan(t *testing.T) {
@@ -190,12 +193,12 @@ func TestOfficialUbuntuFeed(t *testing.T) {
 		t.Skip("optional official-feed integration")
 	}
 	s := inventory.Snapshot{OS: map[string]string{"ID": "ubuntu", "VERSION_ID": "24.04"}, Packages: []inventory.Package{{Name: "php8.3-fpm", Version: "8.3.5-1", Architecture: "amd64"}}}
-	f, e := Ubuntu(context.Background(), feed, Source{Retrieved: time.Now()}, s)
+	m, e := Ubuntu(context.Background(), feed, Source{Retrieved: time.Now()}, s, nil)
 	if e != nil {
 		t.Fatal(e)
 	}
 	seen := false
-	for _, v := range f {
+	for _, v := range m.Findings {
 		if v.Vulnerability == "CVE-2024-2756" {
 			seen = true
 			if v.Status != "affected" {
@@ -206,19 +209,19 @@ func TestOfficialUbuntuFeed(t *testing.T) {
 	if !seen {
 		t.Fatal("official PHP record missing")
 	}
-	t.Log("official Ubuntu PHP records", len(f))
+	t.Log("official Ubuntu PHP records", m.Records)
 	s.Packages[0].Version = "8.3.6-0maysync1"
-	f, e = Ubuntu(context.Background(), feed, Source{}, s)
+	m, e = Ubuntu(context.Background(), feed, Source{}, s, m.Findings)
 	if e != nil {
 		t.Fatal(e)
 	}
-	for _, v := range f {
+	for _, v := range m.Findings {
 		if v.Vulnerability == "CVE-2024-2756" && v.Status != "not_affected" {
 			t.Fatal(v)
 		}
 	}
 	s.OS["VERSION_ID"] = "22.04"
-	if _, e = Ubuntu(context.Background(), feed, Source{}, s); e == nil {
+	if _, e = Ubuntu(context.Background(), feed, Source{}, s, nil); e == nil {
 		t.Fatal("wrong-release feed accepted")
 	}
 }
@@ -228,11 +231,11 @@ func TestOfficialDebianFeed(t *testing.T) {
 		t.Skip("optional official-feed integration")
 	}
 	s := inventory.Snapshot{OS: map[string]string{"ID": "debian", "VERSION_ID": "12"}, Packages: []inventory.Package{{Name: "php8.2-cli", Version: "8.2.0-1", Source: "php8.2", Architecture: "amd64"}}}
-	f, e := Debian(context.Background(), feed, Source{}, s)
-	if e != nil || len(f) < 10 {
-		t.Fatal(len(f), e)
+	m, e := Debian(context.Background(), feed, Source{}, s, nil)
+	if e != nil || m.Records < 10 {
+		t.Fatal(m, e)
 	}
-	b, _ := json.Marshal(map[string]any{"source": "official Debian tracker", "records": len(f)})
+	b, _ := json.Marshal(map[string]any{"source": "official Debian tracker", "records": m.Records})
 	t.Log(string(b))
 }
 

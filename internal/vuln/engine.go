@@ -313,31 +313,34 @@ func (e *Engine) Scan(ctx context.Context, s inventory.Snapshot, previous Snapsh
 		return interrupted()
 	}
 	distroReady := false
+	var distro *DistroMatch
 	if s.OS["ID"] == "alinux" {
 		distroReady = e.scanAlinux(ctx, s, o, &out, progress)
 	} else {
+		if id := s.OS["ID"]; id == "debian" || id == "ubuntu" {
+			out.Coverage = append(out.Coverage, uncheckedKernel(id))
+		}
 		id, raw, er := distroURL(s)
 		if er == nil {
 			path, src, err := e.source(ctx, id, raw, 128<<20, o.Online)
 			if err == nil {
-				var findings []Finding
 				err = workload.Checkpoint(ctx, "匹配发行版漏洞证据")
 				if err != nil {
 					src.State, src.Detail = "error", "资源等待或扫描被中断"
 				} else if s.OS["ID"] == "ubuntu" {
 					src.Published = ovalTimestamp(path)
-					findings, err = Ubuntu(ctx, path, src, s)
+					distro, err = Ubuntu(ctx, path, src, s, previous.Findings)
 				} else {
-					findings, err = Debian(ctx, path, src, s)
+					distro, err = Debian(ctx, path, src, s, previous.Findings)
 				}
 				workload.Release(ctx)
-				if err == nil {
+				if err == nil && distro != nil {
 					if !src.Published.IsZero() && time.Since(src.Published) > 7*24*time.Hour {
 						src.State = "stale"
 						src.Detail = "Canonical 情报生成时间已超过 7 天"
 					}
-					src.Records = len(findings)
-					out.Findings = append(out.Findings, findings...)
+					src.Records = distro.Records
+					out.Findings = append(out.Findings, distro.Findings...)
 					distroReady = src.State == "ready" || src.State == "imported"
 				} else {
 					if o.Online {
@@ -350,6 +353,7 @@ func (e *Engine) Scan(ctx context.Context, s inventory.Snapshot, previous Snapsh
 			out.Sources = append(out.Sources, src)
 			if src.State == "error" || src.State == "missing" {
 				out.Warnings = append(out.Warnings, "发行版情报不可用，本轮不能确认系统包安全")
+				out.Settled = retainSettled(previous.Settled)
 				for _, v := range previous.Findings {
 					if v.Path == "ubuntu" || v.Path == "debian" {
 						v.Status = "unknown"
@@ -598,6 +602,14 @@ func (e *Engine) Scan(ctx context.Context, s inventory.Snapshot, previous Snapsh
 		}
 		out.Warnings = append(out.Warnings, "离线模式：OSV 精确查询、新公告检索和 EPSS 暂停；只对导入的发行版情报匹配")
 	}
+	if distro != nil {
+		out.Findings = distro.settleFindings(out.Findings)
+		out.Settled = distro.Settled()
+		if stale := out.Settled.Summary(); stale != nil && stale.Stale > 0 {
+			out.Warnings = append(out.Warnings, fmt.Sprintf("%d 个软件包已经升级，但仍有进程在使用旧文件；请在维护窗口重启相关服务后复扫", stale.Stale))
+		}
+		previous.Findings = distro.unsettled(previous.Findings)
+	}
 	if err := finishContext(ctx, &out, previous, s); err != nil {
 		return interrupted()
 	}
@@ -634,6 +646,7 @@ func finishContext(ctx context.Context, out *Snapshot, previous Snapshot, s inve
 		return err
 	}
 	assessKernelRemovals(out, previous, s)
+	assessPackageRemovals(out, s)
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -653,18 +666,16 @@ func finishContext(ctx context.Context, out *Snapshot, previous Snapshot, s inve
 		}
 	}
 	now := time.Now().UTC()
-	old := map[string]Finding{}
-	for _, f := range previous.Findings {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		old[f.ID] = f
+	old := map[string]*Finding{}
+	for i := range previous.Findings {
+		old[previous.Findings[i].ID] = &previous.Findings[i]
 	}
 	asset := map[string]inventory.Asset{}
 	for _, a := range s.Assets {
 		asset[a.ID] = a
 	}
-	unique := map[string]Finding{}
+	unique := make(map[string]int, len(out.Findings))
+	kept := make([]Finding, 0, len(out.Findings))
 	for _, f := range out.Findings {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -701,8 +712,10 @@ func finishContext(ctx context.Context, out *Snapshot, previous Snapshot, s inve
 		if DistroPath(f.Path) {
 			weighted = f.DirectAssetIDs
 		}
+		exposed := false
 		for _, id := range weighted {
 			if a, ok := asset[id]; ok && a.BindScope == "all_interfaces" {
+				exposed = true
 				score += 10
 				break
 			}
@@ -713,11 +726,10 @@ func finishContext(ctx context.Context, out *Snapshot, previous Snapshot, s inve
 		if f.Status == "suspected" || f.ReasonCode == "advisory_conflict" || f.SourceConflictKind != "" {
 			score += 10
 		}
-		if f.Status == "not_affected" || f.Status == "removed" {
-			score = 0
-		}
-		f.Priority = min(score, 100)
-		if prior, ok := unique[f.ID]; ok {
+		f.Priority = workPriority(&f, score, exposed)
+		position, repeated := unique[f.ID]
+		if repeated {
+			prior := kept[position]
 			if statusRank(prior.Status) > statusRank(f.Status) {
 				prior, f = f, prior
 			}
@@ -754,12 +766,14 @@ func finishContext(ctx context.Context, out *Snapshot, previous Snapshot, s inve
 				}
 			}
 		}
-		unique[f.ID] = f
+		if repeated {
+			kept[position] = f
+			continue
+		}
+		unique[f.ID] = len(kept)
+		kept = append(kept, f)
 	}
-	out.Findings = []Finding{}
-	for _, f := range unique {
-		out.Findings = append(out.Findings, f)
-	}
+	out.Findings = kept
 	attachCoverage(out, s)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -799,5 +813,11 @@ func finishContext(ctx context.Context, out *Snapshot, previous Snapshot, s inve
 	}
 	out.Completed = now
 	out.Detail = fmt.Sprintf("已核对 %d 个系统包、%d 项精确依赖；保留 %d 条可追溯记录", out.Packages, out.Dependencies, len(out.Findings))
+	if settled := out.Settled.Summary(); settled != nil {
+		out.Detail += fmt.Sprintf("；另有 %d 个公告编号按软件包归并：%d 个的修复已包含在安装版本中，%d 个被发行版评为影响轻微", settled.Advisories, settled.Fixed, settled.Minor)
+		if settled.Headers > 0 {
+			out.Detail += fmt.Sprintf("，%d 个只涉及内核头文件", settled.Headers)
+		}
+	}
 	return ctx.Err()
 }

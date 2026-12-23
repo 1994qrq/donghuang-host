@@ -18,10 +18,13 @@ import {
   WarningCircleIcon,
   CircleNotchIcon,
   CaretDownIcon,
+  HourglassIcon,
 } from "@phosphor-icons/react";
 import { useResource } from "./api";
 import { AnalyzeButton } from "./chat";
 import { RuntimeEvidence } from "./runtimes";
+import { SettledPackages, SettledSearchNotice, type SettledMatch, type SettledSummary } from "./settled-packages";
+import type { WorkCounts } from "./types";
 import type { RuntimeComponent } from "./runtimes";
 import { VulnerabilityWork } from "./vulnerability-work";
 import type { WorkReview } from "./vulnerability-work";
@@ -168,6 +171,11 @@ type Response = {
   page: number;
   limit: number;
   counts: Record<string, number>;
+  work_counts?: WorkCounts;
+  work_classes?: Record<string, string>;
+  kernel_gap?: string;
+  settled_packages?: SettledSummary;
+  settled_match?: SettledMatch;
   reason_counts: Record<string, number>;
   state: string;
   detail: string;
@@ -478,7 +486,38 @@ const statuses: Record<string, string> = labelsForUI(() => ({
   not_affected: tr("版本不受影响", "Unaffected version"),
   removed: tr("已移除 · 非修复", "Removed · Not a fix"),
 }));
+// What the owner can do about a record. "Affected" alone cannot tell an upgrade
+// that is ready from a problem the distribution has not fixed for anyone yet.
+const workLabels: Record<keyof WorkCounts, string> = labelsForUI(() => ({
+  repair: tr("需要修复", "Fix needed"),
+  suspected: tr("疑似受影响", "Possibly affected"),
+  awaiting: tr("等待发行版修复", "Awaiting distribution fix"),
+  undetermined: tr("暂时无法判断", "Unknown"),
+  settled: tr("无需处理", "No action needed"),
+}));
+const isWork = (value: string): value is keyof WorkCounts => Object.hasOwn(workLabels, value);
+const workLists = ["pending", "archived", "version_excluded_runtime_pending"];
+// One select covers both a version verdict and a work list. Work classes carry
+// a prefix because "suspected" exists in both.
+function listFilter(value: string): { status: string; work: string } {
+  if (value.startsWith("work:")) return { status: "", work: value.slice(5) };
+  return workLists.includes(value) ? { status: "", work: value } : { status: value, work: "" };
+}
+function filterLabel(value: string) {
+  const { work } = listFilter(value);
+  return isWork(work) ? workLabels[work] : statuses[value];
+}
+function judgement(f: Finding, work?: string) {
+  if (f.reason_code === "fixed_on_disk") return tr("已装修复", "Fix installed");
+  if (f.reason_code === "distro_unimportant") return tr("影响轻微", "Minor impact");
+  if (f.reason_code === "package_removed") return tr("已卸载", "Uninstalled");
+  return work === "awaiting" ? workLabels.awaiting : statuses[f.status];
+}
 const reasons: Record<string, string> = labelsForUI(() => ({
+  fixed_on_disk: tr("已装修复 · 待核对进程", "Fix installed · Processes unverified"),
+  distro_unimportant: tr("发行版评为影响轻微", "Rated minor by the distribution"),
+  package_removed: tr("软件包已卸载", "Package uninstalled"),
+  package_content_origin_unverified: tr("软件包来源待核验", "Package origin unverified"),
   distro_pending: tr("发行版待修复", "Awaiting distribution fix"),
   distro_unfixed: tr("暂无修复计划 / 支持结束", "No planned fix / End of support"),
   distro_triage: tr("发行版待确认", "Distribution status unconfirmed"),
@@ -544,6 +583,9 @@ function safeURL(raw: string) {
 export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
   const routeParams = () => new URLSearchParams(location.hash.split("?")[1] || "");
   const routeStatus = (params: URLSearchParams) => {
+    const work = params.get("work") || "";
+    if (isWork(work)) return `work:${work}`;
+    if (workLists.includes(work)) return work;
     const requested = params.get("status") || "";
     return Object.hasOwn(statuses, requested) ? requested : params.has("runtime") || params.get("kev") === "true" ? "" : "pending";
   };
@@ -584,7 +626,9 @@ export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
     const params = new URLSearchParams();
     if (runtimeID) params.set("runtime", runtimeID);
     if (only) params.set("kev", "true");
-    if (next) params.set("status", next);
+    const { status: verdict, work } = listFilter(next);
+    if (work) params.set("work", work);
+    if (verdict) params.set("status", verdict);
     history.replaceState(null, "", `#vulnerabilities${params.size ? "?"+params.toString() : ""}`);
   };
   useEffect(() => {
@@ -601,7 +645,7 @@ export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
   }, [q]);
   const result = useResource<Response>(
     api,
-    `/api/v1/vulnerabilities?${new URLSearchParams({ view:"list", q: query, kev:String(kevOnly), status: ["pending", "archived", "version_excluded_runtime_pending"].includes(status) ? "" : status, work: ["pending", "archived", "version_excluded_runtime_pending"].includes(status) ? status : "", reason, path, severity, runtime_id: runtimeID, page: String(page) })}`,
+    `/api/v1/vulnerabilities?${new URLSearchParams({ view:"list", q: query, kev:String(kevOnly), ...listFilter(status), reason, path, severity, runtime_id: runtimeID, page: String(page) })}`,
     revision,
   );
   const list = result.data;
@@ -681,59 +725,46 @@ export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
           {notice}
         </p>
       )}
-      <div className="metric-grid">
-        <button
-          className="metric vuln-metric"
-          onClick={() => {
-            setStatus("affected");
-            setReason("");
-            setPage(1);
-          }}
-        >
+      <div className="metric-grid five">
+        <button className="metric vuln-metric" onClick={() => filterKnown("work:repair", false)}>
           <div>
-            <span>{tr("需要修复", "Fix needed")}</span>
+            <span>{workLabels.repair}</span>
             <BugIcon />
           </div>
-          <strong>{hasScanEvidence(data?.completed_at) ? data?.counts.affected ?? "—" : "—"}</strong>
-          <small>{tr("版本判定受影响，仍需核实运行环境", "Version affected. Verify runtime.")}</small>
+          <strong>{hasScanEvidence(data?.completed_at) ? data?.work_counts?.repair ?? "—" : "—"}</strong>
+          <small>{tr("版本受影响，请按建议升级或重启", "Affected version. Upgrade or restart as advised.")}</small>
         </button>
-        <button
-          className="metric vuln-metric"
-          onClick={() => {
-            setStatus("suspected");
-            setReason("");
-            setPage(1);
-          }}
-        >
+        <button className="metric vuln-metric" onClick={() => filterKnown("work:suspected", false)}>
           <div>
-            <span>{tr("可能受影响", "Possibly affected")}</span>
+            <span>{workLabels.suspected}</span>
             <ShieldWarningIcon />
           </div>
-          <strong>{hasScanEvidence(data?.completed_at) ? data?.counts.suspected ?? "—" : "—"}</strong>
+          <strong>{hasScanEvidence(data?.completed_at) ? data?.work_counts?.suspected ?? "—" : "—"}</strong>
           <small>{tr("系统可能已经打过补丁，需要核对", "Check for backported patches")}</small>
         </button>
-        <button
-          className="metric vuln-metric"
-          onClick={() => {
-            setStatus("unknown");
-            setReason("");
-            setPage(1);
-          }}
-        >
+        <button className="metric vuln-metric" onClick={() => filterKnown("work:awaiting", false)}>
           <div>
-            <span>{tr("暂时无法判断", "Unknown")}</span>
+            <span>{workLabels.awaiting}</span>
+            <HourglassIcon />
+          </div>
+          <strong>{hasScanEvidence(data?.completed_at) ? data?.work_counts?.awaiting ?? "—" : "—"}</strong>
+          <small>{tr("已受影响，发行版还没有发布修复", "Affected. No distribution fix released yet.")}</small>
+        </button>
+        <button className="metric vuln-metric" onClick={() => filterKnown("work:undetermined", false)}>
+          <div>
+            <span>{workLabels.undetermined}</span>
             <SparkleIcon />
           </div>
-          <strong>{hasScanEvidence(data?.completed_at) ? data?.counts.unknown ?? "—" : "—"}</strong>
+          <strong>{hasScanEvidence(data?.completed_at) ? data?.work_counts?.undetermined ?? "—" : "—"}</strong>
           <small>{tr("信息还不够，等待补充", "Evidence pending")}</small>
         </button>
-        <button className="metric vuln-metric" onClick={() => filterKnown("affected", true)}>
+        <button className="metric vuln-metric" onClick={() => filterKnown("pending", true)}>
           <div>
             <span>{tr("在野利用目录 · KEV", "Known Exploited Vulnerabilities · KEV")}</span>
             <ShieldWarningIcon />
           </div>
           <strong>{hasScanEvidence(data?.completed_at) ? data?.counts.kev ?? "—" : "—"}</strong>
-          <small>{tr("含疑似与未知，排除已移除和不受影响。点击先看确定受影响的对象。", "Includes possible and unknown. Excludes removed and unaffected. Select for confirmed matches first.")}</small>
+          <small>{tr("其他环境已有利用记录，含疑似与无法判断", "Exploited elsewhere. Includes possible and unknown.")}</small>
         </button>
       </div>
       {!!data?.retests?.length && (
@@ -797,19 +828,21 @@ export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
           {!!data?.kernel_assessment_counts?.unassessed && <Pill level="medium">{data.kernel_assessment_counts.unassessed}{tr(" 条内核公告尚未判定", " kernel advisories unverified")}</Pill>}
           <button className="link-btn" onClick={() => { const panel = document.getElementById("scan-evidence") as HTMLDetailsElement | null; if (panel) { panel.open = true; panel.scrollIntoView({block:"start"}); } }}>{tr("查看本轮覆盖与情报来源", "View coverage and feeds")}</button>
         </div>
+        {data?.kernel_gap && <p className="help" role="status">{tr("运行内核未核对：正在运行的内核没有与安全公告比对，这份清单不包含内核漏洞。请按发行版公告更新内核并重启。", "Running kernel not checked against advisories. Kernel vulnerabilities are missing from this list. Follow distribution advisories, update the kernel and reboot.")}</p>}
+        <SettledPackages api={api} revision={revision} summary={data?.settled_packages} />
         {!!data?.target_coverage_counts?.total ? (
           <TargetCoverage api={api} version={version} revision={revision} counts={data.target_coverage_counts} reasons={data.target_review_counts} />
         ) : data?.target_coverage_counts ? <p className="help">{tr("本轮暂无可逐项核对的目标记录，请查看通用检查和情报来源。", "No individual target records yet. Check general coverage and sources.")}</p> : !!data?.coverage_counts?.total && <p className="help">{tr("共 ", "Total ")}{data.coverage_counts.total}{tr(" 条覆盖记录，包含通用检查。当前服务没有单独提供目标数量，请核对服务版本。", " coverage records including general checks. Service does not report a separate target count. Check version.")}</p>}
 
         {runtimeID && <div className="evidence-summary"><strong>{tr("当前列表限定为所选运行组件", "Filtered to selected runtime component")}</strong><p>{tr("完整实例与版本证据可在漏洞详情中查看。", "See vulnerability details for full instance and version evidence.")}</p><button className="btn subtle" onClick={() => { setRuntimeID(""); setPage(1); const p = routeParams(); p.delete("runtime"); history.replaceState(null, "", `#vulnerabilities${p.size ? "?" + p.toString() : ""}`); }}>{tr("取消组件筛选", "Clear component")}</button></div>}
         <div className="toolbar" aria-label={tr("在野利用筛选", "KEV filter")}>
-          <button className="btn subtle" aria-pressed={kevOnly && status === "affected"} onClick={()=>filterKnown("affected",true)}>{tr("KEV · 受影响", "KEV · Affected")}</button>
-          <button className="btn subtle" aria-pressed={kevOnly && status === "suspected"} onClick={()=>filterKnown("suspected",true)}>{tr("KEV · 疑似", "KEV · Possible")}</button>
-          <button className="btn subtle" aria-pressed={kevOnly && status === "unknown"} onClick={()=>filterKnown("unknown",true)}>{tr("KEV · 待核实", "KEV · Unverified")}</button>
+          {(["repair", "suspected", "awaiting", "undetermined"] as const).map((work) => (
+            <button key={work} className="btn subtle" aria-pressed={kevOnly && status === `work:${work}`} onClick={() => filterKnown(`work:${work}`, true)}>KEV · {workLabels[work]}</button>
+          ))}
           <button className="btn subtle" aria-pressed={kevOnly && !status} onClick={()=>filterKnown("",true)}>{tr("全部 KEV（含历史）", "All KEV incl. history")}</button>
           {kevOnly && <button className="link-btn" onClick={()=>filterKnown(runtimeID ? "" : "pending",false)}>{tr("取消 KEV 筛选", "Clear KEV filter")}</button>}
         </div>
-        {kevOnly && <p className="help" role="status">{tr("当前仅显示 KEV · ", "Showing KEV only · ")}{statuses[status] || (status ? tr("按工作状态筛选", "Filter by work status") : tr("含已移除和已排除对象", "Include removed and excluded"))}，{data && !result.error ? tr("{0} 个匹配对象", "{0} matching targets", data.total) : tr("数量待核实", "Count unknown")}{tr("。入选目录是其他环境已有利用记录，不能证明本机已遭入侵。", ". KEV indicates exploitation elsewhere. Local compromise is not established.")}</p>}
+        {kevOnly && <p className="help" role="status">{tr("当前仅显示 KEV · ", "Showing KEV only · ")}{filterLabel(status) || (status ? tr("按工作状态筛选", "Filter by work status") : tr("含已移除和已排除对象", "Include removed and excluded"))}，{data && !result.error ? tr("{0} 个匹配对象", "{0} matching targets", data.total) : tr("数量待核实", "Count unknown")}{tr("。入选目录是其他环境已有利用记录，不能证明本机已遭入侵。", ". KEV indicates exploitation elsewhere. Local compromise is not established.")}</p>}
         <div className="toolbar">
           <label className="search">
             <MagnifyingGlassIcon />
@@ -830,6 +863,9 @@ export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
             }}
           >
             <option value="pending">{tr("待处理工作（", "Pending work (")}{data?.counts.pending_work ?? "—"}）</option>
+            {(["repair", "suspected", "awaiting", "undetermined"] as const).map((work) => (
+              <option value={`work:${work}`} key={work}>{workLabels[work]}（{data?.work_counts?.[work] ?? "—"}）</option>
+            ))}
             <option value="archived">{tr("人工接管（", "Manually tracked (")}{data?.counts.manual_archived ?? "—"}）</option>
             <option value="version_excluded_runtime_pending">{tr("元数据版本已排除 · 运行待核验", "Metadata excluded · Runtime pending")}</option>
             <option value="actionable">{tr("全部风险线索（含接管）", "All signals incl. manual")}</option>
@@ -889,6 +925,7 @@ export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
             <option value="unknown">{tr("未定级", "Unrated")}</option>
           </select>
         </div>
+        <SettledSearchNotice value={data?.settled_match} />
         {data?.items.length ? (
           <div className="table-wrap">
             <table className="vuln-table">
@@ -942,7 +979,7 @@ export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
                                     : f.severity
                               }
                             >
-                              {statuses[f.status]}
+                              {judgement(f, data.work_classes?.[f.id])}
                             </Pill>
                             <Pill level={f.severity}>{severityText}</Pill>
                           </div>
@@ -1182,6 +1219,7 @@ export function VulnerabilityDrawer({
   const [tick, setTick] = useState(0);
   const { data, error } = useResource<{
     finding: Finding;
+    work_class?: string;
     evidence_read?: EvidenceRead;
     work_review?: WorkReview;
     asset_links: {
@@ -1241,7 +1279,7 @@ export function VulnerabilityDrawer({
         {f && (
           <>
             <div className="detail-title">
-              <Pill level={f.status==="removed"?"info":f.severity}>{statuses[f.status]}</Pill>
+              <Pill level={f.status==="removed"?"info":f.severity}>{judgement(f, data?.work_class)}</Pill>
               <h2>{f.vulnerability}</h2>
               {f.record_kind==="advisory"&&<p>{tr("这是一份未列出 CVE 的发行版安全公告，单独计数。", "Distribution advisory without a CVE. Counted separately.")}</p>}
               <p>{f.summary}</p>
@@ -1264,7 +1302,7 @@ export function VulnerabilityDrawer({
               {f.legacy_runtime && <p>{tr("旧契约原记录：", "Legacy record: ")}{statuses[f.legacy_runtime.status] || f.legacy_runtime.status} · {time(f.legacy_runtime.recorded_at)}。{f.legacy_runtime.reason}{tr("。该历史记录没有独立安装的完整身份，不能继承其他安装的新结论。", ". Incomplete installation identity prevents inheriting conclusions from other installations.")}</p>}
               {!!f.app_location_candidates?.length && <details><summary>{tr("同一根环境中的新安装位置候选", "Possible new paths under the same root")}</summary><p>{tr("这些关系只用于核对位置变更，不表示原安装已移除或修复。最多显示 16 个候选。", "Path review only. Removal or remediation unverified. Up to 16 candidates.")}</p>{f.app_location_candidates.map((candidate) => <div className="receipt" key={candidate.installation_id}><p className="mono wrap-anywhere">{candidate.path} · {candidate.version}</p>{candidate.environment_ids.map((environment) => <a key={environment} className="link-btn" href={`#assets?view=environments&id=${encodeURIComponent(environment)}`}>{tr("核对新位置的实际证据", "Check new location evidence")}<ArrowUpRightIcon size={15} /></a>)}</div>)}</details>}
               <p>
-                {f.status==="removed"?tr("这是明确版本对象的本地移除判断，未认证救援镜像或整机安全。", "Confirms local removal of a specific version only. Rescue images and host safety unverified."):f.runtime_stale
+                {f.reason_code==="package_removed"?tr("软件包已从本机卸载。容器、备份和手工复制的同名文件不在核对范围内。", "The package is no longer installed. Containers, backups and manually copied files were not checked."):f.status==="removed"?tr("这是明确版本对象的本地移除判断，未认证救援镜像或整机安全。", "Confirms local removal of a specific version only. Rescue images and host safety unverified."):f.runtime_stale
                   ? tr("关联进程仍可能使用升级前代码，需要重启并复扫确认。", "Linked processes may still use old code. Restart and rescan.")
                   : tr("这是版本与条件判断；当前记录本身不表示攻击已在本机发生。", "Version and condition assessment only. Local exploitation is unconfirmed.")}
               </p>
@@ -1308,7 +1346,7 @@ export function VulnerabilityDrawer({
               {f.app_installation_id&&<><div><dt>{tr("安装位置", "Install path")}</dt><dd className="mono wrap-anywhere">{f.app_installation_path}</dd></div><div><dt>{tr("元数据版本判断", "Metadata assessment")}</dt><dd>{f.disk_assessment==="not_affected"?tr("原公告范围已排除此元数据版本", "Advisory excludes metadata version"):f.disk_assessment==="affected"?tr("元数据版本命中公告", "Metadata version in range"):tr("仍需核验", "Verification needed")}</dd></div><div><dt>{tr("运行状态", "Runtime status")}</dt><dd>{f.runtime_assessment==="stale"?tr("旧关联实例尚未排除", "Old linked instances not ruled out"):tr("运行代码及搜索路径未完整核验", "Running code and search paths incomplete")}</dd></div><div><dt>{tr("所属应用环境", "App environment")}</dt><dd>{f.app_environment_ids?.map((environment)=><a key={environment} className="link-btn" href={`#assets?view=environments&id=${encodeURIComponent(environment)}`}>{tr("查看环境与元数据依据", "View environment evidence")}<ArrowUpRightIcon size={15}/></a>)}</dd></div></>}
               <div>
                 <dt>{tr("修复版本", "Fixed version")}</dt>
-                <dd>{f.fixed_version || tr("上游尚无可直接匹配版本", "No directly comparable upstream version")}</dd>
+                <dd>{f.fixed_version || (data?.work_class === "awaiting" ? tr("发行版尚未发布修复", "No distribution fix released yet") : tr("上游尚无可直接匹配版本", "No directly comparable upstream version"))}</dd>
               </div>
               <div>
                 <dt>{tr("在野利用", "Known exploitation")}</dt>
@@ -1507,8 +1545,8 @@ export function VulnerabilityDrawer({
                   <small>
                     {tr("发布 ", "Published ")}{time(r.published_at)}{tr(" · 更新 ", "· Updated ")}{time(r.updated_at)}{tr(" · 检索 ", "· Retrieved ")}{time(r.retrieved_at)}
                   </small>
-                  <p className="source-excerpt">{r.excerpt}</p>
-                  <code>SHA256 {r.sha256}</code>
+                  {r.excerpt && <p className="source-excerpt">{r.excerpt}</p>}
+                  {r.sha256 && <code>SHA256 {r.sha256}</code>}
                 </details>
               ))}
             </section>

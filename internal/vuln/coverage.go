@@ -6,6 +6,14 @@ import (
 	"strings"
 )
 
+// KernelUnsupported marks a distribution whose running kernel is not compared
+// with any advisory. The packages on disk say nothing about the kernel in use.
+const KernelUnsupported = "kernel_unsupported"
+
+func uncheckedKernel(distribution string) Coverage {
+	return Coverage{Kind: "kernel", Path: distribution, Component: "运行内核", State: "unchecked", ReasonCode: KernelUnsupported, Detail: "正在运行的内核没有与安全公告比对，本清单不包含内核漏洞；请按发行版公告更新内核并重启"}
+}
+
 // MemberKey identifies a matching subject, not its installed version. Distro
 // IDs already include package architecture; upstream runtime IDs include version.
 func MemberKey(f Finding) string {
@@ -110,19 +118,27 @@ func BindPreviousTargets(previous Snapshot, s inventory.Snapshot) Snapshot {
 }
 
 func guardRunningInstances(out *Snapshot, previous Snapshot, s inventory.Snapshot) {
-	old := map[string][]Finding{}
+	evidence := newScanEvidence(s)
+	old := map[string][]*Finding{}
 	observed := map[string]map[string]string{}
-	for _, f := range out.Findings {
-		key := MemberKey(f)
+	for i := range out.Findings {
+		f := &out.Findings[i]
+		observations := evidence.runtimeObservations(f)
+		if len(observations) == 0 {
+			continue
+		}
+		key := MemberKey(*f)
 		if observed[key] == nil {
 			observed[key] = map[string]string{}
 		}
-		for _, observation := range runtimeObservations(s, f) {
+		for _, observation := range observations {
 			observed[key][runtimeObservationKey(observation)] = observation.Version
 		}
 	}
-	for _, f := range previous.Findings {
-		old[MemberKey(f)] = append(old[MemberKey(f)], f)
+	for i := range previous.Findings {
+		f := &previous.Findings[i]
+		key := MemberKey(*f)
+		old[key] = append(old[key], f)
 	}
 	live := map[string]bool{}
 	liveness := map[string]bool{}
@@ -135,7 +151,7 @@ func guardRunningInstances(out *Snapshot, previous Snapshot, s inventory.Snapsho
 	for i := range out.Findings {
 		f := &out.Findings[i]
 		pending := []RuntimeObservation{}
-		currentTargets := findingTargetKeys(s, *f)
+		currentTargets := evidence.targetKeys(f)
 		for _, before := range old[MemberKey(*f)] {
 			if f.Path == "upstream_runtime" {
 				related := before.ID == f.ID
@@ -298,27 +314,32 @@ func runtimeObservations(s inventory.Snapshot, f Finding) []RuntimeObservation {
 }
 
 func retainMissing(out *Snapshot, previous Snapshot, s inventory.Snapshot) {
-	present := map[string][]Finding{}
+	// Targets are read before the loop below extends a finding with targets
+	// that were not observed.
+	evidence := newScanEvidence(s)
+	present := map[string][]string{}
 	byID := map[string][]int{}
-	for i, f := range out.Findings {
-		present[MemberKey(f)] = append(present[MemberKey(f)], f)
+	for i := range out.Findings {
+		f := &out.Findings[i]
+		key := MemberKey(*f)
+		if keys, seen := present[key]; seen {
+			present[key] = append(keys, evidence.targetKeys(f)...)
+		} else {
+			present[key] = shared(evidence.targetKeys(f))
+		}
 		byID[f.ID] = append(byID[f.ID], i)
 	}
 	for _, f := range previous.Findings {
-		if f.Status == "not_affected" {
+		if f.Status == "not_affected" || settledReason(&f) {
 			continue
 		}
 		if absorbComponentUnknown(out, f) {
 			continue
 		}
-		matches := present[MemberKey(f)]
-		covered := len(matches) > 0 && !f.RuntimeScopeUnknown
+		keys, matched := present[MemberKey(f)]
+		covered := matched && !f.RuntimeScopeUnknown
 		if len(f.RuntimeComponentIDs) > 0 && (f.RuntimeHostKey == "" || f.RuntimeHostKey != s.RuntimeHostKey) {
 			covered = false
-		}
-		keys := []string{}
-		for _, current := range matches {
-			keys = append(keys, findingTargetKeys(s, current)...)
 		}
 		for _, wanted := range f.RuntimeTargetKeys {
 			covered = covered && containsString(keys, wanted)
@@ -366,6 +387,8 @@ func retainMissing(out *Snapshot, previous Snapshot, s inventory.Snapshot) {
 	}
 }
 
+const diskOnlyGap = "只核对了磁盘包，尚未完整核验是否运行或保留旧映射；不能作为修复证明"
+
 // attachCoverage runs after same-ID copies are merged, so a healthy copy cannot
 // certify a second instance with incomplete or stale evidence.
 func attachCoverage(out *Snapshot, s inventory.Snapshot) {
@@ -388,6 +411,7 @@ func attachCoverage(out *Snapshot, s inventory.Snapshot) {
 	for _, a := range s.Assets {
 		assets[a.ID] = a
 	}
+	evidence := newScanEvidence(s)
 	receipts := map[string]Coverage{}
 	for i := range out.Findings {
 		f := &out.Findings[i]
@@ -402,7 +426,7 @@ func attachCoverage(out *Snapshot, s inventory.Snapshot) {
 				f.RuntimeScopeUnknown = true
 			}
 			if currentRuntimeEvidence(*f, s) {
-				f.RuntimeObservations = runtimeObservations(s, *f)
+				f.RuntimeObservations = evidence.runtimeObservations(f)
 				for _, row := range f.RuntimeObservations {
 					f.RuntimeProcesses = appendUnique(f.RuntimeProcesses, row.Process)
 				}
@@ -422,15 +446,15 @@ func attachCoverage(out *Snapshot, s inventory.Snapshot) {
 			f.RuntimeProcesses = processIdentities(s, f.AssetIDs)
 		}
 		if f.ReasonCode != "evidence_missing" && f.ReasonCode != "feed_unavailable" {
-			f.RuntimeObservations = runtimeObservations(s, *f)
+			f.RuntimeObservations = evidence.runtimeObservations(f)
 		}
 		if f.Status == "removed" && f.LastRemoval != nil {
-			c := kernelRemovalCoverage(*f)
+			c := removalCoverage(*f)
 			receipts[c.ID] = c
 			f.CoverageIDs = []string{c.ID}
 			continue
 		}
-		c := Coverage{Path: f.Path, Ecosystem: f.Ecosystem, Component: f.Component, Version: f.Installed, AssetIDs: append([]string{}, f.AssetIDs...), CollectedAt: s.CollectedAt, TargetKeys: findingTargetKeys(s, *f), State: "checked", Detail: "本轮已核对目标、安装版本、关联运行态与匹配来源", Records: 1}
+		c := Coverage{Path: f.Path, Ecosystem: f.Ecosystem, Component: f.Component, Version: f.Installed, AssetIDs: append([]string{}, f.AssetIDs...), CollectedAt: s.CollectedAt, TargetKeys: evidence.targetKeys(f), State: "checked", Detail: "本轮已核对目标、安装版本、关联运行态与匹配来源", Records: 1}
 		c.Architecture = f.Architecture
 		c.RuntimeProofVersion = 3
 		missing := []string{}
@@ -466,9 +490,9 @@ func attachCoverage(out *Snapshot, s inventory.Snapshot) {
 				c.ReasonCode = "installation_unverified"
 			}
 			if len(c.TargetKeys) == 0 {
-				fail("只核对了磁盘包，尚未完整核验是否运行或保留旧映射；不能作为修复证明")
+				fail(diskOnlyGap)
 			}
-			c.RuntimeProofID = inventory.PackageRuntimeProof(s, f.Component, f.Architecture)
+			c.RuntimeProofID = evidence.runtimeProof(f.Component, f.Architecture)
 			if s.ProcessSweep != nil {
 				c.ProcessObservedStart = s.ProcessSweep.StartedAt
 				c.ProcessObservedEnd = s.ProcessSweep.EndedAt
@@ -592,8 +616,15 @@ func attachCoverage(out *Snapshot, s inventory.Snapshot) {
 		if len(c.EvidenceIDs) == 0 || f.Installed == "" {
 			fail("缺少安装版本依据")
 		}
+		// The installed version has the fix and no process maps an older copy.
+		// Only a service to retest is missing, so there is nothing to repair and
+		// still no repair receipt.
+		fixedOnDisk := f.Status == "not_affected" && DistroPath(f.Path) && c.RuntimeProofID != "" && len(missing) == 1 && missing[0] == diskOnlyGap
 		if len(missing) > 0 {
 			c.State, c.Detail = "unchecked", strings.Join(missing, "；")
+		}
+		if fixedOnDisk {
+			c.Detail = "安装版本与全进程文件映射已核对；没有监听服务可供复测，不作为修复证明"
 		}
 		sort.Strings(c.SourceHashes)
 		sort.Strings(c.AssetIDs)
@@ -606,7 +637,10 @@ func attachCoverage(out *Snapshot, s inventory.Snapshot) {
 		}
 		receipts[c.ID] = c
 		f.CoverageIDs = []string{c.ID}
-		if f.Status == "not_affected" && c.State != "checked" {
+		if fixedOnDisk {
+			f.Status, f.ReasonCode, f.Reason = "unknown", "fixed_on_disk", "安装的版本已包含该修复，本轮核对全部进程也没有发现旧文件仍在使用；没有监听服务可供复测，因此不出具修复证明"
+			f.Priority, f.Command, f.Remediation = 0, "", "无需升级；按周期复扫即可"
+		} else if f.Status == "not_affected" && c.State != "checked" {
 			f.Status, f.ReasonCode, f.Reason = "unknown", "coverage_incomplete", "不能确认修复："+c.Detail
 			f.Priority = max(10, map[string]int{"critical": 50, "high": 40, "medium": 25, "low": 10}[f.Severity])
 		}

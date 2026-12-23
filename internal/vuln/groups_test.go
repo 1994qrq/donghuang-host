@@ -24,7 +24,7 @@ func TestSourceGroupingPreservesBinaryFactsAndDirectExposure(t *testing.T) {
 		if g.Component == "python3.12" && (len(g.Packages) != 2 || len(g.MemberIDs) != 2 || g.Status != "unknown" || len(g.DirectAssetIDs) != 1 || g.NextAction == "") {
 			t.Fatal(g)
 		}
-		if g.Component == "pam" && (len(g.DirectAssetIDs) != 0 || len(g.IndirectAssetIDs) != 2 || g.Priority != 40) {
+		if g.Component == "pam" && (len(g.DirectAssetIDs) != 0 || len(g.IndirectAssetIDs) != 2 || g.Priority != 40-awaitingDiscount) {
 			t.Fatal("indirect library inflated exposure", g)
 		}
 	}
