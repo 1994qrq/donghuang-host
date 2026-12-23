@@ -18,7 +18,7 @@ Run `bash deploy/linux/bootstrap.sh --doctor` from the checkout, or `bash bootst
 | --- | --- |
 | System | Linux with systemd as PID 1, running manager version 235+, readable procfs and journal, and permission to manage nftables on the host |
 | Distribution | Ubuntu 22.04+, Debian 12+, and selected modern RPM distributions are recognized. Recognition is not a live acceptance result. |
-| Architecture | Build targets `amd64` and `arm64`. CPU count, kernel features and permissions can affect process telemetry. Test unverified combinations in isolation. |
+| Architecture | Build targets `amd64` and `arm64`. CPU count, kernel features and permissions can affect process telemetry. Debian 12 refuses kernel tracepoints by default (`kernel.perf_event_paranoid=3`), so the agent follows the kernel process connector instead: scripts appear as their interpreter, and processes that end at once are only counted. Test unverified combinations in isolation. |
 | Tools | Bash, Python 3.10+, systemd tools, nftables, account management and standard system utilities. Optional audit coverage needs auditctl, kernel auditing and journal audit reception. |
 | Outside scope | CentOS/RHEL 6 or 7, Alpine/OpenRC and ordinary containers without host privileges and systemd. A different package manager will not fix an incompatible init system. |
 

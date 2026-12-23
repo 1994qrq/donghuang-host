@@ -18,7 +18,7 @@
 |---|---|
 | 系统 | Linux，systemd 为 PID 1，运行中的管理器版本至少 235；需可读 procfs、journal 以及执行 nftables 的主机权限 |
 | 发行版 | Ubuntu 22.04 起、Debian 12 起；安装器也识别部分现代 RPM 系。识别不等于完成本版本实机验证 |
-| 架构 | amd64、arm64 可构建。CPU、内核配置和权限会影响进程跟踪。没有安装验收的组合请先在隔离机测试 |
+| 架构 | amd64、arm64 可构建。CPU、内核配置和权限会影响进程跟踪。Debian 12 默认拒绝内核跟踪点（`kernel.perf_event_paranoid=3`），此时改用内核进程事件连接器：脚本显示为它的解释器，瞬间结束的进程只计数。没有安装验收的组合请先在隔离机测试 |
 | 依赖 | Bash、Python 3.10+、systemd 工具、nftables、用户管理和常规系统工具。审计增强还依赖 auditctl、内核审计和 journal 审计接收 |
 | 不适用 | CentOS/RHEL 6、7，Alpine/OpenRC，未提供主机权限和 systemd 的容器。安装新的包管理器不能解决 init 版本问题 |
 
