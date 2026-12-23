@@ -31,6 +31,13 @@ func stableReferences(values []Reference) []Reference {
 	return refs
 }
 
+// The digest covers the whole feed, which changes for reasons that have nothing
+// to do with the quoted record. Rows carried from round to round would otherwise
+// collect the same passage once for every edition of the feed.
+func sameQuote(a, b Reference) bool {
+	return a.URL == b.URL && a.Title == b.Title && a.RecordKey == b.RecordKey && a.Excerpt == b.Excerpt
+}
+
 func observationPresence(at time.Time) time.Time {
 	if at.IsZero() {
 		return at

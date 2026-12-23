@@ -16,7 +16,7 @@ func (e *Engine) prune() {
 		count               int
 		bytes               int64
 		age                 time.Duration
-	}{{e.Dir, "ai-", ".json", 16384, 128 << 20, 0}, {e.Fetcher.Dir, "", ".feed", 256, 512 << 20, 7 * 24 * time.Hour}, {filepath.Join(e.Fetcher.Dir, "ubuntu-status"), "", ".feed", 16384, 128 << 20, 0}, {filepath.Join(e.Fetcher.Dir, "ubuntu-status"), "", ".attempt.json", 16384, 4 << 20, 7 * 24 * time.Hour}} {
+	}{{e.Dir, "ai-", ".json", 16384, 128 << 20, 0}, {e.Fetcher.Dir, "", ".feed", 256, 512 << 20, 7 * 24 * time.Hour}, {filepath.Join(e.Fetcher.Dir, osvAdvisoryDir), "", ".feed", 4096, 64 << 20, 0}, {filepath.Join(e.Fetcher.Dir, "ubuntu-status"), "", ".feed", 16384, 128 << 20, 0}, {filepath.Join(e.Fetcher.Dir, "ubuntu-status"), "", ".attempt.json", 16384, 4 << 20, 7 * 24 * time.Hour}} {
 		entries, err := os.ReadDir(group.dir)
 		if err != nil {
 			continue

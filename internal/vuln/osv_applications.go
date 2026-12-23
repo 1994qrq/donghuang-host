@@ -3,7 +3,10 @@ package vuln
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/url"
+	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -66,12 +69,65 @@ func appQueryKey(d inventory.AppDependency) string {
 	return d.Ecosystem + "\x00" + d.NormalizedName + "\x00" + d.Version
 }
 
+const (
+	osvAdvisoryDir      = "osv-advisories"
+	osvAdvisoryBytes    = 2 << 20
+	osvAdvisoryRequests = 256
+)
+
+// The batch query answers in microseconds, the advisory itself in nanoseconds.
+func osvModified(raw string) time.Time {
+	at, err := time.Parse(time.RFC3339Nano, raw)
+	if err != nil {
+		return time.Time{}
+	}
+	return at.UTC().Truncate(time.Microsecond)
+}
+
+// A finding keeps the receipt of its latest version query only. Each round
+// makes a new one, and a row whose advisory cannot be read carries its
+// references from round to round.
+func withLatestReceipt(refs []Reference, receipt Reference) []Reference {
+	out := make([]Reference, 0, len(refs)+1)
+	for _, ref := range refs {
+		if ref.URL != receipt.URL {
+			out = append(out, ref)
+		}
+	}
+	return append(out, receipt)
+}
+
+// Rows written before that rule hold one receipt for every round since they
+// appeared. Rows that are carried over unchanged need the same treatment.
+func latestOSVReceipts(rows []Finding) []Finding {
+	out := slices.Clone(rows)
+	for i := range out {
+		if out[i].Path != "osv" {
+			continue
+		}
+		count, last := 0, Reference{}
+		for _, ref := range out[i].References {
+			if ref.URL == osvQueryURL {
+				count++
+				if count == 1 || !ref.Retrieved.Before(last.Retrieved) {
+					last = ref
+				}
+			}
+		}
+		if count > 1 {
+			out[i].References = withLatestReceipt(out[i].References, last)
+		}
+	}
+	return out
+}
+
 // One remote query per version; conclusions, history and old-process obligations
 // are split back to actual installation identities before any result is emitted.
 func (f *Fetcher) OSVApplications(ctx context.Context, s inventory.Snapshot, previous []Finding) ([]Finding, []Source, []Coverage, int, []string) {
 	if ctx.Err() != nil {
 		return nil, nil, nil, 0, []string{"OSV应用复核已中断；未发布新的结论"}
 	}
+	previous = latestOSVReceipts(previous)
 	subjects := applicationSubjects(s)
 	findings, sources, coverage, warnings := []Finding{}, []Source{}, []Coverage{}, []string{}
 	byQuery := map[string][]appSubject{}
@@ -121,34 +177,65 @@ func (f *Fetcher) OSVApplications(ctx context.Context, s inventory.Snapshot, pre
 		valid  bool
 	}
 	details := map[string]detailResult{}
-	freshDetails, historicalDetails := 0, 0
+	modified := map[string]time.Time{}
+	advisories := &Fetcher{Dir: filepath.Join(f.Dir, osvAdvisoryDir), Client: f.Client, parent: f.owner()}
+	freshRequests, historicalRequests := 0, 0
+	parse := func(file string, ad *osvRecord, id string) bool {
+		b, err := workload.ReadFile(ctx, file, osvAdvisoryBytes)
+		// The existing bounded catalog decoder also validates arbitrary JSON
+		// object keys; reuse its duplicate/depth/token checks for OSV records.
+		_, strictErr := decodeNodeCatalog(b)
+		return err == nil && strictErr == nil && json.Unmarshal(b, ad) == nil && ad.ID == id && len(ad.Affected) > 0 && len(ad.Affected) <= 256
+	}
+	// The budget limits requests, not advisories: a stored copy that is still
+	// current costs nothing. Counting those too spent the whole budget on the
+	// same first 256 every round, and nothing behind them was ever read.
 	getDetail := func(id string, fresh bool) detailResult {
 		if d, ok := details[id]; ok {
 			return d
 		}
-		if fresh && freshDetails >= 256 || !fresh && historicalDetails >= 256 {
-			warnings = appendUnique(warnings, "公告详情达到本轮分配预算；为本轮命中和历史复核分别保留256项，未复核部分保持未知")
-			return detailResult{source: Source{State: "partial", Detail: "OSV公告详情达到本类256项预算（本轮总预算512项）"}}
-		}
-		if fresh {
-			freshDetails++
-		} else {
-			historicalDetails++
-		}
 		raw := "https://api.osv.dev/v1/vulns/" + url.PathEscape(id)
-		file, source, err := f.Get(ctx, "osv-detail", raw, 2<<20, 6*time.Hour)
+		if want := modified[id]; fresh && !want.IsZero() {
+			// The version query has just named this advisory's last change.
+			if file, meta, ok, err := advisories.verifiedCache(ctx, raw, osvAdvisoryBytes); err == nil && ok {
+				d := detailResult{source: meta.Source}
+				if parse(file, &d.ad, id) && osvModified(d.ad.Modified).Equal(want) {
+					d.valid = true
+					d.source.ID, d.source.State, d.source.Detail, d.source.Checked = "osv-detail", "ready", "", f.now()
+					details[id] = d
+					sources = append(sources, d.source)
+					return d
+				}
+			}
+		}
+		// Copies of advisories that no longer match are rechecked once a day, so
+		// that more of them than one round may request still all get their turn.
+		requests, ttl := &historicalRequests, 24*time.Hour
+		if fresh {
+			requests, ttl = &freshRequests, 6*time.Hour
+			if !modified[id].IsZero() {
+				ttl = 0
+			}
+		}
+		file, source, err := advisories.getBound(ctx, "osv-detail", raw, osvAdvisoryBytes, ttl, "", func() bool {
+			if *requests >= osvAdvisoryRequests {
+				return false
+			}
+			*requests++
+			return true
+		})
+		if errors.Is(err, errFeedQuota) {
+			warnings = appendUnique(warnings, "公告详情达到本轮请求预算；为本轮命中和历史复核分别保留256项，未复核部分保持未知，下一轮继续")
+			return detailResult{source: Source{State: "partial", Detail: "OSV公告详情达到本类256项请求预算（本轮总预算512项），下一轮继续"}}
+		}
 		d := detailResult{source: source}
 		if err == nil && source.State == "ready" {
-			b, e := workload.ReadFile(ctx, file, 2<<20)
-			// The existing bounded catalog decoder also validates arbitrary JSON
-			// object keys; reuse its duplicate/depth/token checks for OSV records.
-			_, strictErr := decodeNodeCatalog(b)
-			if e == nil && strictErr == nil && json.Unmarshal(b, &d.ad) == nil && d.ad.ID == id && len(d.ad.Affected) > 0 && len(d.ad.Affected) <= 256 {
+			if parse(file, &d.ad, id) {
 				d.valid = true
 			} else {
 				d.source.State = "error"
 				d.source.Detail = "OSV 公告结构未通过校验"
-				f.invalidate(raw)
+				advisories.invalidate(raw)
 			}
 		}
 		details[id] = d
@@ -180,7 +267,7 @@ func (f *Fetcher) OSVApplications(ctx context.Context, s inventory.Snapshot, pre
 			var result struct {
 				Results []osvResult `json:"results"`
 			}
-			source, err := f.PostJSON(ctx, "https://api.osv.dev/v1/querybatch", map[string]any{"queries": queries}, &result)
+			source, err := f.PostJSON(ctx, osvQueryURL, map[string]any{"queries": queries}, &result)
 			querySource = source
 			if err != nil || len(result.Results) != len(batch) || source.State != "ready" {
 				source.State = "error"
@@ -200,6 +287,9 @@ func (f *Fetcher) OSVApplications(ctx context.Context, s inventory.Snapshot, pre
 						continue
 					}
 					ids[i][v.ID] = true
+					if at := osvModified(v.Modified); at.After(modified[v.ID]) {
+						modified[v.ID] = at
+					}
 				}
 				queries[i].PageToken = r.Next
 				finished[i] = r.Next == ""
@@ -308,7 +398,7 @@ func (f *Fetcher) OSVApplications(ctx context.Context, s inventory.Snapshot, pre
 							row.ReasonCode, row.Reason = "app_collection_incomplete", "安装位置采集不完整，不能用部分元数据确认排除"
 						}
 					}
-					row.References = append(row.References, Reference{URL: querySource.URL, SHA256: querySource.SHA256, Retrieved: querySource.Retrieved, Excerpt: "精确版本查询：" + d.Ecosystem + "/" + d.NormalizedName + "@" + d.Version})
+					row.References = withLatestReceipt(row.References, Reference{URL: querySource.URL, SHA256: querySource.SHA256, Retrieved: querySource.Retrieved, Excerpt: "精确版本查询：" + d.Ecosystem + "/" + d.NormalizedName + "@" + d.Version})
 					findings = append(findings, row)
 				}
 			}

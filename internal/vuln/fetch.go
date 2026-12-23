@@ -22,10 +22,12 @@ import (
 	"time"
 )
 
+const osvQueryURL = "https://api.osv.dev/v1/querybatch"
+
 func (f *Fetcher) PostJSON(ctx context.Context, raw string, payload, out any) (Source, error) {
 	now := f.now()
 	src := Source{ID: "osv-query", URL: raw, State: "error", Retrieved: now, Checked: now}
-	if raw != "https://api.osv.dev/v1/querybatch" {
+	if raw != osvQueryURL {
 		return src, errors.New("POST source rejected")
 	}
 	b, e := json.Marshal(payload)
@@ -177,6 +179,23 @@ func (f *Fetcher) Get(ctx context.Context, id, raw string, max int64, ttl time.D
 	return f.getBound(ctx, id, raw, max, ttl, "", nil)
 }
 
+// The stored copy of a feed, if its bytes still match the recorded digest.
+func (f *Fetcher) verifiedCache(ctx context.Context, raw string, max int64) (string, cacheMeta, bool, error) {
+	path := filepath.Join(f.Dir, identity(raw)+".feed")
+	var meta cacheMeta
+	b, _ := os.ReadFile(path + ".json")
+	_ = json.Unmarshal(b, &meta)
+	valid := meta.Source.URL == raw && meta.Source.SHA256 != ""
+	if st, e := os.Stat(path); e != nil || !st.Mode().IsRegular() || st.Size() > max {
+		valid = false
+	}
+	if valid {
+		sum, err := fileHashContext(ctx, path)
+		valid = err == nil && sum == meta.Source.SHA256
+	}
+	return path, meta, valid, ctx.Err()
+}
+
 func (f *Fetcher) getBound(ctx context.Context, id, raw string, max int64, ttl time.Duration, binding string, admit func() bool) (string, Source, error) {
 	now := f.now()
 	src := Source{ID: id, URL: raw, State: "error", Checked: now}
@@ -190,21 +209,9 @@ func (f *Fetcher) getBound(ctx context.Context, id, raw string, max int64, ttl t
 	if err := os.MkdirAll(f.Dir, 0700); err != nil {
 		return "", src, err
 	}
-	key := identity(raw)
-	path := filepath.Join(f.Dir, key+".feed")
+	path, meta, valid, err := f.verifiedCache(ctx, raw, max)
 	metaPath := path + ".json"
-	var meta cacheMeta
-	b, _ := os.ReadFile(metaPath)
-	_ = json.Unmarshal(b, &meta)
-	valid := meta.Source.URL == raw && meta.Source.SHA256 != ""
-	if st, e := os.Stat(path); e != nil || !st.Mode().IsRegular() || st.Size() > max {
-		valid = false
-	}
-	if valid {
-		sum, err := fileHashContext(ctx, path)
-		valid = err == nil && sum == meta.Source.SHA256
-	}
-	if err := ctx.Err(); err != nil {
+	if err != nil {
 		src.Detail = err.Error()
 		return "", src, err
 	}

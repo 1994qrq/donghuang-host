@@ -70,7 +70,7 @@ func mergeMissingRuntimeMember(current *Finding, old Finding, previous Snapshot,
 	for _, ref := range old.References {
 		found := false
 		for _, have := range current.References {
-			found = found || have.URL == ref.URL && have.SHA256 == ref.SHA256 && have.Excerpt == ref.Excerpt
+			found = found || sameQuote(have, ref)
 		}
 		if !found {
 			current.References = append(current.References, ref)

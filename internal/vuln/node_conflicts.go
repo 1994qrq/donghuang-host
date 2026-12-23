@@ -48,7 +48,7 @@ func preserveNodeSourceConflicts(current, nvd []Finding, coverage []Coverage, pr
 				for _, ref := range old.References {
 					found := false
 					for _, have := range f.References {
-						found = found || have.URL == ref.URL && have.SHA256 == ref.SHA256 && have.Excerpt == ref.Excerpt && have.RecordKey == ref.RecordKey
+						found = found || sameQuote(have, ref)
 					}
 					if !found {
 						f.References = append(append([]Reference{}, f.References...), ref)
