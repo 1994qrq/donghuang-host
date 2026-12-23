@@ -13,7 +13,7 @@ type Resources = {
   model_daily_budget?: {state:string;detail:string;reset_at:string;budget:{daily_limit:number;emergency_limit:number;used:number;emergency_used:number}};
   journald?: {state:string;available:boolean;gb_per_day?:number;bytes_per_second?:number;window_seconds?:number;detail?:string;sampled_at:string};
   budget: {
-    mode: string; reason: string; background_workers: number; inventory_interval_seconds: number;
+    mode: string; reason: string; small_host?: boolean; background_workers: number; inventory_interval_seconds: number;
     paused_since?: string; last_inventory_at?: string; resume_condition: string;
 	    sample: { at: string; known: boolean; effective_cpus: number; host_available_bytes: number; memory_limit_bytes: number; memory_used_bytes: number; memory_headroom_bytes: number; detail: string };
     jobs: { name: string; phase: string; state: string; since: string }[];
@@ -33,7 +33,7 @@ type Resources = {
     evidence_retention?: {event_limit:number;alert_limit:number;policy:string};
   };
 };
-const modes: Record<string,string> = labelsForUI(() => ({normal:tr("后台调度正常", "Scheduler normal"),limited:tr("后台扫描已限速", "Background scans throttled"),paused:tr("后台扫描等待资源", "Waiting for resources"),unknown:tr("资源状态待核验", "Resource status unverified")}));
+const modes: Record<string,string> = labelsForUI(() => ({normal:tr("后台调度正常", "Scheduler normal"),limited:tr("后台扫描已限速", "Background scans throttled"),small:tr("小规格主机 · 逐项扫描", "Small host · One scan at a time"),paused:tr("后台扫描等待资源", "Waiting for resources"),unknown:tr("资源状态待核验", "Resource status unverified")}));
 const states: Record<string,string> = labelsForUI(() => ({queued:tr("排队中", "Queued"),paused:tr("等待内存恢复", "Waiting for memory"),running:tr("执行中", "Executing"),waiting:tr("等待外部响应", "Waiting for external response")}));
 const snapshotLabels = labelsForUI(() => ({
   failed: tr("总览刷新失败", "Overview refresh failed"),
@@ -56,7 +56,7 @@ export function ResourceStatus({ api, snapshotAt, state, children }: {
   const result=useResource<Resources>(api,"/api/v1/resources",tick,5000);
   const b=result.data?.budget;
   const outdated=!b || !!result.error || !Number.isFinite(Date.parse(b.sample.at)) || Math.abs(Date.now()-Date.parse(b.sample.at))>20000;
-  const mode=outdated?"unknown":b.mode;
+  const mode=outdated?"unknown":b.small_host?"small":b.mode;
   const disk = result.error ? undefined : result.data?.disk?.sample;
   const lowSpace = disk?.known && (disk.available_bytes - disk.reserved_bytes < 2_000_000_000 || disk.free_inodes === 0);
   const ledger = result.data?.persistence?.ledger;
@@ -66,7 +66,7 @@ export function ResourceStatus({ api, snapshotAt, state, children }: {
   const snapshotWarning = capacityWarning(snapshot);
   const writeWarning = ownWriteWarning(result.data?.persistence?.own_writes);
   return <details className="resource-budget" aria-label={tr("扫描与快照详情", "Scan and snapshot details")} data-snapshot-state={state}>
-    <summary><span className={`state ${mode==="normal"?"ok":"warn"}`}><i/>{modes[mode] || modes.unknown}</span>
+    <summary><span className={`state ${mode==="normal"||mode==="small"?"ok":"warn"}`}><i/>{modes[mode] || modes.unknown}</span>
       <span className="budget-snapshot" aria-label={tr("总览读取状态", "Overview status")}>
         {snapshotAt && <><span>{tr("最近快照 ", "Latest snapshot")}<time dateTime={snapshotAt}>{time(snapshotAt)}</time></span><span aria-hidden="true">·</span></>}
         <span className="snapshot-state" role="status">{snapshotLabels[state]}</span>

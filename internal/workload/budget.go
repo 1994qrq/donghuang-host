@@ -41,6 +41,7 @@ type View struct {
 	Sample           Sample    `json:"sample"`
 	Mode             string    `json:"mode"`
 	Reason           string    `json:"reason"`
+	SmallHost        bool      `json:"small_host"`
 	Workers          int       `json:"background_workers"`
 	InventorySeconds int       `json:"inventory_interval_seconds"`
 	Jobs             []Job     `json:"jobs"`
@@ -51,6 +52,7 @@ type Budget struct {
 	mu                         sync.Mutex
 	sample                     Sample
 	mode, reason               string
+	small                      bool
 	good                       int
 	slots, active              int
 	sequence                   uint64
@@ -130,15 +132,21 @@ func (b *Budget) Update(s Sample) {
 	if s.CPUs >= 4 && s.MemoryLimit >= 768*MiB && s.Headroom >= 256*MiB && s.HostAvailable >= 512*MiB {
 		b.slots = 2
 	}
-	if s.CPUs < 2 || s.MemoryLimit < 768*MiB || s.HostAvailable < max(192*MiB, s.HostTotal/10) || s.Headroom < 96*MiB || s.CPUKnown && (s.CPUPercent > 90 || s.IOWaitPercent > 20) {
-		b.mode, b.reason = "limited", "当前机器内存预算较紧，扫描串行并降低频率"
-		b.slots = 1
-		b.good = 0
-		if s.CPUs < 2 {
-			b.reason = "服务可用 CPU 预算较小，后台扫描串行并降低频率"
-		}
-		if s.CPUKnown && (s.CPUPercent > 90 || s.IOWaitPercent > 20) {
+	// The size of a machine is a setting, not a condition it recovers from: a
+	// console that warned about it would warn for as long as the machine exists.
+	busy := s.CPUKnown && (s.CPUPercent > 90 || s.IOWaitPercent > 20)
+	short := s.HostAvailable < max(192*MiB, s.HostTotal/10) || s.Headroom < 96*MiB
+	small := s.CPUs < 2 || s.MemoryLimit < 768*MiB
+	b.small = small && !busy && !short
+	if small || busy || short {
+		b.mode, b.slots, b.good = "limited", 1, 0
+		switch {
+		case busy:
 			b.reason = "主机 CPU 或磁盘等待压力较高，后台扫描主动降速"
+		case short:
+			b.reason = "主机或服务的可用内存偏低，后台扫描一次只做一项并降低频率"
+		default:
+			b.reason = "按这台机器的 CPU 与内存规格，后台扫描一次只做一项；这是固定安排，不是故障"
 		}
 	} else {
 		if b.mode == "limited" {
@@ -154,17 +162,17 @@ func (b *Budget) Update(s Sample) {
 func (b *Budget) Snapshot() View {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	v := View{Sample: b.sample, Mode: b.mode, Reason: b.reason, Workers: b.slots, InventorySeconds: 300, Jobs: []Job{}}
+	v := View{Sample: b.sample, Mode: b.mode, Reason: b.reason, Workers: b.slots, InventorySeconds: 300, SmallHost: b.mode == "limited" && b.small, Jobs: []Job{}}
 	v.PausedSince, v.LastInventory, v.Resume = b.pausedSince, b.lastInventory, "主机可用内存超过128 MiB、服务余量超过48 MiB，连续3次采样满足后恢复"
 	if b.mode == "paused" && !b.servicePause && !b.sample.Known {
 		v.Resume = "主机可用内存连续3次超过128 MiB后恢复保守单任务；服务限额仍标为待核验"
 	}
-	if b.mode != "normal" {
-		v.InventorySeconds = 180
+	if b.mode == "paused" || b.mode == "limited" && !b.small {
+		v.InventorySeconds = 600
 	}
 	if b.sample.At.IsZero() || time.Since(b.sample.At) > 20*time.Second {
 		v.Mode, v.Reason, v.Workers = "unknown", "资源采样已过期，等待重新核验", 1
-		v.InventorySeconds = 180
+		v.SmallHost = false
 	}
 	for _, t := range b.tasks {
 		v.Jobs = append(v.Jobs, t.job)

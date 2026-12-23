@@ -84,8 +84,8 @@ func TestBudgetRespectsCapacityAndReleasesForNetwork(t *testing.T) {
 	if err := Checkpoint(d, "scan"); err != nil {
 		t.Fatal(err)
 	}
-	if b.Snapshot().InventorySeconds != 180 {
-		t.Fatal("small host full-speed polling")
+	if v := b.Snapshot(); v.InventorySeconds < 300 {
+		t.Fatal("a constrained host is polled faster than a healthy one", v)
 	}
 }
 func TestUnknownAndStaleVisible(t *testing.T) {
@@ -162,8 +162,8 @@ func TestCPUPressureLowersConcurrency(t *testing.T) {
 	s.total = 200
 	s.idle = 51
 	b.Update(s)
-	if b.Snapshot().Mode != "limited" || b.Snapshot().Workers != 1 {
-		t.Fatal("busy host did not slow background work")
+	if v := b.Snapshot(); v.Mode != "limited" || v.Workers != 1 || v.InventorySeconds != 600 || v.SmallHost {
+		t.Fatal("busy host did not slow background work", v)
 	}
 	for i := 0; i < 3; i++ {
 		s.total += 100
@@ -180,7 +180,7 @@ func TestSmallCPUQuotaIsConservativeEvenWithAmpleMemory(t *testing.T) {
 	s.CPUs = 0.5
 	b.Update(s)
 	v := b.Snapshot()
-	if v.Mode != "limited" || v.Workers != 1 || v.InventorySeconds != 180 {
+	if v.Mode != "limited" || v.Workers != 1 || v.InventorySeconds != 300 || !v.SmallHost {
 		t.Fatal(v)
 	}
 }
