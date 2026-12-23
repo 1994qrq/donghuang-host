@@ -225,6 +225,29 @@ func TestWebCheckpointBackwardClockFlushesEveryPendingPath(t *testing.T) {
 	}
 }
 
+// The journal saves while the access logs are still being read, so the save
+// carries a later time than the read. Treating that as a clock correction made
+// the web sensor save the whole state again on every such pass.
+func TestWebCheckpointNotDueAfterAnotherSensorJustSaved(t *testing.T) {
+	a, root, name, now := checkpointWebAgent(t)
+	writes := a.persistence.writes.Load()
+	for i := 1; i <= 5; i++ {
+		read := now.Add(time.Duration(i) * time.Second)
+		appendCheckpointLog(t, name, checkpointAccess(read, "/health", 200))
+		a.lastCursorPersist = read.Add(300 * time.Millisecond)
+		a.readWebLogsAt(context.Background(), root, read)
+	}
+	if n := a.persistence.writes.Load() - writes; n != 0 {
+		t.Fatalf("%d extra saves", n)
+	}
+	if err := a.FlushCursor(now.Add(time.Minute), false); err != nil {
+		t.Fatal(err)
+	}
+	if checkpointRequests(a.state) != 5 {
+		t.Fatal("the deferred requests were lost")
+	}
+}
+
 func TestWebCheckpointKeepsPendingJournalAndBehavior(t *testing.T) {
 	a, root, name, now := checkpointWebAgent(t)
 	line := journalLine(1, now, "DH-PROBE IN=eth0 SRC=203.0.113.4 DST=192.0.2.2 PROTO=TCP SPT=12345 DPT=80", map[string]string{"_TRANSPORT": "kernel"})

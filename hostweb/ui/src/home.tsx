@@ -51,6 +51,7 @@ const plainKind: Record<string, string> = labelsForUI(() => ({
   persistence_removed: tr("一个开机自动启动的东西被删掉了", "Startup item removed"),
   web_shell: tr("网站服务启动了命令解释器，需核实用途", "A web service launched a shell. Verify its purpose."),
   web_script_write: tr("网站脚本或权限发生变化，需核对发布记录", "Web script or permission changed. Check deployment records."),
+  web_script_rewrite: tr("网站程序在反复改写同一类脚本，多见于页面缓存", "A web application keeps rewriting similar scripts, as page caches do."),
   web_egress: tr("网站服务发起了外连，需核对业务依赖", "Outbound connection from a web service. Check expected dependencies."),
   exposure_widened: tr("有服务扩大了监听范围", "A service widened its listening scope"),
   exposure_new: tr("发现新的非回环监听，公网可达性待核对", "New non-loopback listener. Public reachability unverified."),

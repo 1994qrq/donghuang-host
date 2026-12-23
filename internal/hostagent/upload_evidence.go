@@ -12,7 +12,7 @@ var uploadAuditID = regexp.MustCompile(`^[0-9a-f]{32}:[0-9.:-]{1,48}$`)
 // Server transaction metadata and an independently observed kernel write must
 // agree. Combined logs and client-supplied filenames are insufficient.
 func uploadLink(u, w Event) bool {
-	if u.Kind != "upload_request_evidence" || w.Kind != "web_script_write" || w.Sensor != "auditd" || w.AuditID == "" || w.Category != "" || u.UploadRef == "" || u.UploadPID <= 1 || u.UploadPID != w.PID || u.UploadPath != w.Path || !isSiteScript(w.Path) || len(u.AssetIDs) != 1 || !stringIn(w.AssetIDs, u.AssetIDs[0]) {
+	if u.Kind != "upload_request_evidence" || repeatKind(w.Kind) != "web_script_write" || w.Sensor != "auditd" || w.AuditID == "" || w.Category != "" || u.UploadRef == "" || u.UploadPID <= 1 || u.UploadPID != w.PID || u.UploadPath != w.Path || !isSiteScript(w.Path) || len(u.AssetIDs) != 1 || !stringIn(w.AssetIDs, u.AssetIDs[0]) {
 		return false
 	}
 	return u.UploadAuditID == w.AuditID && !u.UploadStart.IsZero() && !u.Time.Before(u.UploadStart) && u.Time.Sub(u.UploadStart) <= 2*time.Minute && !w.Time.Before(u.UploadStart) && !w.Time.After(u.Time)
@@ -22,7 +22,8 @@ func (a *Agent) correlateUploadLocked(state *State, event Event, now time.Time) 
 	if now.Sub(event.Time) > 5*time.Minute || event.Time.After(now.Add(time.Minute)) {
 		return
 	}
-	if event.Kind != "web_script_write" && event.Kind != "upload_request_evidence" {
+	written := repeatKind(event.Kind) == "web_script_write"
+	if !written && event.Kind != "upload_request_evidence" {
 		return
 	}
 	pairs := state.Events[max(0, len(state.Events)-512):]
@@ -30,7 +31,7 @@ func (a *Agent) correlateUploadLocked(state *State, event Event, now time.Time) 
 	matches := 0
 	for _, other := range pairs {
 		u, w := event, other
-		if event.Kind == "web_script_write" {
+		if written {
 			u, w = other, event
 		}
 		if uploadLink(u, w) {

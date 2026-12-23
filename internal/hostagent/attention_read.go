@@ -365,6 +365,8 @@ func attentionTitle(kind string) (string, string) {
 		return kind, "Web 进程派生 Shell"
 	case "web_script_write":
 		return kind, "Web 目录新增脚本"
+	case siteRewriteKind:
+		return kind, "网站程序在反复改写同一类脚本"
 	case "ssh_success_after_failures", "ssh_success_after_spray":
 		return kind, "多次失败后出现 SSH 登录成功"
 	case "ssh_spray":

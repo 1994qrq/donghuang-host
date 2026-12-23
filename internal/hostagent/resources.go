@@ -17,6 +17,7 @@ import (
 type persistenceMetrics struct {
 	hostFailures                                                  atomic.Uint64
 	journald                                                      journalIO
+	ownWrites                                                     ownWriteHistory
 	deltaFiles                                                    storage.WriteMetrics
 	deltaRecords, deltaCompactions, deltaTailIgnored              atomic.Uint64
 	deltaEvents, deltaReplayed                                    atomic.Uint64
@@ -63,8 +64,14 @@ func (a *Agent) bulkCheckpointInterval() time.Duration {
 
 // Persisted timestamps have no monotonic component. A wall-clock correction
 // must flush a pending batch rather than postpone it until the old time returns.
+//
+// A small step back is not a correction. Collectors note the time before they
+// read or wait for the transaction lock, so whatever another one saved in the
+// meantime looks newer than now, and that very save made the next one
+// unnecessary. Such a gap delays the checkpoint by at most its own length.
 func evidenceCheckpointDue(now, last time.Time, interval time.Duration) bool {
-	return last.IsZero() || now.Before(last) || now.Sub(last) >= interval
+	gap := now.Sub(last)
+	return last.IsZero() || gap >= interval || -gap >= min(interval, time.Minute)
 }
 
 func (a *Agent) MonitorResources(ctx context.Context, root string) {
@@ -78,7 +85,29 @@ func (a *Agent) MonitorResources(ctx context.Context, root string) {
 			job.cancel()
 		}
 	}()
+	go a.watchOwnWrites(ctx)
 	a.budget.Monitor(ctx, root)
+}
+
+// persistenceFiles counts what the agent published to each of its own files.
+func (a *Agent) persistenceFiles() map[string]map[string]uint64 {
+	p := &a.persistence
+	files := map[string]map[string]uint64{
+		"host_state":       {"writes": p.writes.Load(), "persisted_bytes": p.persistedBytes.Load(), "failures": p.hostFailures.Load()},
+		"inventory":        p.inventory.Snapshot(),
+		"conversations":    p.conversations.Snapshot(),
+		"autonomy":         p.autonomyFiles.Snapshot(),
+		"autonomy_archive": p.archive.Snapshot(),
+		"other_config":     p.otherConfig.Snapshot(),
+		"host_delta":       p.deltaFiles.Snapshot(),
+		"autonomy_cursor":  p.autonomyCursor.Snapshot(),
+		"autonomy_delta":   p.autonomyDeltaFiles.Snapshot(),
+	}
+	if a.vulnEngine != nil {
+		files["vulnerabilities"] = a.vulnEngine.PersistenceStatus()
+		files["vulnerability_feeds"] = a.vulnEngine.FeedPersistenceStatus()
+	}
+	return files
 }
 func (a *Agent) resourceStatus() map[string]any {
 	space, err := storage.Inspect(filepath.Dir(a.path))
@@ -93,19 +122,14 @@ func (a *Agent) resourceStatus() map[string]any {
 	for i, name := range saveReasonNames {
 		persisted[name] = a.persistence.perReason[i].persisted.Load()
 	}
-	files := map[string]any{"host_state": map[string]uint64{"writes": a.persistence.writes.Load(), "persisted_bytes": a.persistence.persistedBytes.Load(), "failures": a.persistence.hostFailures.Load()}, "inventory": a.persistence.inventory.Snapshot(), "conversations": a.persistence.conversations.Snapshot(), "autonomy": a.persistence.autonomyFiles.Snapshot(), "autonomy_archive": a.persistence.archive.Snapshot(), "other_config": a.persistence.otherConfig.Snapshot()}
-	files["host_delta"] = a.persistence.deltaFiles.Snapshot()
-	files["autonomy_cursor"] = a.persistence.autonomyCursor.Snapshot()
-	files["autonomy_delta"] = a.persistence.autonomyDeltaFiles.Snapshot()
+	files := a.persistenceFiles()
 	var snapshotCapacity any
 	if a.vulnEngine != nil {
 		snapshotCapacity = a.vulnEngine.SnapshotCapacity()
-		files["vulnerabilities"] = a.vulnEngine.PersistenceStatus()
-		files["vulnerability_feeds"] = a.vulnEngine.FeedPersistenceStatus()
 	}
 	var payload uint64
 	for _, value := range files {
-		payload += value.(map[string]uint64)["persisted_bytes"]
+		payload += value["persisted_bytes"]
 	}
 	physical, known := processWriteBytes()
 	physical -= min(physical, a.persistence.procBaseline)
@@ -113,6 +137,7 @@ func (a *Agent) resourceStatus() map[string]any {
 	return map[string]any{"probe_sampling": a.probeSamplingView(), "model_daily_budget": a.modelBudgetStatus(time.Now()), "budget": a.budget.Snapshot(), "journald": a.journalResources(), "go_runtime": runtimeResourceMetrics(), "disk": disk, "persistence": map[string]any{
 		"files":                                    files,
 		"vulnerability_snapshot":                   snapshotCapacity,
+		"own_writes":                               a.ownWriteStatus(),
 		"autonomy_delta_pending_records":           a.persistence.autonomyDeltaRecords.Load(),
 		"autonomy_delta_full_fallbacks":            a.persistence.autonomyDeltaFallbacks.Load(),
 		"autonomy_delta_max_records":               maxAutonomyDeltaRecords,

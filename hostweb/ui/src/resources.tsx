@@ -6,6 +6,7 @@ import { API, useResource } from "./api";
 import { time } from "./components";
 import "./resources.css";
 import {CapacityDetails, capacityWarning, type SnapshotCapacity} from "./snapshot-capacity";
+import {OwnWriteDetails, ownWriteWarning, type OwnWrites} from "./own-writes";
 
 type Resources = {
   probe_sampling?: {available:boolean;at:string;detail:string;counters?:Record<string,number>};
@@ -19,6 +20,7 @@ type Resources = {
   };
   persistence: {
     vulnerability_snapshot?: SnapshotCapacity;
+    own_writes?: OwnWrites;
     delta_sensor_compressed_records?: number;
     journal_nonbulk_full_decisions_by_reason?: {record_over_32k?: number};
     files?: Record<string, { writes: number; persisted_bytes: number; failures: number }>;
@@ -62,6 +64,7 @@ export function ResourceStatus({ api, snapshotAt, state, children }: {
   const failed = files.filter(([, counters]) => counters.failures > 0);
   const snapshot = result.data?.persistence?.vulnerability_snapshot;
   const snapshotWarning = capacityWarning(snapshot);
+  const writeWarning = ownWriteWarning(result.data?.persistence?.own_writes);
   return <details className="resource-budget" aria-label={tr("扫描与快照详情", "Scan and snapshot details")} data-snapshot-state={state}>
     <summary><span className={`state ${mode==="normal"?"ok":"warn"}`}><i/>{modes[mode] || modes.unknown}</span>
       <span className="budget-snapshot" aria-label={tr("总览读取状态", "Overview status")}>
@@ -72,6 +75,7 @@ export function ResourceStatus({ api, snapshotAt, state, children }: {
       {lowSpace && <span className="budget-warning">{disk.free_inodes === 0 ? tr("文件节点已耗尽", "No free inodes") : tr("数据分区余量偏低 · 可用 {0}", "Low data space · {0} free", gib(disk.available_bytes))}</span>}
       {failed.length > 0 && <span className="budget-warning">{result.error ? tr("上次记录：", "Last record: ") : ""}{failed.length}{tr(" 个通道曾写入失败", " channels with write failures")}</span>}
       {!!snapshotWarning && <span className="budget-warning">{result.error ? tr("上次记录 · ", "Last record ·") : ""}{snapshotWarning}</span>}
+      {!!writeWarning && <span className="budget-warning">{result.error ? tr("上次记录 · ", "Last record ·") : ""}{writeWarning}</span>}
       <span className="budget-disclosure"><span className="when-closed">{tr("详情", "Details")}</span><span className="when-open">{tr("收起", "Collapse")}</span><CaretDownIcon aria-hidden="true" size={13}/></span>
     </summary>
     <div className="resource-budget-detail">
@@ -98,6 +102,7 @@ export function ResourceStatus({ api, snapshotAt, state, children }: {
       <section aria-label={tr("东皇钟写入", "Donghuang writes")}><h3>{tr("东皇钟写入 · 本次进程启动以来", "Donghuang writes · Since process start")}</h3>
         {typeof result.data?.persistence?.delta_sensor_compressed_records === "number" && <p>{tr("采集增量已压缩保存 ", "Compressed deltas: ")}{result.data.persistence.delta_sensor_compressed_records.toLocaleString()}{tr(" 次 · 单条超限转为完整保存 ", ". Full writes due to item size: ")}{result.data.persistence.journal_nonbulk_full_decisions_by_reason?.record_over_32k?.toLocaleString() ?? tr("待核实", "Unverified")}{tr(" 次。完整保存是为保留证据，是否写入成功请核对通道计数。", ". Full saves preserve evidence. Check channel counts for success.")}</p>}
         {result.error && <p role="status">{tr("读取失败，以下为上次记录。", "Read failed. Showing previous records.")}<button className="link-btn" onClick={result.retry}>{tr("重试", "Retry")}</button></p>}
+        <OwnWriteDetails value={result.data?.persistence?.own_writes}/>
         <p>{tr("主进程物理写入 ", "Main process disk writes")}{ledger?.process_io_available ? mib(ledger.process_write_bytes_since_agent_start) : tr("不可读", "Unreadable")}{tr(" · 已计量文件载荷 ", "· Metered file payload")}{ledger ? mib(ledger.attributed_payload_bytes) : tr("待核实", "Unverified")}</p>
         <small>{tr("两个口径有重叠，不要相加。主进程计数不含系统日志服务和独立助手。累计失败记录不表示当前仍失败，需核对最近回执。", "These overlap. Do not add them. Main process excludes logging services and helpers. Check recent receipts for ongoing errors.")}</small>
         {files.length > 0 ? <details open={failed.length > 0 || undefined}><summary>{tr("查看 ", "View")}{files.length}{tr(" 个文件通道", " file channels")}</summary>

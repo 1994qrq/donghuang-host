@@ -90,7 +90,7 @@ func TestBehaviorDeferralStillWritesRequiredEvidence(t *testing.T) {
 			case "due":
 				scanAt = now.Add(a.bulkCheckpointInterval())
 			case "clock_back":
-				scanAt = now.Add(-time.Second)
+				scanAt = now.Add(-a.bulkCheckpointInterval())
 			case "urgent":
 				a.urgentEvidence = true
 			case "baseline":

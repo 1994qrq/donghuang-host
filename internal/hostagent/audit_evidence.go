@@ -345,9 +345,8 @@ func (a *Agent) observeAuditRowLocked(row map[string]json.RawMessage, line []byt
 					}
 				}
 			}
-			a.addObservationLocked(state, ev, severity)
-			if kind == "web_script_write" {
-				a.correlateUploadLocked(state, ev, now)
+			if filed, kept := a.fileObservationLocked(state, ev, severity, now); kept && kind == "web_script_write" {
+				a.correlateUploadLocked(state, filed, now)
 			}
 		}
 		if r.Type == "exec" && r.Success {

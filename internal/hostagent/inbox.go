@@ -525,6 +525,10 @@ func (a *Agent) inboxProjectionContext(ctx context.Context, now time.Time, names
 				g.Advice = "不需要你做什么，点「知道了」归档即可。"
 			}
 			add("speed:"+alert.Kind, g, alert, alert.Summary)
+		case !compromised && alert.Kind == siteRewriteKind:
+			add("kind:"+alert.Kind, InboxGroup{Kind: alert.Kind, Risk: riskRoutine, Title: "网站程序在反复改写同一类脚本",
+				Explain: "同一个程序在不停地重写同一批脚本，或者成批生成名字相似的脚本。很多网站的页面缓存就是这样工作的。最初几次已经按「新的脚本文件」逐条提醒过，之后只计数并定期留样。东皇钟没有检查这些文件的内容。",
+				Advice:  "看一下文件所在目录：是网站自己的缓存目录，就点「是我们做的」。认不出这个目录，点「AI 解析」查清是哪个程序在写。"}, alert, p.text)
 		case dangerKinds[alert.Kind] || compromised:
 			c, ok := dangerCopy[alert.Kind]
 			if !ok {

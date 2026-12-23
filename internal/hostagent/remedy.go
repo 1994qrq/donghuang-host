@@ -455,7 +455,7 @@ func (a *Agent) evidenceRemediesLocked(c Conversation, z *aliaser, targets map[s
 				continue
 			}
 			p := strings.TrimSuffix(e.Path, " (deleted)")
-			switch e.Kind {
+			switch repeatKind(e.Kind) {
 			case "temporary_script", "suspicious_process", "web_script_write":
 				remedyFile(p, z, targets)
 			case "persistence_new", "persistence_changed", "audit_path":

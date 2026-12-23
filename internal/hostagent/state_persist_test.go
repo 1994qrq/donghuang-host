@@ -514,3 +514,51 @@ func TestStatePersistDefaultDirectorySync(t *testing.T) {
 		t.Fatalf("real Linux directory sync/close failed: sync=%v close=%v", syncErr, closeErr)
 	}
 }
+
+// gzip emits a few hundred bytes at a time. One save of a real host's state
+// made more than four thousand write calls.
+func TestCompressedStateUsesFewWritesAndReportsTheirErrors(t *testing.T) {
+	state := statePersistFixture()
+	for i := 0; i < 20000; i++ {
+		state.Events = append(state.Events, Event{ID: sensorID(fmt.Sprint(i)), Kind: "fixture", Hash: sensorID(fmt.Sprint("hash", i))})
+	}
+	for _, fault := range []string{"", "write", "short"} {
+		path := filepath.Join(t.TempDir(), "host-state.json")
+		fs := &statePersistFaults{t: t, fail: map[string]error{}, short: fault == "short"}
+		if fault == "write" {
+			fs.fail["write"] = errors.New("disk full")
+		}
+		ops := fs.ops()
+		ops.gzip = true
+		var metrics persistenceMetrics
+		err := persistHostStateFor(saveOther, path, state, &metrics, ops)
+		if fault != "" {
+			if _, statErr := os.Stat(path); err == nil || !os.IsNotExist(statErr) || metrics.writes.Load() != 0 {
+				t.Fatalf("%s: a partial state was published: %v %v", fault, err, statErr)
+			}
+			statePersistNoTemps(t, filepath.Dir(path))
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		writes := 0
+		for _, e := range fs.events {
+			if e == "write" {
+				writes++
+			}
+		}
+		info, err := os.Stat(path)
+		if err != nil || writes > int(info.Size()>>17)+2 {
+			t.Fatalf("%d writes for %d bytes: %v", writes, info.Size(), err)
+		}
+		if uint64(info.Size()) != metrics.persistedBytes.Load() {
+			t.Fatal("persisted byte count is wrong")
+		}
+		raw, err := storage.ReadStateJSON(path, maxHostStateBytes)
+		want, _ := json.Marshal(state)
+		if err != nil || !bytes.Equal(raw, want) {
+			t.Fatal("compressed state does not read back")
+		}
+	}
+}

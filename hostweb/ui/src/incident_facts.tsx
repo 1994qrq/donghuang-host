@@ -180,7 +180,8 @@ export function IncidentFacts({ data }: { data: Detail }) {
     <h3>{tr("缺少逐请求样本", "Per-request samples missing")}</h3>
     <p>{tr("现有记录不能还原触发请求的状态码和日志归属。请结合当时的站点访问日志和代理配置核对来源，不能仅凭汇总判断已入侵或已拦下请求。", "Cannot recover status or log origin. Verify access logs and proxy settings. Aggregates alone cannot establish compromise or blocking.")}</p>
   </section>;
-  if (data.alert.kind === "web_script_write" || data.alert.kind === "ssh_forward") {
+  if (["web_script_write", "web_script_rewrite", "ssh_forward"].includes(data.alert.kind)) {
+    const counted = data.alert.kind === "web_script_rewrite";
     const isForward = data.alert.kind === "ssh_forward";
     const evidence = data.evidence.filter(event => event.kind === data.alert.kind);
     const sample = evidence.at(-1);
@@ -188,10 +189,11 @@ export function IncidentFacts({ data }: { data: Detail }) {
     return <section className="evidence-summary" aria-label={tr("处置前核验", "Before taking action")}>
       <h3>{isForward ? tr("核对转发会话", "Verify forwarding session") : tr("核对脚本变更", "Review script changes")}</h3>
       {sample ? <div className="receipt">
-        <strong>{isForward ? tr("采集时的监听记录", "Listener at collection") : tr("{0} 条变更 · {1} 个已记录路径", "{0} changes · {1} recorded paths", evidence.length, distinctPaths)}</strong>
+        <strong>{isForward ? tr("采集时的监听记录", "Listener at collection") : counted ? tr("共 {0} 次写入，留存 {1} 条样本", "{0} writes, {1} samples kept", data.alert.count || evidence.length, evidence.length) : tr("{0} 条变更 · {1} 个已记录路径", "{0} changes · {1} recorded paths", evidence.length, distinctPaths)}</strong>
         <p>{time(sample.time)} · PID {sample.pid ?? tr("未知", "Unknown")} · UID {sample.uid ?? tr("未知", "Unknown")}</p>
         <p className="mono">{isForward ? sample.detail : sample.path}</p>
         <small>{tr("这是事件发生时的记录，进程号和文件内容之后可能已经变化。", "At event time. Process IDs and file contents may have changed.")}</small>
+        {counted && <small>{tr("没有检查这些文件的内容。", "The contents of these files were not checked.")}</small>}
       </div> : <p>{tr("当前缺少原始记录，不能仅据告警确定责任进程。", "Missing raw records. Responsible process unknown.")}</p>}
       <p>{isForward ? tr("对照登录记录、工单和转发用途。仅监听本机也需要授权；进程 UID 不能证明登录方式。", "Check logins, work orders and forwarding purpose. Local-only listeners still require authorisation. UID cannot prove login method.") : tr("对照发布记录、预期生成目录和进程链，再核实是否有请求和后续执行证据。脚本变化不等于后门，也不能只凭临时目录判为正常。", "Check release history, expected directories, process chain and subsequent requests or executions. Neither a change nor a temporary location establishes intent.")}</p>
     </section>;

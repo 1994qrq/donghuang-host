@@ -94,6 +94,7 @@ export const kindNames: Record<string, string> = labelsForUI(() => ({
   web_shell: tr("网站程序启动了命令行", "Shell launched by web application"),
   assistant_check: tr("AI 巡检验证时触发", "Triggered during AI verification"),
   web_script_write: tr("网站脚本或权限发生变化", "Web script or permission changed"),
+  web_script_rewrite: tr("网站程序反复改写同类脚本", "Web application keeps rewriting similar scripts"),
   web_error_hint: tr("错误日志线索（不能认定来源）", "Error log clue (source unverified)"),
   web_recon: tr("多次网站请求需要核对", "Review repeated web requests"),
   web_honeypot: tr("访问了诱饵路径", "Decoy path visited"),

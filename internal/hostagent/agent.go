@@ -249,6 +249,7 @@ type Agent struct {
 	pendingCursor     string
 	pendingState      *State
 	urgentEvidence    bool
+	repeats           *repeatObservations
 	journalLagSeconds int64
 	seenProcesses     map[string]time.Time
 	streams           int
@@ -546,6 +547,9 @@ func (a *Agent) FlushCursor(now time.Time, force bool) error {
 // corresponding write completes. On failure all later writes stop, so another
 // sensor cannot persist a cursor past evidence that was lost.
 func (a *Agent) commitEvidenceFor(reason saveReason, state State, now time.Time) error {
+	if a.repeats != nil {
+		a.repeats.applyCounted(&state, now)
+	}
 	numberEvents(&state)
 	if err := a.persistFor(reason, state); err != nil {
 		a.mu.Lock()
@@ -567,6 +571,9 @@ func (a *Agent) commitEvidenceFor(reason saveReason, state State, now time.Time)
 	a.pendingState = nil
 	a.lastCursorPersist = now.UTC()
 	a.urgentEvidence = false
+	if a.repeats != nil {
+		clear(a.repeats.counted)
+	}
 	a.mu.Unlock()
 	return nil
 }

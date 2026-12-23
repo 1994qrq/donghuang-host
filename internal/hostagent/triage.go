@@ -19,7 +19,7 @@ const eventTrimTarget = maxHostEvents * 95 / 100
 const alertTrimTarget = maxHostAlerts * 95 / 100
 
 func bulkEvent(e Event) bool {
-	return e.Category == "maintenance" || e.Kind == "audit_exec" || e.Kind == "audit_user_cmd" || e.Kind == "network_probe" || e.Kind == "web_access" || e.Kind == "audit_path"
+	return e.Category == "maintenance" || e.Kind == "audit_exec" || e.Kind == "audit_user_cmd" || e.Kind == "network_probe" || e.Kind == "web_access" || e.Kind == "audit_path" || e.Kind == "audit_record" || e.Kind == siteRewriteKind
 }
 
 func openReview(state *State, id string) bool {

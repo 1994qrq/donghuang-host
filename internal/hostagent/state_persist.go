@@ -1,6 +1,7 @@
 package hostagent
 
 import (
+	"bufio"
 	"donghuang/internal/storage"
 	"encoding/json"
 	"errors"
@@ -112,7 +113,12 @@ func (w *statePersistWriter) Write(p []byte) (int, error) {
 	out := &stateByteWriter{Writer: f}
 	var n int
 	if w.ops.gzip {
-		err = storage.WriteStateGzip(out, payload)
+		// gzip hands over a few hundred bytes at a time: thousands of system
+		// calls for one state.
+		buffered := bufio.NewWriterSize(out, 256<<10)
+		if err = storage.WriteStateGzip(buffered, payload); err == nil {
+			err = buffered.Flush()
+		}
 		n = len(payload)
 	} else {
 		n, err = out.Write(payload)

@@ -78,7 +78,10 @@ func TestLargeSnapshotOrdinaryCheckpointIsThreeMinutes(t *testing.T) {
 	if a.bulkCheckpointInterval() != 3*time.Minute {
 		t.Fatal("large state still flushes every minute")
 	}
-	if evidenceCheckpointDue(time.Unix(100, 0), time.Unix(101, 0), 3*time.Minute) != true {
+	if !evidenceCheckpointDue(time.Unix(100, 0), time.Unix(161, 0), 3*time.Minute) || !evidenceCheckpointDue(time.Unix(100, 0), time.Unix(111, 0), 10*time.Second) {
 		t.Fatal("backward clock postponed checkpoint")
+	}
+	if evidenceCheckpointDue(time.Unix(100, 0), time.Unix(101, 0), 3*time.Minute) {
+		t.Fatal("a save one second ago made another one due")
 	}
 }
