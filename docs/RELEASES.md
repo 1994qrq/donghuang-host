@@ -10,7 +10,7 @@
 
 | Problem in earlier versions | Now |
 | --- | --- |
-| A site that rewrote one cache script every second caused a full state save each time and pushed older evidence out. | Repeats are counted on one alert and sampled at least every ten minutes. In the same ten-minute lab storm, disk writes fell from 309 MB to under 4 MB. A script with a different name still gets its own evidence. |
+| A site that rewrote one cache script every second caused a full state save each time and pushed older evidence out. | Repeats are counted on one alert and sampled at least every ten minutes. In the same ten-minute lab storm, disk writes fell from 309 MiB to 6.2 MiB for file names not seen before, and to 2.6 MiB once the pattern was known. A script with a different name still gets its own evidence. |
 | Audit rules were loaded, so auditing was shown as active. On Ubuntu 24.04 the journal does not receive audit records by default, so site script writes went unseen. | `doctor` and the console report delivery separately. `sudo donghuang enable-audit` opens reception after showing its effect. |
 | Some advisories from the OSV feed were never read, and query receipts grew with every scan. | Every advisory is read, with one receipt per finding. |
 | On Debian, fixed advisories filled the list. A host with 1,205 packages could not finish its scan. | Fixed advisories are grouped by package. The same host finishes in 23 seconds. Its default list went from 1,004 entries to 61, with 15 that need an upgrade or restart first. |
