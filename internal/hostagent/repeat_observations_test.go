@@ -530,3 +530,38 @@ func TestRepeatMemoryIsBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// One rename names two files. When the temporary one is only counted and the
+// final one is kept, the kept one still needs the record of their shared call.
+func TestKeptRepeatStillHasItsAuditRecord(t *testing.T) {
+	f := newAuditFeed(t)
+	for n := range 90 {
+		temporary := fmt.Sprintf("/srv/site/cache/2245023265ae4cf87d02c8b6ba991139.php.%013x.tmp.php", 0x6b2b960d65332+n)
+		f.write(feedPHP, temporary)
+		f.syscall("donghuang_web_write", "82", feedPHP)
+		f.process("PATH", map[string]string{"_AUDIT_FIELD_NAME": temporary})
+		f.process("PATH", map[string]string{"_AUDIT_FIELD_NAME": "/srv/site/cache/2245023265ae4cf87d02c8b6ba991139.php"})
+		f.process("PROCTITLE", nil)
+		f.wait(time.Minute)
+	}
+	f.a.mu.Lock()
+	defer f.a.mu.Unlock()
+	known := map[string]bool{}
+	for _, ev := range f.a.state.Events {
+		known[ev.ID] = true
+	}
+	for _, ev := range f.a.state.Events {
+		for _, id := range ev.CausalIDs {
+			if !known[id] {
+				t.Errorf("%s %s has lost its audit record", ev.Kind, ev.Path)
+			}
+		}
+	}
+	for _, alert := range f.a.state.Alerts {
+		for _, id := range alert.Evidence {
+			if !known[id] {
+				t.Errorf("alert %s refers to evidence that is gone", alert.Kind)
+			}
+		}
+	}
+}

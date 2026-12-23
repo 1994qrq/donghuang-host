@@ -59,6 +59,7 @@ type repeatObservations struct {
 	series  map[string]*writeSeries
 	budgets map[string]*urgentBudget
 	counted map[string]countedRepeats
+	aside   []Event // audit records taken back most recently
 }
 
 type repeatTarget struct {
@@ -391,6 +392,16 @@ func (a *Agent) fileObservationLocked(state *State, ev Event, severity string, n
 		}
 	}
 	before := a.urgentEvidence
+	if verdict != repeatCounted {
+		// Another file of the same call may have been counted a moment ago and
+		// have taken the record they share with it.
+		for _, record := range repeats.aside {
+			if stringIn(ev.CausalIDs, record.ID) && !has(state.Events, record.ID) {
+				record.Sequence = 0
+				a.addObservationLocked(state, record, "")
+			}
+		}
+	}
 	a.urgentEvidence = false
 	switch verdict {
 	case repeatListed:
@@ -398,7 +409,7 @@ func (a *Agent) fileObservationLocked(state *State, ev Event, severity string, n
 		repeats.count(ev, severity)
 	case repeatCounted:
 		repeats.count(ev, severity)
-		dropAuditRecord(state, ev.CausalIDs)
+		repeats.dropAuditRecord(state, ev.CausalIDs)
 	case repeatSampled:
 		if n := repeats.skippedBefore(ev); n > 0 {
 			ev.Detail += "；同类行为重复出现时只计数并定期留样，上一份样本之后另有 " + strconv.Itoa(n) + " 次"
@@ -415,12 +426,18 @@ func (a *Agent) fileObservationLocked(state *State, ev Event, severity string, n
 // dropAuditRecord takes back the system-call record behind an observation that
 // was only counted, unless something kept from the same call refers to it. At
 // thousands an hour these would push every other record out of the state.
-func dropAuditRecord(state *State, causes []string) {
+func (r *repeatObservations) dropAuditRecord(state *State, causes []string) {
 	recent := state.Events[max(0, len(state.Events)-64):]
 	for _, id := range causes {
 		if slices.ContainsFunc(recent, func(e Event) bool { return stringIn(e.CausalIDs, id) }) {
 			continue
 		}
-		state.Events = slices.DeleteFunc(state.Events, func(e Event) bool { return e.ID == id && e.Kind == "audit_record" })
+		state.Events = slices.DeleteFunc(state.Events, func(e Event) bool {
+			if e.ID != id || e.Kind != "audit_record" {
+				return false
+			}
+			r.aside = append(r.aside[max(0, len(r.aside)-7):], e)
+			return true
+		})
 	}
 }
