@@ -283,7 +283,7 @@ export function AuthorityActivationStatus({
       <strong>{labels[activation.state] || tr("授权状态待核对", "Check grant status")}</strong>
       <p>{activation.detail}</p>
       <small>
-        {tr("作业 ", "Job")}{activation.job_id} · {time(activation.updated_at)}
+        {tr("作业 ", "Job ")}{activation.job_id} · {time(activation.updated_at)}
       </small>
       {hostActivationPending(activation) && (
         <small>
@@ -328,7 +328,7 @@ export function HostCoveragePanel({
         </button>
       </div>
       <p>
-        {paused ? tr("自主调查已暂停。仅核对已受理作业的回执，恢复后重新发现调查目标。", "Autonomous investigation paused. Only accepted receipts are checked. Discovery resumes when reactivated.") : tr("新发现的调查目标自动纳入。", "New targets are included automatically.")}{tr("已抽查不代表完整覆盖，已检查不等于无风险。", "Sampling is partial. A completed check does not establish safety.")}
+        {paused ? tr("自主调查已暂停。仅核对已受理作业的回执，恢复后重新发现调查目标。", "Autonomous investigation paused. Only accepted receipts are checked. Discovery resumes when reactivated.") : tr("新发现的调查目标自动纳入。", "New targets are included automatically. ")}{tr("已抽查不代表完整覆盖，已检查不等于无风险。", " Sampling is partial. A completed check does not establish safety.")}
         {coverage?.updated_at && !coverage.updated_at.startsWith("0001") && tr(" 范围上次变化：{0}。", " Scope changed at {0}.", time(coverage.updated_at))}
       </p>
       {coverage ? (
@@ -362,7 +362,7 @@ export function HostCoveragePanel({
           )}
           {coverage.detail && <p>{coverage.detail}</p>}
           <small>
-            {tr("更新于 ", "Updated ")}{time(coverage.updated_at)}{tr(" · 资产代次", "· Inventory revision ")}{" "}
+            {tr("更新于 ", "Updated ")}{time(coverage.updated_at)}{tr(" · 资产代次", " · Inventory revision ")}{" "}
             {countLabel(coverage.inventory_generation)}
           </small>
         </>
@@ -431,11 +431,11 @@ function HostTasks({ api, onClose }: { api: API; onClose: () => void }) {
             </p>
             <p>{item.detail}</p>
             <small>
-              {tr("最近发现 ", "Last discovered")}{time(item.last_seen)}
+              {tr("最近发现 ", "Last discovered ")}{time(item.last_seen)}
               {item.last_checked
                 ? ` · ${item.state === "sampled" ? tr("最近抽查", "Last sampled") : tr("最近检查", "Last checked")} ${time(item.last_checked)}`
-                : tr(" · 尚未完成检查", "· Check pending")}
-              {item.next_due ? tr(" · 下次计划 {0}", "· Next scheduled check {0}", time(item.next_due)) : ""}
+                : tr(" · 尚未完成检查", " · Check pending")}
+              {item.next_due ? tr(" · 下次计划 {0}", " · Next scheduled check {0}", time(item.next_due)) : ""}
             </small>
           </section>
         ))}

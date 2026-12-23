@@ -143,7 +143,7 @@ function ReceiptDetails({ receipt }: { receipt: RepairJob["receipt"] }) {
         <p role="status">{receipt.detail}</p>
       )}
       {!!files.length && <section><h4>{receipt.state === "succeeded" && receipt.verified ? tr("执行时已核验写入的文件", "Verified file writes") : tr("进入写入步骤的文件（最终内容见回执）", "Files reaching write step (see receipt for final contents)")}</h4><ul>{files.map(path => <li key={path}><code>{path}</code></li>)}</ul></section>}
-      {!!receipt.restarted_units?.length && <p>{receipt.state === "succeeded" && receipt.verified ? tr("执行时已核验重启的服务", "Verified service restarts") : tr("进入重启步骤的服务（结果待核对）", "Services reaching restart step (verify outcome)")}：{receipt.restarted_units.join("、")}</p>}
+      {!!receipt.restarted_units?.length && <p>{receipt.state === "succeeded" && receipt.verified ? tr("执行时已核验重启的服务", "Verified service restarts") : tr("进入重启步骤的服务（结果待核对）", "Services reaching restart step (verify outcome)")}{tr("：", ": ")}{receipt.restarted_units.join("、")}</p>}
       {receipt.verification_scope === "installed_package_versions" && (
         <section
           className="section-card form-stack"
@@ -223,9 +223,9 @@ function PlanSummary({ plan }: { plan: RepairPlan }) {
             {plan.container_action.operation === "stop"
               ? tr("停止本地容器", "Stop local container")
               : tr("恢复容器运行", "Resume container")}
-            ：
+            {tr("：", ": ")}
           </strong>
-          <code className="wrap-anywhere">{plan.container_action.id}</code>{tr(" · 原生检查实际运行状态并复查", "· Check actual runtime state and verify again")}
+          <code className="wrap-anywhere">{plan.container_action.id}</code>{tr(" · 原生检查实际运行状态并复查", " · Check actual runtime state and verify again")}
         </p>
       ) : serviceOnly(plan) ? (
         <p>
@@ -258,7 +258,7 @@ function PlanSummary({ plan }: { plan: RepairPlan }) {
               <li key={i}>
                 <p>{c.purpose}</p>
                 <p>
-                  {tr("命令目录：", "Command directory: ")}<code className="wrap-anywhere">{c.cwd}</code>{tr(" · 账户：", "· Account: ")}{c.run_as || tr("按本次执行授权", "As authorised for this run")}
+                  {tr("命令目录：", "Command directory: ")}<code className="wrap-anywhere">{c.cwd}</code>{tr(" · 账户：", " · Account: ")}{c.run_as || tr("按本次执行授权", "As authorised for this run")}
                 </p>
                 <code className="wrap-anywhere">{JSON.stringify(c.argv)}</code>
               </li>
@@ -492,13 +492,13 @@ export function RepairDialog({
                 ) : (
                   <>
                     <p>
-                      {tr("执行身份 UID ", "Execution UID")}{receipt.run_uid} · {receipt.file_count}{" "}
+                      {tr("执行身份 UID ", "Execution UID ")}{receipt.run_uid} · {receipt.file_count}{" "}
                       {tr("个备份文件", " backup files")}
                     </p>
                     <p>
-                      {tr("备份原始大小 ", "Original backup size")}{mb(receipt.backup_bytes)}{tr("；含余量需", ". Required with margin: ")}{" "}
+                      {tr("备份原始大小 ", "Original backup size ")}{mb(receipt.backup_bytes)}{tr("；含余量需", ". Required with margin: ")}{" "}
                       {mb(receipt.required_free_bytes)}{tr("，可用", ", available: ")}{" "}
-                      {mb(receipt.available_bytes)}。
+                      {mb(receipt.available_bytes)}{tr("。", ".")}
                     </p>
                     <p>
                       {tr("执行前会再次核对目录和文件身份，完整备份校验成功后才执行。软件升级、数据库迁移和命令的外部副作用不保证能自动回退。", ". File identity is rechecked and full backups verified before execution. Upgrades, migrations and external command effects may be irreversible.")}

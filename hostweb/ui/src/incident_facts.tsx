@@ -5,7 +5,7 @@ import { time } from "./components";
 export function listenerName(identity?: ListenerIdentity, fallback?: string) {
   if (identity?.application && identity.application !== "unverified" && identity.application_basis === "local_protocol_handshake") {
     const app = ({RDP:tr("Windows 远程桌面（RDP / mstsc）", "Windows Remote Desktop (RDP / mstsc)"),SSH:tr("SSH 远程登录", "SSH login"),VNC:tr("VNC 远程桌面", "VNC desktop"),MySQL:tr("MySQL 数据库", "MySQL")} as Record<string,string>)[identity.application] || identity.application;
-    return `${app}${identity.program === "frps" || identity.program === "frpc" ? tr(" · 经 FRP 转发", "· Forwarded by FRP") : ""}`;
+    return `${app}${identity.program === "frps" || identity.program === "frpc" ? tr(" · 经 FRP 转发", " · Forwarded by FRP") : ""}`;
   }
   return (
     identity?.service ||
@@ -31,9 +31,9 @@ export function ListenerFacts({
   return (
     <>
       <small className="listener-basis">
-        {tr("识别依据 ", "Identification basis")}{identity.program && <code>{identity.program}</code>}
+        {tr("识别依据 ", "Identification basis ")}{identity.program && <code>{identity.program}</code>}
         <span>{basis[identity.basis] || tr("未记录", "Not recorded")}
-        {observed && <>{tr(" · 采集于 ", "· Collected ")}{time(observed)}</>}</span>
+        {observed && <>{tr(" · 采集于 ", " · Collected ")}{time(observed)}</>}</span>
       </small>
       <p>
         {tr("应用协议", "Application protocol")}　
@@ -46,7 +46,7 @@ export function ListenerFacts({
             ? tr("。运行进程指定的配置没有将此端口列作控制或 Web 入口；转发的业务协议未观测。", ". Running configuration does not list this as a control or web port. Forwarded protocol unknown.")
             : tr("。该进程也能为其他应用转发 TCP 连接。", ". This process can forward TCP connections for other applications."))}
       </p>
-      {identity.application_observed_at && <small>{tr("协议核验于 ", "Protocol checked ")}{time(identity.application_observed_at)}{identity.probe_state !== "verified" ? tr(" · 未取得可识别响应，将按冷却周期重试", "· No identifiable response. Retry after cooldown") : tr("；不能据此断言来访者已登录。", ". This does not prove login.")}</small>}
+      {identity.application_observed_at && <small>{tr("协议核验于 ", "Protocol checked ")}{time(identity.application_observed_at)}{identity.probe_state !== "verified" ? tr(" · 未取得可识别响应，将按冷却周期重试", " · No identifiable response. Retry after cooldown") : tr("；不能据此断言来访者已登录。", ". This does not prove login.")}</small>}
     </>
   );
 }
@@ -81,10 +81,10 @@ function RequestRow({ e }: { e: Event }) {
             {facts?.site_basis && (
               <small>{siteBases[facts.site_basis]}{e.vhost && facts.site && facts.site !== e.vhost ? ` · ${facts.site}` : ""}</small>
             )}
-            {!!e.port && <small>{tr("日志记录的端口", "Logged port")}{e.port}</small>}
+            {!!e.port && <small>{tr("日志记录的端口", "Logged port ")}{e.port}</small>}
             {!e.port && !!facts?.site_configured_ports?.length && (
               <small>
-                {tr("配置监听 ", "Configured listener")}{facts.site_configured_ports.join("、")}
+                {tr("配置监听 ", "Configured listener ")}{facts.site_configured_ports.join("、")}
                 {tr("；此日志未记录实际端口", ". Actual port missing from log")}
               </small>
             )}
@@ -104,7 +104,7 @@ function RequestRow({ e }: { e: Event }) {
                   </code>
                 ))}
                 {!!facts.omitted && (
-                  <span>{tr(" 另有 ", "Plus ")}{facts.omitted}{tr(" 个参数已隐藏", " parameters hidden")}</span>
+                  <span>{tr(" 另有 ", " Plus ")}{facts.omitted}{tr(" 个参数已隐藏", " parameters hidden")}</span>
                 )}
                 {!params.length && !facts.omitted && tr("未保留可展示参数", "No displayable parameters retained")}
               </>
@@ -119,7 +119,7 @@ function RequestRow({ e }: { e: Event }) {
           <dd>
             {e.http_status ? `HTTP ${e.http_status}` : tr("状态码未记录", "Status code missing")}
             {byteCount !== undefined &&
-              tr(" · {0} 字节{1}", "· {0} bytes{1}", byteCount, facts?.response_bytes_state === "total" ? tr("（含响应头）", " (including headers)") : "")}
+              tr(" · {0} 字节{1}", " · {0} bytes{1}", byteCount, facts?.response_bytes_state === "total" ? tr("（含响应头）", " (including headers)") : "")}
           </dd>
         </div>
         {facts?.log_path && (
@@ -147,7 +147,7 @@ export function IncidentFacts({ data }: { data: Detail }) {
         <p>{purpose[name] ? tr("按程序名称：{0}。名称不能单独证明文件可信。", "Based on program name: {0}. A name alone cannot establish trust.", purpose[name]) : tr("尚未确认此程序的用途；执行路径和进程身份已保留，可交由 AI 进一步核对来源。", "Purpose unknown. Executable and process identity retained for investigation.")}</p>
         <dl className="detail-facts">
           <div><dt>{tr("执行文件", "Executable")}</dt><dd className="mono">{executable}</dd></div>
-          <div><dt>{tr("运行身份", "Running as")}</dt><dd>{e.uid === "0" ? tr("root（管理员权限）", "root (administrator)") : `UID ${e.uid || tr("未记录", "Not recorded")}`}{tr(" · 父进程 ", "· Parent")}{e.ppid ?? tr("未记录", "Not recorded")}{e.process?.unit && <small>{tr("所属服务 ", "Service unit")}{e.process.unit}</small>}</dd></div>
+          <div><dt>{tr("运行身份", "Running as")}</dt><dd>{e.uid === "0" ? tr("root（管理员权限）", "root (administrator)") : `UID ${e.uid || tr("未记录", "Not recorded")}`}{tr(" · 父进程 ", " · Parent ")}{e.ppid ?? tr("未记录", "Not recorded ")}{e.process?.unit && <small>{tr("所属服务 ", "Service unit ")}{e.process.unit}</small>}</dd></div>
           <div><dt>{tr("为何提醒", "Reason for alert")}</dt><dd>{deleted ? tr("原可执行文件已被删除，进程仍在运行。", "Executable deleted while process remains active.") : tr("程序从临时目录运行，需要核对来源。", "Program running from temporary storage. Check its origin.")}</dd></div>
           <div><dt>{tr("已经核实", "Verified facts")}</dt><dd>{e.process?.disk_state === "different_file" ? tr("原路径上有另一份文件，当前进程运行的不是它。尚未证明这次替换来自授权升级。", "Another file now occupies this path. An authorised upgrade has not been confirmed.") : e.process?.disk_state === "missing" ? tr("采集时，磁盘原路径已不存在。", "Original path missing at collection.") : e.process?.disk_state === "same_file" ? tr("采集时运行文件与磁盘文件身份相同。", "Running and on-disk file identities matched during collection.") : tr("历史记录没有保存磁盘文件对比结果，不能断言是系统升级或恶意程序。", "No historical file comparison. Cause unknown.")}</dd></div>
         </dl>
@@ -212,7 +212,7 @@ export function IncidentFacts({ data }: { data: Detail }) {
             {listenerName(shown, a.type)} ·{" "}
             {a.protocol.toUpperCase()} / {a.port}
           </strong>
-          {current && <small>{tr("当前同一监听的核验结果；事件发生时的协议", "Current check for this listener. Protocol at event time: ")}{a.listener_identity?.application === "unverified" ? tr("未确认", "Unconfirmed") : tr("记录为 {0}", "recorded as {0}", a.listener_identity?.application || tr("未留存", "Not retained"))}。</small>}
+          {current && <small>{tr("当前同一监听的核验结果；事件发生时的协议", "Current check for this listener. Protocol at event time: ")}{a.listener_identity?.application === "unverified" ? tr("未确认", "Unconfirmed") : tr("记录为 {0}", "recorded as {0}", a.listener_identity?.application || tr("未留存", "Not retained"))}{tr("。", ".")}</small>}
           <ListenerFacts
             identity={shown}
             observed={current ? a.current_listener_observed_at : a.listener_observed_at}
@@ -226,7 +226,7 @@ export function IncidentFacts({ data }: { data: Detail }) {
         <p>{tr("历史监听身份未留存，可从下方连接记录核对端口。", "Original listener unknown. Check connection records below.")}</p>
       )}
       <p>
-        {data.evidence.some(e => e.source_port && e.destination) ? tr("新记录保留来源端口与目标地址，检测会排除同一组合的重复采样。", "New records include source port and destination address. Repeated tuples are deduplicated.") : tr("历史采样缺少来源端口，重传可能重复计入。", "Older samples lack source ports. Retransmissions may be counted again.")}{tr(" 是否完成握手或登录失败，需要认证日志等证据。", "Confirm handshake or failed login using authentication or other evidence.")}
+        {data.evidence.some(e => e.source_port && e.destination) ? tr("新记录保留来源端口与目标地址，检测会排除同一组合的重复采样。", "New records include source port and destination address. Repeated tuples are deduplicated.") : tr("历史采样缺少来源端口，重传可能重复计入。", "Older samples lack source ports. Retransmissions may be counted again.")}{tr(" 是否完成握手或登录失败，需要认证日志等证据。", " Confirm handshake or failed login using authentication or other evidence.")}
       </p>
     </section>
   );

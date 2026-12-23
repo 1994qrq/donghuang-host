@@ -303,7 +303,7 @@ export function AlertsPage({ api, revision, openAlert, refresh }: Props) {
                       <strong>{row.kind === "service_connect" ? tr("同一来源反复连接服务", "Repeated connections to a service") : row.pattern === "server_error_burst" ? tr("网站或上游服务错误", "Website or upstream error") : row.pattern === "auth_error_burst" || row.pattern === "auth_response_pattern" ? tr("接口认证或权限拒绝", "API authentication or access denied") : kindNames[row.kind] || row.summary}</strong>
                       <small>{row.kind === "service_connect" && !row.summary.includes("采样") ? tr("内核记录了重复连接流量；请在详情核对服务身份和证据。", "Repeated connections recorded by the kernel. Verify the service identity and evidence in details.") : row.summary}</small>
                       {tab === "alerts" && ((row as Alert).count || 1) > 1 && (
-                        <small>{tr("同类观察合并 ", "Grouped observations ")}{(row as Alert).count}{tr(" 次 · 首次 ", " times · First ")}{time((row as Alert).first_seen || row.time)}{tr(" · 最近 ", "· Last ")}{time(row.time)}</small>
+                        <small>{tr("同类观察合并 ", "Grouped observations ")}{(row as Alert).count}{tr(" 次 · 首次 ", " times · First ")}{time((row as Alert).first_seen || row.time)}{tr(" · 最近 ", " · Last ")}{time(row.time)}</small>
                       )}
                     </td>
                     {tab === "alerts" ? (
@@ -313,7 +313,7 @@ export function AlertsPage({ api, revision, openAlert, refresh }: Props) {
                           <small>
                             {reviewNames[(row as Alert).review.status]}
                           </small>
-                          {(row as Alert).source_response && <small>{tr("同来源封禁回执 · ", "Block receipt for this source ·")}{time((row as Alert).source_response!.time)}<br/>{tr("当前是否生效请看详情", "See details for current status")}</small>}
+                          {(row as Alert).source_response && <small>{tr("同来源封禁回执 · ", "Block receipt for this source · ")}{time((row as Alert).source_response!.time)}<br/>{tr("当前是否生效请看详情", "See details for current status")}</small>}
                         </td>
                         <td>
                           <button
@@ -488,7 +488,7 @@ function AlertDetail({
           <dd>
             {data.evidence.length}{tr(" 条", " records")}
             {data.missing_evidence > 0
-              ? tr(" · {0} 条已轮转", "· {0} rotated out", data.missing_evidence)
+              ? tr(" · {0} 条已轮转", " · {0} rotated out", data.missing_evidence)
               : ""}
           </dd>
         </div>
@@ -498,14 +498,14 @@ function AlertDetail({
         </div>
         {automaticallyBlocked && <div>
           <dt>{reusedRestriction ? tr("原有限制期限", "Previous expiry") : tr("本次封禁期限", "Block expiry")}</dt>
-          <dd>{Number.isFinite(expiresAt) ? <>{time(a.expires)}{automaticExpired ? tr(" · 已到期", "· Expired") : tr("（原定到期时间）", " (original expiry)")}</> : reusedRestriction ? tr("未记录固定到期时间", "No fixed expiry recorded") : tr("期限未记录", "Expiry unknown")}{tr("；当前是否仍受限以下方状态为准。", ". Check the current status below.")}</dd>
+          <dd>{Number.isFinite(expiresAt) ? <>{time(a.expires)}{automaticExpired ? tr(" · 已到期", " · Expired") : tr("（原定到期时间）", " (original expiry)")}</> : reusedRestriction ? tr("未记录固定到期时间", "No fixed expiry recorded") : tr("期限未记录", "Expiry unknown")}{tr("；当前是否仍受限以下方状态为准。", ". Check the current status below.")}</dd>
         </div>}
       </dl>
       {data.alert.source_response && <p className="muted">{tr("同来源在 ", "A block receipt for this source at ")}{time(data.alert.source_response.time)}{tr(" 已有封禁执行回执；不代表本条告警已解决，当前是否生效以下方来源保护核验为准。", " does not resolve this alert. Verify current enforcement below.")}</p>}
       {data.source_protection && <SourceProtectionCard value={data.source_protection} stale={!!error} refreshing={loading} retry={retry} choose={(r) => act({ ...r, alert_id: id })} />}
       {ports.length > 0 && (
         <div className="evidence-summary">
-          <strong>{tr("观察到 ", "Observed ")}{data.port_count}{tr(" 个不同目标端口", "distinct destination ports")}</strong>
+          <strong>{tr("观察到 ", "Observed ")}{data.port_count}{tr(" 个不同目标端口", " distinct destination ports")}</strong>
           <p>{ports.join("、")}</p>
           <small>{tr("根据保留的实际日志与监听资产映射。", "Based on retained logs and listener inventory.")}</small>
         </div>
@@ -551,7 +551,7 @@ function AlertDetail({
               act({ kind: "quarantine_file", path: p, alert_id: id })
             }
           >
-            {tr("隔离 ", "Quarantine")}{p.split("/").pop()}
+            {tr("隔离 ", "Quarantine ")}{p.split("/").pop()}
           </button>
         ))}
         <button
@@ -579,7 +579,7 @@ function AlertDetail({
       </div>
       {quarantineBlocked.map((why) => (
         <p key={why} className="action-note">
-          {why}。
+          {why}{tr("。", ".")}
         </p>
       ))}
       {!canSuppress(data) && (
@@ -618,8 +618,8 @@ function AlertDetail({
       {(automaticallyBlocked || automaticAttemptFailed) && <div className="receipt" aria-label={tr("发现时自动处置记录", "Automatic response at detection")}>
         <strong>{reusedRestriction ? tr("已有来源限制 · 本次未重复封禁", "Existing source restriction · No duplicate block") : automaticallyBlocked ? tr("自动封禁 · {0}", "Automatic block · {0}", automaticExpired ? tr("原定期限已到", "Original duration elapsed") : tr("发现时已执行", "Executed at detection")) : tr("自动处置尝试 · 未成功", "Automatic action unsuccessful")}</strong>
         <p>{a.action_detail || (reusedRestriction ? tr("发现时该来源已受现有限制，本次没有提交新的封禁规则。", "An existing restriction covered this source. No new block was submitted.") : automaticallyBlocked ? tr("当时已接受临时封禁规则。", "Temporary rule accepted at that time.") : tr("未取得执行成功记录，请核对当前防护与执行器状态。", "Success unconfirmed. Check protection and executor status."))}</p>
-        {automaticallyBlocked && <p>{Number.isFinite(expiresAt) ? tr("原定到期 {0}。", "Original expiry {0}.", time(a.expires)) : tr("未记录固定到期时间。", "No fixed expiry recorded.")}{tr("这是当时的", "Historical ")}{reusedRestriction ? tr("防护状态", "protection status") : tr("自动处置", "Automatic response")}{tr("记录，当前规则以上方来源防护卡片为准。后续封禁依据新攻击证据和当前自动拦截设置判断。", ". Check the source panel above for active rules. Future blocks depend on new evidence and current settings.")}</p>}
-        <small>{tr("告警记录时间 ", "Alert recorded")}{time(a.time)}{tr(" · 自动检测记录", "· Automatic detection")}</small>
+        {automaticallyBlocked && <p>{Number.isFinite(expiresAt) ? tr("原定到期 {0}。", "Original expiry {0}.", time(a.expires)) : tr("未记录固定到期时间。", "No fixed expiry recorded. ")}{tr("这是当时的", " Historical ")}{reusedRestriction ? tr("防护状态", "protection status") : tr("自动处置", "Automatic response")}{tr("记录，当前规则以上方来源防护卡片为准。后续封禁依据新攻击证据和当前自动拦截设置判断。", ". Check the source panel above for active rules. Future blocks depend on new evidence and current settings.")}</p>}
+        <small>{tr("告警记录时间 ", "Alert recorded ")}{time(a.time)}{tr(" · 自动检测记录", " · Automatic detection")}</small>
       </div>}
       {data.actions.length ? (
         data.actions.map((action) => (
@@ -807,7 +807,7 @@ function ActionForm({
       )}
       {form.kind === "start_service" && (
         <p>
-          {tr("恢复服务 ", "Restore service")}<strong className="mono">{form.unit}</strong>
+          {tr("恢复服务 ", "Restore service ")}<strong className="mono">{form.unit}</strong>
         </p>
       )}
       {form.kind === "quarantine_file" && (
@@ -864,7 +864,7 @@ function ActionForm({
       )}
       {form.kind === "enable_unit" && (
         <p>
-          {tr("恢复自启项 ", "Restore startup item")}<strong className="mono">{form.unit}</strong>
+          {tr("恢复自启项 ", "Restore startup item ")}<strong className="mono">{form.unit}</strong>
         </p>
       )}
       {form.kind === "restore_file" && <p>{tr("把隔离的文件放回原来的位置。", "Restore the file to its original location.")}</p>}

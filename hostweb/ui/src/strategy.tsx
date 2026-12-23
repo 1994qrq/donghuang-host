@@ -123,11 +123,11 @@ export function StrategiesPage({
           <h2>{tr("察其势，行其策", "Assess and respond")}</h2>
           <p>
             {available.length}{tr(" 项主机能力已接入 ·", " host capabilities available · ")}{" "}
-            {data ? 36 - available.length : "—"}{tr(" 项按执行器逐步实现", "awaiting executor support")}
+            {data ? 36 - available.length : "—"}{tr(" 项按执行器逐步实现", " awaiting executor support")}
           </p>
         </div>
         <button className="btn primary" onClick={() => go("chain")}>
-          {tr("查看攻防关系图 ", "Open incident graph")}<ArrowRightIcon />
+          {tr("查看攻防关系图 ", "Open incident graph ")}<ArrowRightIcon />
         </button>
       </div>
       <div className="toolbar arsenal-filters">
@@ -187,8 +187,8 @@ export function StrategiesPage({
                   </div>
                 </div>
                 <p className="help">
-                  {tr("最近使用 ", "Last used")}{time(s.last_used)}
-                  {s.failed > 0 ? tr(" · {0} 条失败/待核对", "· {0} failed or unverified", s.failed) : ""}
+                  {tr("最近使用 ", "Last used ")}{time(s.last_used)}
+                  {s.failed > 0 ? tr(" · {0} 条失败/待核对", " · {0} failed or unverified", s.failed) : ""}
                 </p>
               </>
             ) : (
@@ -207,7 +207,7 @@ export function StrategiesPage({
                   disabled={data?.read_only}
                   onClick={() => act({ kind: s.action_kinds[0] })}
                 >
-                  {tr("预览处置 ", "Preview action")}<ArrowRightIcon />
+                  {tr("预览处置 ", "Preview action ")}<ArrowRightIcon />
                 </button>
               )}
             </div>
@@ -303,7 +303,7 @@ export function StrategiesPage({
               : tr("关闭自动封禁；人工确认的限制继续独立生效。", "Disable automatic blocking. Manual restrictions remain active.")}
           </p>
           <p>
-            {tr("配置版本 ", "Configuration version")}{preview?.revision}{tr(" · 将撤销", "· Will revoke ")}{" "}
+            {tr("配置版本 ", "Configuration version ")}{preview?.revision}{tr(" · 将撤销", " · Will revoke ")}{" "}
             {preview?.withdrawn_sources.length || 0}{tr(" 个自动来源限制。", " automatic source restrictions.")}
           </p>
           <ErrorBox message={problem} />

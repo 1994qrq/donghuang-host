@@ -301,7 +301,7 @@ export function AllowlistPage({
         {edit && (
           <div className="dialog-body">
             <p>
-              {edit.kind === "add" ? tr("加入", "added to") : tr("移除", "Remove")}：
+              {edit.kind === "add" ? tr("加入", "added to") : tr("移除", "Remove")}{tr("：", ": ")}
               <strong className="mono">{edit.source}</strong>
             </p>
             <p>

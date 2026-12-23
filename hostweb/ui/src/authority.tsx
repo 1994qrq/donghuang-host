@@ -387,7 +387,7 @@ function Commands({
           ])
         }
       >
-        {tr("添加", "Add")}{title}
+        {tr("添加", "Add ")}{title}
       </button>
     </fieldset>
   );
@@ -467,10 +467,10 @@ function Checks({
                 {c.executable && (
                   <>
                     {" "}
-                    {tr("校验程序：", "Validator: ")}<code>{c.executable}</code>。
+                    {tr("校验程序：", "Validator: ")}<code>{c.executable}</code>{tr("。", ".")}
                   </>
                 )}
-                {c.module_type && <>{tr(" 模块格式：", "Module format: ")}{c.module_type}。</>}
+                {c.module_type && <>{tr(" 模块格式：", " Module format: ")}{c.module_type}{tr("。", ".")}</>}
               </p>
             )}
             {c.kind === "tcp" && (
@@ -556,7 +556,7 @@ function Checks({
           ])
         }
       >
-        {tr("添加", "Add")}{title}
+        {tr("添加", "Add ")}{title}
       </button>
     </fieldset>
   );
@@ -960,7 +960,7 @@ export function AuthorityWizard({
                       (preview.policy?.expires_at || 0) * 1000,
                     ).toISOString(),
                   )}
-              。
+              {tr("。", ".")}
             </p>
             <p>{preview.recovery_boundary}</p>
             <details>
@@ -987,7 +987,7 @@ export function AuthorityWizard({
                   }
                 />
                 <span>
-                  {tr("我已核对 ", "I reviewed ")}{f.job_id}（{f.scope_id} / {f.state}
+                  {tr("我已核对 ", "I reviewed ")}{f.job_id}{tr("（", " (")}{f.scope_id} / {f.state}
                   {tr("），确认可以重新授权。", ") and approve reauthorisation.")}<a href="#actions">{tr("查看处置中心记录", "Review action records")}</a>
                 </span>
               </label>
@@ -1185,7 +1185,7 @@ export function AuthorityWizard({
                   )}
                   {form.scopes.map((s, i) => (
                     <fieldset className="section-card form-stack" key={s.id}>
-                      <legend>{tr("业务范围 ", "Application scope")}{i + 1}</legend>
+                      <legend>{tr("业务范围 ", "Application scope ")}{i + 1}</legend>
                       <label>
                         {tr("范围名称", "Scope name")}
                         <input

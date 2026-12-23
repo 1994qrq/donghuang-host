@@ -219,7 +219,7 @@ export function RestrictionRows({
               </Pill>
             </strong>
             <small>
-              {p.mode === "rate_limit" ? tr("豁免", "Exempt") : tr("额外允许", "Also allowed")}：
+              {p.mode === "rate_limit" ? tr("豁免", "Exempt") : tr("额外允许", "Also allowed")}{tr("：", ": ")}
               {p.allowed_sources.join("、") || tr("无", "None")}
             </small>
             <small>{tr("本机回环和管理白名单优先放行；白名单电脑从公网也能连接。", "Loopback and management addresses have priority, including over the Internet.")}</small>
@@ -334,7 +334,7 @@ export function CorrelationEvidence({
                 {status[f.status] || f.status} · {f.installed_version}
               </p>
               <small>
-                {f.reason}{tr(" · 判断于 ", "· Assessed ")}{time(f.assessed_at)}
+                {f.reason}{tr(" · 判断于 ", " · Assessed ")}{time(f.assessed_at)}
               </small>
             </div>
           ))}

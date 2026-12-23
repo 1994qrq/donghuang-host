@@ -166,10 +166,10 @@ function TestLine({ result }: { result?: TestResult }) {
       <CheckCircleIcon size={18} weight="fill" />
       <div>
         <strong>
-          {tr("连接成功 · ", "Connected ·")}{result.latency_ms} ms · {result.model}
-          {!!result.attempts && result.attempts > 1 && tr(" · {0} 次请求尝试", "· {0} request attempts", result.attempts)}
+          {tr("连接成功 · ", "Connected · ")}{result.latency_ms} ms · {result.model}
+          {!!result.attempts && result.attempts > 1 && tr(" · {0} 次请求尝试", " · {0} request attempts", result.attempts)}
         </strong>
-        {result.reply && <p>{tr("模型回复：", "Model response:")}{result.reply}</p>}
+        {result.reply && <p>{tr("模型回复：", "Model response: ")}{result.reply}</p>}
       </div>
     </div>
   ) : (
@@ -177,7 +177,7 @@ function TestLine({ result }: { result?: TestResult }) {
       <WarningCircleIcon size={18} weight="fill" />
       <div>
         <strong>
-          {result.model_responded ? tr("接口已响应，结果未通过校验", "Endpoint responded, validation failed") : tr("连接失败", "Connection failed")}{result.kind ? ` · ${kindText[result.kind] || result.kind}` : ""}
+          {result.model_responded ? tr("接口已响应，结果未通过校验", "Endpoint responded, validation failed") : tr("连接失败", "Connection failed ")}{result.kind ? ` · ${kindText[result.kind] || result.kind}` : ""}
         </strong>
         <p>{result.error}</p>
       </div>
@@ -257,7 +257,7 @@ function ModelCard({
       )}
       {h.state === "cooling" && (
         <p className="card-alert">
-          {tr("冷却到 ", "Cooling down until ")}{time(h.cooldown_until)}：{h.last_error}
+          {tr("冷却到 ", "Cooling down until ")}{time(h.cooldown_until)}{tr("：", ": ")}{h.last_error}
         </p>
       )}
       {h.state === "degraded" && (
@@ -486,7 +486,7 @@ function ModelForm({
           ))}
         </datalist>
         {models.length > 0 && (
-          <small className="help">{tr("已读取 ", "Loaded ")}{models.length}{tr(" 个模型，可选择或直接填写模型名。", " models. Select one or enter an ID.")}{catalog?.truncated && tr("列表尚未全部读取，不在列表中的模型也可手工填写。", "List incomplete. You can enter other model IDs manually.")}</small>
+          <small className="help">{tr("已读取 ", "Loaded ")}{models.length}{tr(" 个模型，可选择或直接填写模型名。", " models. Select one or enter an ID. ")}{catalog?.truncated && tr("列表尚未全部读取，不在列表中的模型也可手工填写。", "List incomplete. You can enter other model IDs manually.")}</small>
         )}
       </label>
       <ModelReasoning key={m.protocol || "legacy"} model={m} catalog={catalog} result={reasoningResult} busy={busy} canFetch={!!m.endpoint && !endpointError}
@@ -690,7 +690,7 @@ function Chain({
           value=""
           onChange={(e) => e.target.value && onChange([...chain, e.target.value])}
         >
-          <option value="">{tr("＋ 添加", "＋ Add")}{chain.length ? tr("备用", "Fallback") : ""}{tr("模型…", "Model…")}</option>
+          <option value="">{tr("＋ 添加", "＋ Add ")}{chain.length ? tr("备用", "Fallback") : ""}{tr("模型…", " Model…")}</option>
           {unused.map((m) => (
             <option key={m.id} value={m.id}>
               {m.name} · {m.model}
@@ -835,16 +835,16 @@ export function AIPage({ api, revision, refresh }: { api: API; revision: number;
           <small>{tr("本次运行调用", "Calls since startup")}</small>
           <strong>{total.calls.toLocaleString()}</strong>
           <span>
-            {tr("成功 ", "Succeeded")}{total.ok}{tr(" · 失败 ", "· Failed")}{total.calls - total.ok}
-            {tr(" · HTTP 尝试 {0}", "· {0} HTTP attempts", total.requests)}
+            {tr("成功 ", "Succeeded ")}{total.ok}{tr(" · 失败 ", " · Failed ")}{total.calls - total.ok}
+            {tr(" · HTTP 尝试 {0}", " · {0} HTTP attempts", total.requests)}
           </span>
         </div>
         <div className="ai-strip-item">
           <small>{total.unknown ? tr("已上报 Token（不完整）", "Reported tokens (partial)") : "Token"}</small>
           <strong>{(total.tin + total.tout).toLocaleString()}</strong>
           <span>
-            {tr("输入 ", "Input")}{total.tin.toLocaleString()}{tr(" · 输出 ", "· Output")}{total.tout.toLocaleString()}
-            {!!total.unknown && tr(" · {0} 次未上报用量", "· Usage missing for {0} calls", total.unknown)}
+            {tr("输入 ", "Input ")}{total.tin.toLocaleString()}{tr(" · 输出 ", " · Output ")}{total.tout.toLocaleString()}
+            {!!total.unknown && tr(" · {0} 次未上报用量", " · Usage missing for {0} calls", total.unknown)}
           </span>
         </div>
       </div>
@@ -1007,7 +1007,7 @@ export function AIPage({ api, revision, refresh }: { api: API; revision: number;
                   <tr key={u.profile + u.purpose}>
                     <td>{name(u.profile)}</td>
                     <td>{purposeText[u.purpose] || u.purpose}</td>
-                    <td className="mono">{u.calls}<small className="help">{tr("HTTP 尝试 ", "HTTP attempts")}{u.requests ?? u.calls}</small></td>
+                    <td className="mono">{u.calls}<small className="help">{tr("HTTP 尝试 ", "HTTP attempts ")}{u.requests ?? u.calls}</small></td>
                     <td className={`mono ${u.errors ? "warn" : ""}`}>{Math.round((u.ok / Math.max(1, u.calls)) * 100)}%</td>
                     <td className="mono">{u.avg_latency_ms} ms</td>
                     <td className="mono">
@@ -1030,10 +1030,10 @@ export function AIPage({ api, revision, refresh }: { api: API; revision: number;
               {data.recent.map((c, i) => (
                 <li key={i} className={c.ok ? "ok" : "bad"}>
                   <span className="mono">{time(c.time)}</span>
-                  <span>{name(c.profile)}<small className="help">{tr("请求设置：", "Request settings: ")}{reasoningLabel(c.reasoning)}{c.reasoning_tokens !== undefined && tr(" · 上报推理 {0} token", "· {0} reasoning tokens reported", c.reasoning_tokens)}</small></span>
+                  <span>{name(c.profile)}<small className="help">{tr("请求设置：", "Request settings: ")}{reasoningLabel(c.reasoning)}{c.reasoning_tokens !== undefined && tr(" · 上报推理 {0} token", " · {0} reasoning tokens reported", c.reasoning_tokens)}</small></span>
                   <span>{purposeText[c.purpose] || c.purpose}</span>
                   <span className="mono">{c.latency_ms} ms</span>
-                  <span>{c.ok ? tr("成功 · {0}", "Success · {0}", c.usage_reported === false ? tr("用量未上报", "Usage unavailable") : `${c.tokens_in + c.tokens_out} token`) : `${kindText[c.kind || ""] || tr("失败", "Failed")}：${c.error}`}{(c.attempts || 0) > 1 && tr(" · {0} 次 HTTP 尝试", "· {0} HTTP attempts", c.attempts)}</span>
+                  <span>{c.ok ? tr("成功 · {0}", "Success · {0}", c.usage_reported === false ? tr("用量未上报", "Usage unavailable") : `${c.tokens_in + c.tokens_out} token`) : `${kindText[c.kind || ""] || tr("失败", "Failed")}：${c.error}`}{(c.attempts || 0) > 1 && tr(" · {0} 次 HTTP 尝试", " · {0} HTTP attempts", c.attempts)}</span>
                 </li>
               ))}
             </ol>

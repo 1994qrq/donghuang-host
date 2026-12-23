@@ -68,23 +68,23 @@ export function ResourceStatus({ api, snapshotAt, state, children }: {
   return <details className="resource-budget" aria-label={tr("扫描与快照详情", "Scan and snapshot details")} data-snapshot-state={state}>
     <summary><span className={`state ${mode==="normal"||mode==="small"?"ok":"warn"}`}><i/>{modes[mode] || modes.unknown}</span>
       <span className="budget-snapshot" aria-label={tr("总览读取状态", "Overview status")}>
-        {snapshotAt && <><span>{tr("最近快照 ", "Latest snapshot")}<time dateTime={snapshotAt}>{time(snapshotAt)}</time></span><span aria-hidden="true">·</span></>}
+        {snapshotAt && <><span>{tr("最近快照 ", "Latest snapshot ")}<time dateTime={snapshotAt}>{time(snapshotAt)}</time></span><span aria-hidden="true">·</span></>}
         <span className="snapshot-state" role="status">{snapshotLabels[state]}</span>
       </span>
       {b && b.jobs.length > 0 && <span className="budget-jobs">{b.jobs.length}{tr(" 项后台任务", " background tasks")}</span>}
       {lowSpace && <span className="budget-warning">{disk.free_inodes === 0 ? tr("文件节点已耗尽", "No free inodes") : tr("数据分区余量偏低 · 可用 {0}", "Low data space · {0} free", gib(disk.available_bytes))}</span>}
       {failed.length > 0 && <span className="budget-warning">{result.error ? tr("上次记录：", "Last record: ") : ""}{failed.length}{tr(" 个通道曾写入失败", " channels with write failures")}</span>}
-      {!!snapshotWarning && <span className="budget-warning">{result.error ? tr("上次记录 · ", "Last record ·") : ""}{snapshotWarning}</span>}
-      {!!writeWarning && <span className="budget-warning">{result.error ? tr("上次记录 · ", "Last record ·") : ""}{writeWarning}</span>}
+      {!!snapshotWarning && <span className="budget-warning">{result.error ? tr("上次记录 · ", "Last record · ") : ""}{snapshotWarning}</span>}
+      {!!writeWarning && <span className="budget-warning">{result.error ? tr("上次记录 · ", "Last record · ") : ""}{writeWarning}</span>}
       <span className="budget-disclosure"><span className="when-closed">{tr("详情", "Details")}</span><span className="when-open">{tr("收起", "Collapse")}</span><CaretDownIcon aria-hidden="true" size={13}/></span>
     </summary>
     <div className="resource-budget-detail">
       <section aria-label={tr("快照详情", "Snapshot details")}><h3>{tr("总览快照", "Overview snapshot")}</h3>{children}</section>
-      <h3>{tr("扫描与后台任务", "Scans and background tasks")}{b && tr(" · {0} 项", "· {0} items", b.jobs.length)}</h3>
+      <h3>{tr("扫描与后台任务", "Scans and background tasks ")}{b && tr(" · {0} 项", " · {0} items", b.jobs.length)}</h3>
       <p>{outdated?tr("资源采样暂不可用，以下为最近记录；不能据此判断服务器健康。", "Resource sample unavailable. Previous readings cannot confirm current health."):b?.reason}</p>
       {b && <>
         <p>{tr("上次资产采集：", "Last inventory: ")}{b.last_inventory_at && !b.last_inventory_at.startsWith("0001")?new Date(b.last_inventory_at).toLocaleString():tr("本次运行尚未完成", "Not completed this run")}
-          {b.paused_since && !b.paused_since.startsWith("0001") && tr(" · 自 {0} 暂停", "· Paused since {0}", new Date(b.paused_since).toLocaleTimeString())}</p>
+          {b.paused_since && !b.paused_since.startsWith("0001") && tr(" · 自 {0} 暂停", " · Paused since {0}", new Date(b.paused_since).toLocaleTimeString())}</p>
         {mode==="paused" && <p>{tr("恢复条件：", "Resume when: ")}{b.resume_condition}</p>}
         <dl className="resource-budget-facts">
           <div><dt>{tr("主机可用内存", "Available host memory")}</dt><dd>{b.sample.known?mib(b.sample.host_available_bytes):tr("待核验", "Pending verification")}</dd></div>
@@ -94,7 +94,7 @@ export function ResourceStatus({ api, snapshotAt, state, children }: {
           <div><dt>{tr("重任务并发上限", "Concurrent heavy tasks")}</dt><dd>{b.background_workers}</dd></div>
           <div><dt>{tr("资产采集间隔", "Inventory interval")}</dt><dd>{tr("上轮结束后 ", "After previous run: ")}{b.inventory_interval_seconds}{tr(" 秒", " seconds")}</dd></div>
         </dl>
-        <p className="muted">{b.sample.detail}{tr(" · 采样时间：", "· Sampled ")}{b.sample.at && !b.sample.at.startsWith("0001")?new Date(b.sample.at).toLocaleTimeString():tr("尚未采集", "No data yet")}</p>
+        <p className="muted">{b.sample.detail}{tr(" · 采样时间：", " · Sampled ")}{b.sample.at && !b.sample.at.startsWith("0001")?new Date(b.sample.at).toLocaleTimeString():tr("尚未采集", "No data yet")}</p>
         <ul>{b.jobs.map(j=><li key={`${j.name}-${j.since}`}><strong>{j.name}</strong> · {states[j.state]||j.state} · {j.phase||tr("等待启动", "Waiting to start")}</li>)}</ul>
       </>}
       <p>{tr("资源预算约束后台资产、漏洞扫描和 AI 巡检。实时日志检测与管理员处置使用独立通道；暂停不等于已完成扫描，也不代表未发现风险。", "Resource limits cover inventory, vulnerability scans and AI inspections. Live log detection and administrative actions use independent channels. A pause means incomplete coverage.")}</p>
@@ -103,9 +103,9 @@ export function ResourceStatus({ api, snapshotAt, state, children }: {
         {typeof result.data?.persistence?.delta_sensor_compressed_records === "number" && <p>{tr("采集增量已压缩保存 ", "Compressed deltas: ")}{result.data.persistence.delta_sensor_compressed_records.toLocaleString()}{tr(" 次 · 单条超限转为完整保存 ", ". Full writes due to item size: ")}{result.data.persistence.journal_nonbulk_full_decisions_by_reason?.record_over_32k?.toLocaleString() ?? tr("待核实", "Unverified")}{tr(" 次。完整保存是为保留证据，是否写入成功请核对通道计数。", ". Full saves preserve evidence. Check channel counts for success.")}</p>}
         {result.error && <p role="status">{tr("读取失败，以下为上次记录。", "Read failed. Showing previous records.")}<button className="link-btn" onClick={result.retry}>{tr("重试", "Retry")}</button></p>}
         <OwnWriteDetails value={result.data?.persistence?.own_writes}/>
-        <p>{tr("主进程物理写入 ", "Main process disk writes")}{ledger?.process_io_available ? mib(ledger.process_write_bytes_since_agent_start) : tr("不可读", "Unreadable")}{tr(" · 已计量文件载荷 ", "· Metered file payload")}{ledger ? mib(ledger.attributed_payload_bytes) : tr("待核实", "Unverified")}</p>
+        <p>{tr("主进程物理写入 ", "Main process disk writes ")}{ledger?.process_io_available ? mib(ledger.process_write_bytes_since_agent_start) : tr("不可读", "Unreadable")}{tr(" · 已计量文件载荷 ", " · Metered file payload ")}{ledger ? mib(ledger.attributed_payload_bytes) : tr("待核实", "Unverified")}</p>
         <small>{tr("两个口径有重叠，不要相加。主进程计数不含系统日志服务和独立助手。累计失败记录不表示当前仍失败，需核对最近回执。", "These overlap. Do not add them. Main process excludes logging services and helpers. Check recent receipts for ongoing errors.")}</small>
-        {files.length > 0 ? <details open={failed.length > 0 || undefined}><summary>{tr("查看 ", "View")}{files.length}{tr(" 个文件通道", " file channels")}</summary>
+        {files.length > 0 ? <details open={failed.length > 0 || undefined}><summary>{tr("查看 ", "View ")}{files.length}{tr(" 个文件通道", " file channels")}</summary>
           <table><thead><tr><th>{tr("通道", "Channel")}</th><th>{tr("写入次数", "Writes")}</th><th>{tr("载荷", "Payload")}</th><th>{tr("失败次数", "Failures")}</th></tr></thead>
             <tbody>{files.map(([name, info]) => <tr key={name}><th>{name}</th><td>{info.writes ?? tr("未知", "Unknown")}</td><td>{typeof info.persisted_bytes === "number" ? mib(info.persisted_bytes) : tr("未知", "Unknown")}</td><td className={info.failures ? "resource-disk-warning" : ""}>{info.failures ?? tr("未知", "Unknown")}</td></tr>)}</tbody>
           </table></details> : <p>{tr("没有取得通道计数，无法判断写入是否成功。", "No counters. Write success unknown.")}</p>}
@@ -119,7 +119,7 @@ export function ResourceStatus({ api, snapshotAt, state, children }: {
       </section>
       {result.data?.model_daily_budget && <section aria-label={tr("AI 日请求额度", "Daily AI budget")}><h3>{tr("AI 调查日请求额度", "Daily AI investigation requests")}</h3>
         <p>{result.data.model_daily_budget.detail}</p>
-        <p>{tr("普通调查 ", "Routine investigations")}{result.data.model_daily_budget.budget.used} / {result.data.model_daily_budget.budget.daily_limit}{tr("；高危入侵紧急额度 ", ". Extra emergency requests")}{result.data.model_daily_budget.budget.emergency_used} / {result.data.model_daily_budget.budget.emergency_limit}{tr("。下次重置：", ". Resets: ")}{time(result.data.model_daily_budget.reset_at)}</p>
+        <p>{tr("普通调查 ", "Routine investigations ")}{result.data.model_daily_budget.budget.used} / {result.data.model_daily_budget.budget.daily_limit}{tr("；高危入侵紧急额度 ", ". Extra emergency requests ")}{result.data.model_daily_budget.budget.emergency_used} / {result.data.model_daily_budget.budget.emergency_limit}{tr("。下次重置：", ". Resets: ")}{time(result.data.model_daily_budget.reset_at)}</p>
         <small>{tr("仅限制自主调查、紧急评估和后台探活，发送前预留，含失败、重试与备用模型。管理员手动对话、设置测试及漏洞分类不计入这里。修改上限不会清零今日已用额度。", "Covers autonomy, emergency assessments and background checks. Reservations include failures, retries and fallback models. Manual chats, settings tests and vulnerability classification are excluded. Changing limits retains today’s usage.")}</small>
         <ModelBudgetForm api={api} value={result.data.model_daily_budget.budget} saved={()=>setTick(n=>n+1)}/>
       </section>}
@@ -130,12 +130,12 @@ export function ResourceStatus({ api, snapshotAt, state, children }: {
       </section>}
       {(result.data?.disk?.sample || result.data?.disk?.diagnostics) && <section aria-label={tr("日志与证据保留", "Log and evidence retention")}><h3>{tr("日志与证据保留", "Log and evidence retention")}</h3>
         {result.data.disk.sample && <p className={result.data.disk.sample.known && result.data.disk.sample.available_bytes < (512 << 20) ? "resource-disk-warning" : undefined}>
-          {tr("主机磁盘可用 ", "Free disk space")}{result.data.disk.sample.known ? gib(result.data.disk.sample.available_bytes) : tr("待核验", "Pending verification")}{tr("； 东皇钟当前预留 ", ". Reserved by Donghuang: ")}{result.data.disk.sample.known ? mib(result.data.disk.sample.reserved_bytes) : tr("待核验", "Pending verification")}。
-          {result.data.disk.margin_bytes ? tr(" 写入至少保留 {0} 安全余量。", "Keep at least {0} free for writes.", mib(result.data.disk.margin_bytes)) : ""}
-          {lowSpace ? tr(" 扣除预留后不足 2 GB 或文件节点耗尽。请在升级前核算包、回滚版本和状态备份的空间，核对数据留存策略或扩容。", "Less than 2 GB after reserves or no free inodes. Check space for packages, rollback and backups before upgrading. Review retention or expand storage.") : ""}
+          {tr("主机磁盘可用 ", "Free disk space ")}{result.data.disk.sample.known ? gib(result.data.disk.sample.available_bytes) : tr("待核验", "Pending verification")}{tr("； 东皇钟当前预留 ", ". Reserved by Donghuang: ")}{result.data.disk.sample.known ? mib(result.data.disk.sample.reserved_bytes) : tr("待核验", "Pending verification")}{tr("。", ".")}
+          {result.data.disk.margin_bytes ? tr(" 写入至少保留 {0} 安全余量。", " Keep at least {0} free for writes.", mib(result.data.disk.margin_bytes)) : ""}
+          {lowSpace ? tr(" 扣除预留后不足 2 GB 或文件节点耗尽。请在升级前核算包、回滚版本和状态备份的空间，核对数据留存策略或扩容。", " Less than 2 GB after reserves or no free inodes. Check space for packages, rollback and backups before upgrading. Review retention or expand storage.") : ""}
         </p>}
-        {result.data.disk.diagnostics && <p>{tr("运行诊断日志 ", "Diagnostic logs")}{mib(result.data.disk.diagnostics.used_bytes)} / {mib(result.data.disk.diagnostics.max_bytes)}{tr("，最多 ", ", up to ")}{result.data.disk.diagnostics.files}{tr(" 份，超过 ", " copies, removed after ")}{result.data.disk.diagnostics.retention_days}{tr(" 天自动淘汰。", " days.")}</p>}
-        {result.data.disk.evidence_retention && <p>{tr("安全证据最多 ", "Security evidence limit: ")}{result.data.disk.evidence_retention.event_limit.toLocaleString()}{tr(" 条、告警最多 ", " events, alert limit: ")}{result.data.disk.evidence_retention.alert_limit.toLocaleString()}{tr(" 条。", " records.")}{result.data.disk.evidence_retention.policy}</p>}
+        {result.data.disk.diagnostics && <p>{tr("运行诊断日志 ", "Diagnostic logs ")}{mib(result.data.disk.diagnostics.used_bytes)} / {mib(result.data.disk.diagnostics.max_bytes)}{tr("，最多 ", ", up to ")}{result.data.disk.diagnostics.files}{tr(" 份，超过 ", " copies, removed after ")}{result.data.disk.diagnostics.retention_days}{tr(" 天自动淘汰。", " days.")}</p>}
+        {result.data.disk.evidence_retention && <p>{tr("安全证据最多 ", "Security evidence limit: ")}{result.data.disk.evidence_retention.event_limit.toLocaleString()}{tr(" 条、告警最多 ", " events, alert limit: ")}{result.data.disk.evidence_retention.alert_limit.toLocaleString()}{tr(" 条。", " records. ")}{result.data.disk.evidence_retention.policy}</p>}
         <small>{tr("这些限额只管理东皇钟自身数据；网站访问日志和全系统 journal 由其所属服务管理。修复备份与文件隔离记录不会作为普通日志删除。", "Limits cover Donghuang data only. Web logs and the system journal have separate retention. Repair backups and quarantine records are not ordinary logs.")}</small>
       </section>}
     </div>
@@ -147,8 +147,8 @@ function ModelBudgetForm({api,value,saved}:{api:API;value:{daily_limit:number;em
   const [emergency,setEmergency]=useState(String(value.emergency_limit));
   const [busy,setBusy]=useState(false);const [message,setMessage]=useState("");
   return <form onSubmit={async e=>{e.preventDefault();setBusy(true);setMessage("");try{await api("/api/v1/autonomy/model-budget",{method:"POST",body:JSON.stringify({daily_limit:Number(daily),emergency_limit:Number(emergency)})});setMessage(tr("额度已保存，今日计数保留", "Limits saved. Today’s counters retained."));saved();}catch(error){setMessage(error instanceof Error?error.message:tr("保存失败，请核对当前设置", "Save failed. Check current settings."));}finally{setBusy(false);}}}>
-    <label>{tr("普通调查每日请求上限 ", "Routine requests per day")}<input type="number" min={1} max={10000} required value={daily} onChange={e=>setDaily(e.target.value)}/></label>
-    <label>{tr("高危入侵额外请求上限 ", "Extra emergency requests")}<input type="number" min={0} max={1000} required value={emergency} onChange={e=>setEmergency(e.target.value)}/></label>
+    <label>{tr("普通调查每日请求上限 ", "Routine requests per day ")}<input type="number" min={1} max={10000} required value={daily} onChange={e=>setDaily(e.target.value)}/></label>
+    <label>{tr("高危入侵额外请求上限 ", "Extra emergency requests ")}<input type="number" min={0} max={1000} required value={emergency} onChange={e=>setEmergency(e.target.value)}/></label>
     <button type="submit" disabled={busy}>{busy?tr("保存中…", "Saving…"):tr("保存请求额度", "Save limits")}</button><p role="status">{message}</p>
   </form>;
 }

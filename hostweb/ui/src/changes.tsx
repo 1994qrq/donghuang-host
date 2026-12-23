@@ -209,10 +209,10 @@ export function ChangesPage({
                 <div>
                   <small>
                     {item.origin === "rule"
-                      ? tr("告警记录 ", "Alert record")
+                      ? tr("告警记录 ", "Alert record ")
                       : repair
-                        ? tr("作业登记 ", "Job record")
-                        : tr("处置登记 ", "Action record")}
+                        ? tr("作业登记 ", "Job record ")
+                        : tr("处置登记 ", "Action record ")}
                     {time(item.time)} ·{" "}
                     {sources[item.origin] || sources.unknown}
                   </small>
@@ -338,8 +338,8 @@ export function ChangesPage({
         ) : (
           <div className="pager">
             <span>
-              {tr("作业批次 ", "Job batch")}{page} /{" "}
-              {Math.max(1, Math.ceil(data.total / data.limit))}{tr(" · 本批", "· This batch: ")}{" "}
+              {tr("作业批次 ", "Job batch ")}{page} /{" "}
+              {Math.max(1, Math.ceil(data.total / data.limit))}{tr(" · 本批", " · This batch: ")}{" "}
               {data.items.length}{tr(" 条执行或待核对记录", " actions or pending checks")}
             </span>
             <div>

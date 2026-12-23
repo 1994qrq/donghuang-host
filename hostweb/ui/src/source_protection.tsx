@@ -56,7 +56,7 @@ export function SourceProtectionCard({ value, stale = false, refreshing = false,
       ))}</ul>}
       {value.rules.length > 0 && <p>{tr("如果此地址属于你使用的 CDN 或共享出口，封禁可能影响正常访客。请核对后使用下方按钮解除限制或加入来源白名单；临时限制按显示时间到期。", "Blocking a CDN or shared gateway may affect legitimate visitors. Review before lifting restrictions or adding an exemption. Temporary restrictions expire as shown.")}</p>}
       {value.effect ? <p className="muted">{tr("该来源历史累计记录拦下 ", "Historical drops: ")}{value.effect.packets.toLocaleString()}{tr(" 个数据包 · 计数更新 ", " packets · Updated ")}{time(value.effect.updated)}{tr("。历史计数不表示当前仍在封禁，也不等于每个数据包都是攻击。", ". Counts do not establish an active block or prove that every packet was malicious.")}</p> : value.rules.length > 0 && <p className="muted">{tr("尚无可用的内核拦截计数。", "No kernel counters available.")}</p>}
-      <small className="muted">{stale || expired ? tr("上次读取", "Last read ") : tr("状态读取", "Status read ")}：{time(value.checked_at)}{tr(" · 仅指东皇钟管理的来源限制", "· Donghuang source rules only")}</small>
+      <small className="muted">{stale || expired ? tr("上次读取", "Last read ") : tr("状态读取", "Status read ")}{tr("：", ": ")}{time(value.checked_at)}{tr(" · 仅指东皇钟管理的来源限制", " · Donghuang source rules only")}</small>
       {available && <div className="action-buttons">{actions.map(([request, label]) => request && <button type="button" className="btn subtle" key={label} onClick={() => choose!(request)}>{label}</button>)}</div>}
       {unknown && retry && <button className="btn subtle" type="button" disabled={refreshing} onClick={retry}>{tr("重新核验当前状态", "Recheck current status")}</button>}
     </section>

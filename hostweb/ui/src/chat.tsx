@@ -390,7 +390,7 @@ function Checks({ items, live }: { items: ChatCheck[]; live?: boolean }) {
       <ul>
         {items.map((c, i) => (
           <li key={i} className={c.failed ? "failed" : ""}>
-            <b>{c.origin==="inventory_prefetch"?tr("系统预先读取 · ", "Preloaded ·"):tr("AI 请求 · ", "Requested by AI ·")}{checkNames[c.tool] || c.tool}</b>
+            <b>{c.origin==="inventory_prefetch"?tr("系统预先读取 · ", "Preloaded · "):tr("AI 请求 · ", "Requested by AI · ")}{checkNames[c.tool] || c.tool}</b>
             {c.target && <code>{c.target}</code>}
             <span>{c.result}</span>
           </li>
@@ -482,7 +482,7 @@ function Suggestion({
                 disabled={pending}
                 onClick={() => decide("adopted", tr("仅记录建议，未执行系统操作", "Recommendation recorded without execution"))}
               >
-                <CheckIcon />{tr(" 记录建议（不执行）", "Record only")}
+                <CheckIcon />{tr(" 记录建议（不执行）", " Record only")}
               </button>
             )}
             <button
@@ -582,9 +582,9 @@ function ReplyFailure({ message, autonomous }: { message: ChatMessage; autonomou
   const legacy = autonomous && message.failure_code === "model_output" && !message.model && !attempts.length;
   return <>
     <p>{legacy ? tr("旧版记录未包含模型调用，无法确认这次失败的具体原因。", "This older record has no model history. The cause of failure is unknown.") : autonomous ? message.error?.replace(/，?请(?:点「重试」|重试).*$/, "。") : message.error}</p>
-    {!!message.checks?.length && <p>{tr("已保留 ", "Retained ")}{message.checks.filter(c => !c.failed).length}{tr(" 项核查结果，", "checks, ")}{message.checks.filter(c => c.failed).length}{tr(" 项核查失败。本条没有生成处置结论。", " checks failed. No action conclusion was produced.")}</p>}
-    {last && <details><summary>{tr("第 ", "Page ")}{last.round}{tr(" 轮 · ", " rounds ·")}{attempts.length}{tr(" 次调用", " calls")}{correction ? tr(" · 第 {0} 轮已自动纠正{1}", "· Round {0} corrected automatically{1}", correction.round, correction.failure_code ? tr("（失败）", " (failed)") : tr("（成功）", " (succeeded)")) : ""}</summary>
-      <ol>{attempts.map((a, i) => <li key={i}>{tr("第 ", "Page ")}{a.round}{tr(" 轮 · ", " rounds ·")}{a.model} · {a.recovery ? tr("自动纠正", "Automatic correction") : tr("回答", "Response")}：{a.failure_code || tr("通过校验", "Validated")}</li>)}</ol>
+    {!!message.checks?.length && <p>{tr("已保留 ", "Retained ")}{message.checks.filter(c => !c.failed).length}{tr(" 项核查结果，", " checks, ")}{message.checks.filter(c => c.failed).length}{tr(" 项核查失败。本条没有生成处置结论。", " checks failed. No action conclusion was produced.")}</p>}
+    {last && <details><summary>{tr("第 ", "Round ")}{last.round}{tr(" 轮 · ", " · ")}{attempts.length}{tr(" 次调用", " calls ")}{correction ? tr(" · 第 {0} 轮已自动纠正{1}", " · Round {0} corrected automatically{1}", correction.round, correction.failure_code ? tr("（失败）", " (failed)") : tr("（成功）", " (succeeded)")) : ""}</summary>
+      <ol>{attempts.map((a, i) => <li key={i}>{tr("第 ", "Round ")}{a.round}{tr(" 轮 · ", " · ")}{a.model} · {a.recovery ? tr("自动纠正", "Automatic correction") : tr("回答", "Response")}{tr("：", ": ")}{a.failure_code || tr("通过校验", "Validated")}</li>)}</ol>
     </details>}
   </>;
 }
@@ -695,8 +695,8 @@ function Thread({
                     ? ""
                     : ` · ${data.subject.label}`}{" "}
                   {data.autonomy_task && data.subject.kind === "alert"
-                    ? <>{tr(" · 原事件 ", "· Original event")}{data.observed_at ? time(data.observed_at) : tr("时间未保留", "Time not retained")}{tr(" · 调查开始 ", "· Investigation started ")}{time(data.created)}</>
-                    : <>{tr(" · 开始于 ", "· Started ")}{time(data.created)}</>}
+                    ? <>{tr(" · 原事件 ", " · Original event ")}{data.observed_at ? time(data.observed_at) : tr("时间未保留", "Time not retained")}{tr(" · 调查开始 ", " · Investigation started ")}{time(data.created)}</>
+                    : <>{tr(" · 开始于 ", " · Started ")}{time(data.created)}</>}
                 </small>
               </div>
               <button
@@ -746,12 +746,12 @@ function Thread({
             </form>
           )}
         </header>
-        {data.outcome && <div className="investigation-outcome" role="status"><strong>{tr("调查结果 · ", "Findings ·")}{outcomeNames[data.outcome.state] || data.outcome.state}</strong>
-          {data.outcome.component_scope && <small>{tr("共 ", "Total ")}{data.outcome.component_scope.total}{tr(" 条漏洞记录，本轮选取 ", " vulnerability records. Selected this round: ")}{data.outcome.component_scope.selected}{tr(" 条；选取不等于已核实。", ". Selection does not imply verification.")}{data.outcome.component_scope.source_gaps ? tr(" {0} 条的公告来源不完整。", "{0} records lack complete advisory sources.", data.outcome.component_scope.source_gaps) : ""}</small>}
+        {data.outcome && <div className="investigation-outcome" role="status"><strong>{tr("调查结果 · ", "Findings · ")}{outcomeNames[data.outcome.state] || data.outcome.state}</strong>
+          {data.outcome.component_scope && <small>{tr("共 ", "Total ")}{data.outcome.component_scope.total}{tr(" 条漏洞记录，本轮选取 ", " vulnerability records. Selected this round: ")}{data.outcome.component_scope.selected}{tr(" 条；选取不等于已核实。", ". Selection does not imply verification. ")}{data.outcome.component_scope.source_gaps ? tr(" {0} 条的公告来源不完整。", " {0} records lack complete advisory sources.", data.outcome.component_scope.source_gaps) : ""}</small>}
           <p>{data.outcome.next}</p><details><summary>{tr("案件记录与依据", "Case records and evidence")}</summary><p>{data.outcome.detail}</p>{data.outcome.verified && <small>{tr("已有执行器核验回执；漏洞是否修复以复测为准。", "Executor receipt verified. Retest to confirm remediation.")}</small>}</details>
-          {data.outcome.job_id && <div><small>{tr("作业 ", "Job")}{data.outcome.job_id}</small> · <a href={data.outcome.operation_kind==="action"?"#changes":`#repairs/${encodeURIComponent(data.outcome.job_id)}`}>{tr("查看执行回执", "View receipt")}</a></div>}
+          {data.outcome.job_id && <div><small>{tr("作业 ", "Job ")}{data.outcome.job_id}</small> · <a href={data.outcome.operation_kind==="action"?"#changes":`#repairs/${encodeURIComponent(data.outcome.job_id)}`}>{tr("查看执行回执", "View receipt")}</a></div>}
         </div>}
-        {data.parent_investigation && <p className="investigation-origin">{tr("这条追问只读取证据，不能发起处置。 ", "This follow-up is read only. It cannot initiate actions.")}<a href={`#chat/${data.parent_investigation}`}>{tr("返回原调查与回执", "Back to original investigation and receipts")}</a></p>}
+        {data.parent_investigation && <p className="investigation-origin">{tr("这条追问只读取证据，不能发起处置。 ", "This follow-up is read only. It cannot initiate actions. ")}<a href={`#chat/${data.parent_investigation}`}>{tr("返回原调查与回执", "Back to original investigation and receipts")}</a></p>}
         <div className="chat-messages" aria-live="polite">
           {data.messages.map((m) =>
             m.role === "user" ? (
@@ -834,13 +834,13 @@ function Thread({
                 call(`/api/v1/conversations/${id}/retry`, { method: "POST" })
               }
             >
-              <ArrowClockwiseIcon />{tr(" 重试", "Retry")}
+              <ArrowClockwiseIcon />{tr(" 重试", " Retry")}
             </button>
           )}
           <div ref={end} />
         </div>
         <ErrorBox message={problem} />
-        {autonomous && <div className="investigation-origin">{tr("在下方追问会保留本次调查上下文。 ", "Follow-ups below keep the investigation context.")}{data.followup_id && <a href={`#chat/${data.followup_id}`}>{tr("查看已有追问", "View follow-ups")}</a>}
+        {autonomous && <div className="investigation-origin">{tr("在下方追问会保留本次调查上下文。 ", "Follow-ups below keep the investigation context. ")}{data.followup_id && <a href={`#chat/${data.followup_id}`}>{tr("查看已有追问", "View follow-ups")}</a>}
           {data.subject.kind!=="host" && <AnalyzeButton api={api} subject={freshSubject} label={tr("按当前证据准备处置…", "Prepare action from current evidence…")} onStarted={bump}/>}</div>}
         {data.read_only && !data.parent_investigation && <p className="muted">{tr("独立只读调查 · 不执行处置或修复", "Separate read-only investigation · No actions or repairs")}</p>}
         <div className="chat-quick">
@@ -1051,7 +1051,7 @@ export function ChatPage({
                   bump();
                 }}
               >
-                {tr("确认删除 ", "Confirm deletion")}{data.duplicates}{tr(" 个", " items")}
+                {tr("确认删除 ", "Confirm deletion ")}{data.duplicates}{tr(" 个", " items")}
               </button>
               <button className="link-btn" onClick={() => setTidying(false)}>
                 {tr("取消", "Cancel")}
@@ -1093,13 +1093,13 @@ export function ChatPage({
                   {c.title}
                 </span>
                 <small>
-                  {refKinds[c.subject.kind]} · {c.autonomous ? tr("调查更新 ", "Investigation updates") : ""}{time(c.updated)}
+                  {refKinds[c.subject.kind]} · {c.autonomous ? tr("调查更新 ", "Investigation updates ") : ""}{time(c.updated)}
                   {c.autonomous && <b>{key && !first ? tr("历史调查", "Past investigations") : tr("自主调查", "Autonomous investigations")}</b>}
                   {c.open_suggestions > 0 && (
                     <b>{c.open_suggestions}{tr(" 条建议待定", " suggestions pending")}</b>
                   )}
                 </small>
-                {c.autonomous && c.subject.kind === "alert" && <small>{tr("原事件 ", "Original event")}{c.observed_at ? time(c.observed_at) : tr("时间未保留", "Time not retained")}{tr(" · 调查开始 ", "· Investigation started ")}{time(c.created)}</small>}
+                {c.autonomous && c.subject.kind === "alert" && <small>{tr("原事件 ", "Original event ")}{c.observed_at ? time(c.observed_at) : tr("时间未保留", "Time not retained")}{tr(" · 调查开始 ", " · Investigation started ")}{time(c.created)}</small>}
                 {c.last && <em>{c.last}</em>}
               </a>
               {first && key && group && group.length>1 && <button className="link-btn investigation-history" aria-expanded={!!expanded[key]} onClick={()=>setExpanded(v=>({...v,[key]:!v[key]}))}>{expanded[key]?tr("收起历史调查", "Collapse history"):tr("展开同组件历史（{0} 条）", "Expand component history ({0})", group.length-1)}</button>}
@@ -1119,7 +1119,7 @@ export function ChatPage({
           ) : (
             <section className="chat-thread">
               <p className="muted">
-                <ChatsCircleIcon />{tr(" 选择左侧的对话", "Select a conversation")}
+                <ChatsCircleIcon />{tr(" 选择左侧的对话", " Select a conversation")}
               </p>
             </section>
           )}

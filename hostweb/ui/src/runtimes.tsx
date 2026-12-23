@@ -90,7 +90,7 @@ export function RuntimesPage({ api, revision }: Props) {
     <ErrorBox message={error} />
     <div className="asset-status">
       <span><Pill level={data?.collection_status?.source_runtime === "complete" ? "info" : "medium"}>{data?.collection_status?.source_runtime === "complete" ? tr("本轮支持范围已采集", "Supported scope collected") : tr("组件覆盖待核验", "Coverage unverified")}</Pill></span>
-      <span className="muted">{tr("最近采集 ", "Last collected")}{time(data?.collected_at)}</span>
+      <span className="muted">{tr("最近采集 ", "Last collected ")}{time(data?.collected_at)}</span>
     </div>
     <div className="metric-grid">
       {[[tr("已识别组件", "Identified components"), "components", tr("按安装路径与执行范围区分", "By installation path and execution scope")], [tr("独立安装", "Standalone install"), "ownership_unowned", tr("包库与文件归属核对后确定", "After package and ownership checks")], [tr("未见关联监听", "No linked listener"), "without_listeners", tr("仅统计监听关联完整的组件", "Only components with complete listener checks")], [tr("需要补充证据", "Evidence needed"), "needs_review", tr("旧实例、身份或版本缺口", "Stale instances or identity and version gaps")]].map(([label, key, note]) => <div className="metric" key={key}><div><span>{label}</span></div><strong>{data ? data.counts[key] || 0 : "—"}</strong><small>{note}</small></div>)}
@@ -100,7 +100,7 @@ export function RuntimesPage({ api, revision }: Props) {
       <p>{tr("核验 PHP、Node.js 和 Python 的实际运行代码，包括非监听进程。共享核心与启动器分别记录；嵌入式宿主、标准库或来源未核验时显示缺口。", "Inspect running PHP, Node.js and Python, including background workers. Shared cores and launchers are separate. Gaps include embedded hosts, libraries and origins.")}</p>
       <p>{tr("候选识别使用实际程序名称与核心库映射。静态改名程序、本轮未启动的解释器及未识别的嵌入宿主仍需补充核验。", "Candidates use executable names and library mappings. Renamed static binaries, inactive interpreters and unknown embedded hosts require further checks.")}</p>
       <p>{tr("本轮读取 ", "Read ")}{((data?.runtime_collection?.bytes_read || 0) / 1048576).toFixed(1)} MiB · {data?.runtime_collection?.unique_objects || 0}{tr(" 个唯一文件 · 新读取 ", " unique files · New reads: ")}{data?.runtime_collection?.read_objects ?? "—"}{tr(" 个 · ", " · ")}{data?.counts.listener_unknown || 0}{tr(" 个组件的监听关联尚不完整。缓存复用保留原内容核验时间。", " components with incomplete listener links. Cached checks keep their original timestamp.")}</p>
-      {!!data?.runtime_collection?.truncated_candidates && <p>{tr("另有 ", "Plus ")}{data.runtime_collection.truncated_candidates}{tr(" 个候选达到本轮保留上限，仍需补充核验。", "candidates reached retention limit and still need verification.")}</p>}
+      {!!data?.runtime_collection?.truncated_candidates && <p>{tr("另有 ", "Plus ")}{data.runtime_collection.truncated_candidates}{tr(" 个候选达到本轮保留上限，仍需补充核验。", " candidates reached retention limit and still need verification.")}</p>}
     </details>
     {data?.scan_state === "error" && <ErrorBox message={data.scan_detail || tr("本轮漏洞扫描失败，已保留此前线索。", "Scan failed. Earlier signals retained.")} />}
     <Panel>
@@ -146,19 +146,19 @@ export function RuntimeEvidence({ component: c, historical = false }: { componen
     {(c.builds || []).map((b) => <div className="receipt" key={b.id}>
       <strong>{c.component.toUpperCase()} {b.version || tr("版本未知", "Unknown version")}</strong><p><Pill level={b.version_state === "corroborated" ? "info" : "medium"}>{versionLabel(b.version_state)}</Pill></p>
       <p>{b.reason || tr("本地版本证据不代替发行来源、补丁与配置条件核验。", "Local version checks cannot establish distribution origin, patches or configuration.")}</p>
-      <small className="wrap-anywhere">{tr("文件内容核验于 ", "Contents verified ")}{time(b.checked_at)}{tr(" · 方法 ", "· Method ")}{b.method}</small>
+      <small className="wrap-anywhere">{tr("文件内容核验于 ", "Contents verified ")}{time(b.checked_at)}{tr(" · 方法 ", " · Method ")}{b.method}</small>
       <details><summary>{tr("文件与元数据摘要", "File and metadata digest")}</summary><p className="mono wrap-anywhere">SHA256：{b.sha256 || tr("未取得完整摘要", "Incomplete digest")}</p><p className="mono wrap-anywhere">{tr("元数据证据：", "Metadata: ")}{b.metadata_digest || tr("未核验", "Unverified")}</p><p className="mono wrap-anywhere">{tr("文件身份：", "File identity: ")}{b.file_identity || tr("未核验", "Unverified")}</p>
         {b.code_objects?.map((o) => <div className="receipt" key={o.role + o.path}><strong>{o.role === "core" ? tr("共享核心", "Shared core") : o.role === "launcher" ? tr("启动器", "Launcher") : tr("启动器与内置核心", "Launcher and built-in core")}</strong><p className="mono wrap-anywhere">{o.path}</p><small>{o.host_bound ? tr("已核对主机文件身份", "Host file identity verified") : tr("主机绑定待核验", "Host binding unverified")}</small><p className="mono wrap-anywhere">SHA256：{o.sha256 || tr("未取得", "Unavailable")}</p></div>)}
       </details>
     </div>)}
     {!!c.disk_builds?.length && <><h3 className="section-title">{tr("待重启核验的磁盘版本", "Disk version awaiting restart")}</h3>{c.disk_builds.map((b) => <div className="receipt" key={b.id}><strong>{c.component.toUpperCase()} {b.version || tr("版本未知", "Unknown version")}</strong><p><Pill level="medium">{tr("磁盘观测，不代表旧进程已更新", "Disk observation only. Older processes may differ.")}</Pill></p><p>{b.reason}</p><small>{tr("核验于 ", "Verified ")}{time(b.checked_at)}</small><details><summary>{tr("磁盘文件摘要", "Disk file digest")}</summary><p className="mono wrap-anywhere">SHA256：{b.sha256 || tr("未取得", "Unavailable")}</p></details></div>)}</>}
     {!!c.packages?.length && <><h3 className="section-title">{tr("包库登记", "Package database")}</h3>{c.packages.map((p) => <div className="software-row" key={p.name + p.version + p.architecture}><strong>{p.name}</strong><span className="mono">{p.version}</span><small>{p.architecture || tr("架构待核验", "Architecture unknown")}</small></div>)}</>}
-    <h3 className="section-title">{tr("实际实例 · ", "Instances ·")}{c.instance_count}</h3>
+    <h3 className="section-title">{tr("实际实例 · ", "Instances · ")}{c.instance_count}</h3>
     {(c.instances || []).map((p) => <div className="receipt" key={p.process_key + p.build_id}>
       <strong>PID {p.pid} · {p.unit || tr("非 systemd 单元", "Outside systemd")}</strong>
-      <p>{tr("运行版本 ", "Runtime version")}{builds.get(p.build_id)?.version || tr("待核验", "Pending verification")} · {p.code_state === "current" ? tr("运行文件未发现替换", "Executable replacement not observed") : gaps[p.code_state] || tr("代码状态待核验", "Code state unverified")}</p>
+      <p>{tr("运行版本 ", "Runtime version ")}{builds.get(p.build_id)?.version || tr("待核验", "Pending verification")} · {p.code_state === "current" ? tr("运行文件未发现替换", "Executable replacement not observed") : gaps[p.code_state] || tr("代码状态待核验", "Code state unverified")}</p>
       <small>{tr("映射：", "Mappings: ")}{p.mapping_state === "current" ? tr("身份已核对", "Identity verified") : p.mapping_state === "stale" ? tr("仍有旧文件映射", "Old file still mapped") : tr("未完整核验", "Partially verified")}</small>
-      {!!p.generation_evidence?.length && <details><summary>{tr("代码观测与进程启动顺序", "Code observation and process start")}</summary>{p.generation_evidence.map((g) => <p key={g.evidence_id}>{tr("代码观测上界 ", "Latest possible observation")}{g.observed_upper_tick}{tr(" ticks → 进程启动 ", "ticks → Process start ")}{g.process_start_ticks}{tr(" ticks · 时钟 ", "ticks · Clock ")}{g.tick_hz} Hz</p>)}</details>}
+      {!!p.generation_evidence?.length && <details><summary>{tr("代码观测与进程启动顺序", "Code observation and process start")}</summary>{p.generation_evidence.map((g) => <p key={g.evidence_id}>{tr("代码观测上界 ", "Latest possible observation ")}{g.observed_upper_tick}{tr(" ticks → 进程启动 ", " ticks → Process start ")}{g.process_start_ticks}{tr(" ticks · 时钟 ", " ticks · Clock ")}{g.tick_hz} Hz</p>)}</details>}
     </div>)}
     <details className="evidence-summary"><summary>{tr("主体及采集证据标识", "Identity and evidence IDs")}</summary><p className="mono wrap-anywhere">{tr("主体：", "Identity: ")}{c.subject_key || tr("未建立", "Not established")}</p><p className="mono wrap-anywhere">{tr("证据：", "Evidence: ")}{c.evidence_id}</p></details>
   </>;
@@ -170,10 +170,10 @@ function RuntimeDetail({ id, api, revision }: { id: string; api: Props["api"]; r
   const c = data.component;
   return <div className="drawer-body">
     <ErrorBox message={error} />
-    <div className="detail-title"><Pill level="info">{c.component.toUpperCase()}</Pill><h2>{states[c.state] || tr("运行组件", "Running components")}</h2><p>{tr("本轮采集 ", "Current collection")}{time(data.collected_at)}</p></div>
+    <div className="detail-title"><Pill level="info">{c.component.toUpperCase()}</Pill><h2>{states[c.state] || tr("运行组件", "Running components")}</h2><p>{tr("本轮采集 ", "Current collection ")}{time(data.collected_at)}</p></div>
     <RuntimeEvidence component={c} />
     <h3 className="section-title">{tr("漏洞核对", "Vulnerability checks")}</h3>
-    <div className="evidence-summary"><strong>{queryStates[data.query_state] || tr("待核验", "Pending verification")}</strong><p>{data.query_detail}</p><small>{tr("最近扫描完成 ", "Last scan completed")}{time(data.scan_completed_at)}</small></div>
+    <div className="evidence-summary"><strong>{queryStates[data.query_state] || tr("待核验", "Pending verification")}</strong><p>{data.query_detail}</p><small>{tr("最近扫描完成 ", "Last scan completed ")}{time(data.scan_completed_at)}</small></div>
     {data.findings.map((f) => <div className="receipt" key={f.id}><strong>{f.vulnerability} · {f.installed_version}</strong><p><Pill level={f.status === "not_affected" ? "info" : f.severity}>{verdicts[f.status] || f.status}</Pill></p><p>{f.reason}</p><a className="link-btn" href={`#vulnerabilities?${new URLSearchParams({ runtime: c.id, id: f.id })}`}>{tr("查看漏洞依据与复测", "View evidence and retest")}<ArrowRightIcon size={15} /></a></div>)}
     {data.findings_total > data.findings_limit && <p className="muted">{tr("显示前 ", "Showing first ")}{data.findings_limit}{tr(" 条，共 ", " of ")}{data.findings_total}{tr(" 条。", " records.")}<a href={`#vulnerabilities?runtime=${encodeURIComponent(c.id)}`}>{tr("在漏洞页查看全部", "All vulnerabilities")}</a></p>}
     {!data.findings.length && <p className="muted">{data.query_state === "distribution" ? tr("请在漏洞中心按上面的包名核对发行版修复状态。", "Check distribution fix status by package name in Vulnerabilities.") : data.query_state === "checked" ? tr("本轮未列出需处理的已识别问题，具体查询范围见上方。", "No identified issue listed for action. See query scope above.") : tr("适用性尚未核对完成，空列表不表示没有漏洞。", "Applicability incomplete. Empty results cannot exclude vulnerabilities.")}</p>}

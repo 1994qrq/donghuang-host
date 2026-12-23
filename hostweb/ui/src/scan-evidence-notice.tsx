@@ -13,7 +13,7 @@ export function ScanEvidenceNotice({ state, completed, open }: {
   if (!state || !description[state]) return null;
   const known = hasScanEvidence(completed);
   return <p className="help" role="status" data-scan-evidence={state}>
-    <strong>{description[state]}。</strong>{known
+    <strong>{description[state]}{tr("。", ".")}</strong>{known
       ? tr("当前漏洞数和清单来自上次完成的扫描（{0}），本轮尚未验证。", "Counts and findings are from the last completed scan ({0}). Unverified this round.", time(completed))
       : tr("暂无已完成的扫描结果，不能据此判断没有漏洞。", "No completed scan. Vulnerabilities may exist.")}
     {open && <button className="link-btn" onClick={open}>{tr("查看漏洞扫描", "View scan")}</button>}

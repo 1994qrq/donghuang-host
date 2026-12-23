@@ -26,7 +26,7 @@ export function AboutPage({ api }: { api: API }) {
         <div className="panel-body form-stack">
           <ErrorBox message={error} />
           {error && <button className="btn subtle" onClick={retry}>{tr("重新读取版本", "Refresh version")}</button>}
-          <p><strong>{data?.current || tr("版本待核实", "Version unconfirmed")}</strong> · {data?.arch || tr("架构待核实", "Architecture unconfirmed")}{tr(" · 构建于 ", "· Built ")}{time(data?.built_at)}</p>
+          <p><strong>{data?.current || tr("版本待核实", "Version unconfirmed")}</strong> · {data?.arch || tr("架构待核实", "Architecture unconfirmed")}{tr(" · 构建于 ", " · Built ")}{time(data?.built_at)}</p>
           <p>{tr("源码修订：", "Source revision: ")}<code className="build-revision">{data?.revision || tr("未提供", "Unavailable")}</code></p>
           {data?.installed && data.current !== data.installed && <p role="status">{tr("磁盘版本为 ", "On disk: ")}{data.installed}{tr("，和运行版本不同。请查看版本与更新回执。", ". Running version differs. Check update receipts.")}</p>}
           <p>{tr("项目代码按 AGPL-3.0-only 提供。发行或修改后提供网络服务时，请向用户提供与此修订匹配的对应源码。第三方组件适用各自的许可。", "Licensed under AGPL-3.0-only. Provide corresponding source for this revision when distributing or hosting a modified version for network users. Third-party components retain their licences.")}</p>
@@ -36,7 +36,7 @@ export function AboutPage({ api }: { api: API }) {
       <div className="settings-grid">
         <Panel title={tr("支持的能力", "Capabilities")}>
           <ul className="about-list">{supported.map(item => <li key={item}><InfoIcon/>{item}</li>)}</ul>
-          <div className="panel-body"><a className="btn subtle" href="#settings/sensors">{tr("核对本机实际采集 ", "Check actual coverage")}<ArrowRightIcon/></a></div>
+          <div className="panel-body"><a className="btn subtle" href="#settings/sensors">{tr("核对本机实际采集 ", "Check actual coverage ")}<ArrowRightIcon/></a></div>
         </Panel>
         <Panel title={tr("覆盖边界", "Coverage limits")}>
           <ul className="about-list">{limits.map(item => <li key={item}><WarningCircleIcon/>{item}</li>)}</ul>

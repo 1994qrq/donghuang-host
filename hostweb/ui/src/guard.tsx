@@ -217,7 +217,7 @@ export function Remedies({
           <div>
             <strong className="mono">{f.path}</strong>
             <small>
-              {tr("已隔离 · ", "Quarantined ·")}{time(f.time)} · {f.reason}
+              {tr("已隔离 · ", "Quarantined · ")}{time(f.time)} · {f.reason}
             </small>
           </div>
           <button className="btn subtle" onClick={() => act({ kind: "restore_file", quarantine_id: f.id, alert_id: "" })}>
@@ -230,7 +230,7 @@ export function Remedies({
           <div>
             <strong className="mono">{u.unit}</strong>
             <small>
-              {tr("已禁用自启 · ", "Startup disabled ·")}{time(u.time)} · {u.reason}
+              {tr("已禁用自启 · ", "Startup disabled · ")}{time(u.time)} · {u.reason}
             </small>
           </div>
           <button className="btn subtle" onClick={() => act({ kind: "enable_unit", unit: u.unit, alert_id: "" })}>
@@ -520,7 +520,7 @@ export function EmergencyPanel({
           </span>
         </label>
         <p className="help">{tr("30 分钟内须同时发现 Web 服务启动 Shell，以及独立的脚本写入或外连记录。仅有漏洞或文件变化不触发。此权限独立于 AI 自主处置和规则封禁。暂停自主处置不会关闭紧急停服，停服会中断该服务的正常访问。", "A web shell execution and a separate script write or outbound connection must occur within 30 minutes. A vulnerability or file change alone is insufficient. This permission is independent of autonomous actions and rule blocking. Pausing autonomy leaves emergency stops enabled. Stopping a service interrupts access.")}</p>
-        {snapshotAt && <p className="help">{tr("助手状态与规则来自", "Helper status and rules from ")}{snapshotAt === "unknown" ? tr("时间未知的旧快照", "a snapshot of unknown age") : tr(" {0} 的快照", "snapshot at {0}", time(snapshotAt))}{tr("；开关读取当前配置，提交前重新预览。", ". The switch reflects current settings. Preview again before submission.")}</p>}
+        {snapshotAt && <p className="help">{tr("助手状态与规则来自", "Helper status and rules from ")}{snapshotAt === "unknown" ? tr("时间未知的旧快照", "a snapshot of unknown age") : tr(" {0} 的快照", " snapshot at {0}", time(snapshotAt))}{tr("；开关读取当前配置，提交前重新预览。", ". The switch reflects current settings. Preview again before submission.")}</p>}
         {info && !info.available && (
           <p className="notify-bad">
             {snapshotAt ? tr("旧快照中的停服务助手不可用，当前状态待核对；请以提交前的配置预览为准。", "The stop helper was unavailable in the previous snapshot. Verify it in the current preview.") : tr("停服务助手还没有安装，这个开关暂时不能打开。用新版安装包重新安装一次即可（sudo bash install.sh）。", "The service-stop helper is missing. Reinstall from a verified updated package before enabling this setting.")}

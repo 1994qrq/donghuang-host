@@ -341,7 +341,7 @@ function MatterDetail(props: MatterProps) {
           ? tr("AI 正在解析这件事…", "AI is analysing this item…")
           : g.chat.answer || tr("AI 还没有给出结论。", "No AI conclusion yet.")}
       </p>
-      <small>{time(g.chat.updated)}{tr(" · 打开对话，可以继续追问", "· Open chat to follow up")}</small>
+      <small>{time(g.chat.updated)}{tr(" · 打开对话，可以继续追问", " · Open chat to follow up")}</small>
     </a>
   ) : canAnalyze(g) ? (
     <div className="detail-ai none">

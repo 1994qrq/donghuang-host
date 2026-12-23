@@ -200,7 +200,7 @@ function SuppressForm({
             checked={matchSource}
             onChange={(e) => setMatchSource(e.target.checked)}
           />
-          {tr("仅匹配来源 ", "Match source only")}<span className="mono">{alert.source}</span>
+          {tr("仅匹配来源 ", "Match source only ")}<span className="mono">{alert.source}</span>
         </label>
       )}
       {singleAsset && (
@@ -246,7 +246,7 @@ function SuppressForm({
           {tr("可能失陷（Web 服务派生 shell、Web 脚本写入、失败后的成功登录）、关联漏洞或严重级别的告警永远不会被忽略。", "Potential compromise, linked vulnerabilities and critical alerts cannot be suppressed. Examples include web shells, script writes and successful login after failures.")}
           {!matchSource &&
             external &&
-            tr(" 未限定来源时，所有来源的同类告警都会被忽略，请确认这是预期行为。", "Without a source filter, matching alerts from every source will be suppressed. Confirm this scope.")}
+            tr(" 未限定来源时，所有来源的同类告警都会被忽略，请确认这是预期行为。", " Without a source filter, matching alerts from every source will be suppressed. Confirm this scope.")}
         </p>
       </div>
       <ErrorBox message={error} />
@@ -306,7 +306,7 @@ export function SuppressionList({
                     <strong>{kindNames[r.kind] || r.kind}</strong>
                     <small className="mono">
                       {r.source ? tr("来源 {0}", "Source {0}", r.source) : tr("任意来源", "Any source")}
-                      {r.asset_id ? tr(" · 指定资产", "· Selected asset") : ""}
+                      {r.asset_id ? tr(" · 指定资产", " · Selected asset") : ""}
                     </small>
                   </td>
                   <td>{r.reason}</td>

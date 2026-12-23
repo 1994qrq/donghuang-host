@@ -274,11 +274,11 @@ function ListenerAssetsPage({ api, revision, refresh, act }: Props) {
           </Pill>
           <span className="muted">{data?.os?.PRETTY_NAME || tr("Linux 主机", "Linux host")}</span>
         </span>
-        <span className="muted">{tr("最近采集 ", "Last collected")}{time(data?.collected_at)}</span>
+        <span className="muted">{tr("最近采集 ", "Last collected ")}{time(data?.collected_at)}</span>
       </div>
       {data && <details className="collection-warnings">
         <summary>{tr("服务和应用协议是怎么识别的？", "How are services and protocols identified?")}</summary>
-        <p>{tr("监听进程：将内核套接字与进程对应。ss（iproute2）：", "Listeners: kernel sockets are matched to processes. ss (iproute2): ")}{ssStatus[data.listener_sources?.ss || ""] || tr("本次快照未记录", "Missing in this snapshot")}。</p>
+        <p>{tr("监听进程：将内核套接字与进程对应。ss（iproute2）：", "Listeners: kernel sockets are matched to processes. ss (iproute2): ")}{ssStatus[data.listener_sources?.ss || ""] || tr("本次快照未记录", "Missing in this snapshot")}{tr("。", ".")}</p>
         <p>{tr("应用协议：可使用服务配置或已有的 Zeek 流量日志。Zeek：", "Application protocols can come from service configuration or existing Zeek logs. Zeek: ")}{zeekStatus[data.listener_sources?.zeek || ""] || tr("本次快照未记录", "Missing in this snapshot")}{tr("。没有证据时显示“未确认”，不会按端口号猜测。", ". Without evidence the protocol stays unconfirmed. Port numbers alone are insufficient.")}</p>
       </details>}
       <div className="metric-grid">
@@ -324,10 +324,10 @@ function ListenerAssetsPage({ api, revision, refresh, act }: Props) {
       {data?.process_sweep && (
         <details className={data.process_sweep.state === "complete" ? "evidence-summary" : "collection-warnings"}>
           <summary>
-            {tr("全进程运行证据 · 已检查 ", "Process evidence · Inspected ")}{data.process_sweep.inspected}{tr(" 个用户态进程 · ", "user-space processes ·")}{data.process_sweep.state === "complete" ? tr("两轮观测完整", "Two complete passes") : tr("覆盖待补充", "Coverage incomplete")}
+            {tr("全进程运行证据 · 已检查 ", "Process evidence · Inspected ")}{data.process_sweep.inspected}{tr(" 个用户态进程 · ", " user-space processes · ")}{data.process_sweep.state === "complete" ? tr("两轮观测完整", "Two complete passes") : tr("覆盖待补充", "Coverage incomplete")}
           </summary>
           <p>{tr("观测窗口：", "Observation window: ")}{time(data.process_sweep.started_at)}{tr(" 至 ", " to ")}{time(data.process_sweep.ended_at)}{tr("。检查包含不监听端口的后台进程；两次观测之间启动又退出的短命进程不在这项完整性声明内。", ". Includes non-listening background processes. Processes that start and stop between passes may be missed.")}</p>
-          <p>{tr("记录 ", "Recorded ")}{data.process_sweep.enumerated}{tr(" 个进程条目；内核线程 ", " process entries. Kernel threads: ")}{data.process_sweep.kernel_threads}{tr("，已结束 ", ", exited ")}{data.process_sweep.vanished + data.process_sweep.zombies}{tr("，读取受限 ", ", access limited ")}{data.process_sweep.unreadable}{tr("，映射不完整 ", ", partial mappings ")}{data.process_sweep.maps_incomplete}{tr("，范围未知 ", ", unknown scope ")}{data.process_sweep.unknown_scopes}。</p>
+          <p>{tr("记录 ", "Recorded ")}{data.process_sweep.enumerated}{tr(" 个进程条目；内核线程 ", " process entries. Kernel threads: ")}{data.process_sweep.kernel_threads}{tr("，已结束 ", ", exited ")}{data.process_sweep.vanished + data.process_sweep.zombies}{tr("，读取受限 ", ", access limited ")}{data.process_sweep.unreadable}{tr("，映射不完整 ", ", partial mappings ")}{data.process_sweep.maps_incomplete}{tr("，范围未知 ", ", unknown scope ")}{data.process_sweep.unknown_scopes}{tr("。", ".")}</p>
           <p>{tr("旧映射归属记录 ", "Stale mapping ownership records: ")}{data.runtime_use_counts?.stale || 0}{tr(" 条；归属未确定的旧映射 ", ". Unattributed old mappings: ")}{data.runtime_use_counts?.unattributed_stale || 0}{tr(" 条。仍有旧代码或范围不明时，软件包升级不会直接显示为已确认修复。", ". Package upgrades cannot confirm remediation while old code or unknown scope remains.")}</p>
         </details>
       )}
@@ -459,7 +459,7 @@ function ListenerAssetsPage({ api, revision, refresh, act }: Props) {
                     </Pill>
                     {a.profile.status === "ready" && !a.profile.inference && (
                       <small>
-                        {tr("置信度 ", "Confidence")}{(a.profile.confidence * 100).toFixed(0)}%
+                        {tr("置信度 ", "Confidence ")}{(a.profile.confidence * 100).toFixed(0)}%
                       </small>
                     )}
                     {a.profile.inference && (
@@ -594,7 +594,7 @@ export function AssetDetail({
         </p>
         {a.profile.status === "ready" && (
           <small>
-            {a.profile.model}{tr(" · 置信度 ", "· Confidence")}{(a.profile.confidence * 100).toFixed(0)}
+            {a.profile.model}{tr(" · 置信度 ", " · Confidence ")}{(a.profile.confidence * 100).toFixed(0)}
             % · {time(a.profile.time)}
           </small>
         )}
@@ -602,17 +602,17 @@ export function AssetDetail({
       {a.profile.inference && (
         <div className="evidence-summary inference-box">
           <h3>
-            {tr("AI 推断 · ", "AI inference ·")}{a.profile.inference.service}（
+            {tr("AI 推断 · ", "AI inference · ")}{a.profile.inference.service}{tr("（", " (")}
             {categories[a.profile.inference.category] ||
               a.profile.inference.category}
-            ）
+            {tr("）", ")")}
           </h3>
           <p>
             {tr("依据进程的 systemd 单元、命令参数名、脚本文件名或应用清单推断，置信度", "Inferred from the systemd unit, argument names, script name or application manifest. Confidence ")}{" "}
             {(a.profile.inference.confidence * 100).toFixed(0)}{tr("%。 这是模型推断，不是采集事实，不参与漏洞版本匹配或自动处置。", "%. Model inference only. Excluded from version matching and automatic actions.")}
           </p>
           <small className="mono">
-            {tr("引用证据 ", "Evidence references")}{a.profile.inference.evidence_ids.join("、")}
+            {tr("引用证据 ", "Evidence references ")}{a.profile.inference.evidence_ids.join("、")}
           </small>
         </div>
       )}
@@ -625,7 +625,7 @@ export function AssetDetail({
           </p>
           <p className="mono wrap-anywhere">{p.executable}</p>
           <p>{executionScopes[p.execution_scope?.kind || "unknown"] || tr("执行范围未核验", "Execution scope unverified")}</p>
-          <small>{tr("映射：", "Mappings: ")}{p.maps_state === "complete" ? tr("已读取", "Loaded ") : tr("未完整读取", "Partially read")}{tr(" · 运行文件：", "· Running file: ")}{p.runtime_state === "current" ? tr("身份已核对", "Identity verified") : p.runtime_state === "stale" ? tr("仍持有旧文件", "Old file still open") : tr("待核验", "Pending verification")}{p.execution_scope?.kind === "host_derived" && !p.host_executable ? tr(" · 可执行文件不等于主机同路径文件", "· Executable differs from the same host path") : ""}</small>
+          <small>{tr("映射：", "Mappings: ")}{p.maps_state === "complete" ? tr("已读取", "Loaded ") : tr("未完整读取", "Partially read")}{tr(" · 运行文件：", " · Running file: ")}{p.runtime_state === "current" ? tr("身份已核对", "Identity verified") : p.runtime_state === "stale" ? tr("仍持有旧文件", "Old file still open") : tr("待核验", "Pending verification ")}{p.execution_scope?.kind === "host_derived" && !p.host_executable ? tr(" · 可执行文件不等于主机同路径文件", " · Executable differs from the same host path") : ""}</small>
           {p.source_runtime && <p>{p.source_runtime.component.toUpperCase()} · {p.source_runtime.state === "verified" ? p.source_runtime.version : tr("版本待核验", "Version unverified")} · {p.source_runtime.code_state === "stale" ? tr("运行代码仍有旧映射", "Stale code still mapped") : p.source_runtime.state === "verified" ? tr("二进制与安装元数据一致；本地安全补丁未核验", "Binary matches installation metadata. Local patches unverified.") : p.source_runtime.reason || tr("尚无完整版本证据", "Incomplete version evidence")}</p>}
           <small className="mono wrap-anywhere">{p.cgroup}</small>
         </div>

@@ -283,7 +283,7 @@ export function AutonomyPanel({
       {typeof data?.unknown_observation_count === "number" &&
         data.unknown_observation_count > 0 && (
           <p role="status">
-            {tr("历史未知作业后台核对 ", "Background review of unresolved jobs")}{data.unknown_observation_count}{tr(" 条", " records")}
+            {tr("历史未知作业后台核对 ", "Background review of unresolved jobs ")}{data.unknown_observation_count}{tr(" 条", " records")}
             {data.unknown_observation_detail
               ? ` · ${data.unknown_observation_detail}`
               : ""}
@@ -324,7 +324,7 @@ export function AutonomyPanel({
       ) : (
         <>
           <p>
-            {tr("root 授权 ", "Root grant")}{policy?.revision}{tr(" · 有效至", "· Valid until ")}{" "}
+            {tr("root 授权 ", "Root grant ")}{policy?.revision}{tr(" · 有效至", " · Valid until ")}{" "}
             {policy?.mode === "host_all_in" &&
             policy.ttl_mode === "until_revoked" &&
             policy.expires_at === null
@@ -535,7 +535,7 @@ export function AutonomyPanel({
                           </button>
                         )}
                       {c.acknowledged && !c.acknowledged.startsWith("0001") ? (
-                        <small>{tr("已阅 ", "Reviewed")}{time(c.acknowledged)}</small>
+                        <small>{tr("已阅 ", "Reviewed ")}{time(c.acknowledged)}</small>
                       ) : (
                         <button
                           className="btn subtle"
@@ -571,7 +571,7 @@ export function AutonomyPanel({
               · {labels[unknownCase.state] || unknownCase.state}
             </p>
             <p>{unknownCase.detail}</p>
-            {unknownCase.job_id && <small>{tr("原作业 ", "Original job")}{unknownCase.job_id}</small>}
+            {unknownCase.job_id && <small>{tr("原作业 ", "Original job ")}{unknownCase.job_id}</small>}
             <p>
               {tr("系统会使这条记录的旧执行请求失效，并保留原作业、回执和备份。此操作不会重试或撤销动作，也不代表已恢复业务。", "The old request expires. The job, receipt and backups remain. No retry or reversal occurs. Recovery is unconfirmed.")}
             </p>
@@ -631,10 +631,10 @@ export function AutonomyPanel({
         >
           <div className="dialog-body form-stack">
             <p>
-              {tr("开启范围：", "Enable for: ")}<strong>{hostMode ? tr("整机及新发现的调查目标", "Entire host and newly discovered targets") : scopes.join("、")}</strong>{tr(" · 巡查间隔 ", "· Interval ")}{interval}{tr(" 分钟", " minutes")}
+              {tr("开启范围：", "Enable for: ")}<strong>{hostMode ? tr("整机及新发现的调查目标", "Entire host and newly discovered targets") : scopes.join("、")}</strong>{tr(" · 巡查间隔 ", " · Interval ")}{interval}{tr(" 分钟", " minutes")}
             </p>
             {hostMode ? <>
-              <p>{tr("授权版本 ", "Grant revision")}{policy?.revision}{tr("。仅可依据证据临时封禁来源、维护已安装的软件包。服务重启和容器处置须单独确认。升级脚本仍可能中断业务，不保证降级。", ". Temporary source blocks and installed package upgrades only. Service restarts and container actions require separate approval. Package scripts may interrupt service. Downgrades are not guaranteed.")}</p>
+              <p>{tr("授权版本 ", "Grant revision ")}{policy?.revision}{tr("。仅可依据证据临时封禁来源、维护已安装的软件包。服务重启和容器处置须单独确认。升级脚本仍可能中断业务，不保证降级。", ". Temporary source blocks and installed package upgrades only. Service restarts and container actions require separate approval. Package scripts may interrupt service. Downgrades are not guaranteed.")}</p>
               <p>{tr("整机自主不会自动改写文件、撤防、隔离文件或结束进程。独立紧急停服仍以设置页的授权为准。", "Host-wide autonomy cannot automatically edit files, lift protections, quarantine files or terminate processes. Emergency stops have separate settings.")}</p>
             </> : <p>
               {tr("AI 可以修改这些范围内的文件、运行已授权命令及重启指定服务；命令和重启可能中断业务。可恢复的文件计划在验证失败时尝试恢复；软件升级、数据库操作或外部命令不承诺通用回滚。容器停止是遏制措施。", "AI may edit authorised files, run approved commands and restart listed services. These actions can interrupt service. Eligible files may be restored on failed verification. Upgrades, database and external operations offer no general rollback. Container stops are for containment.")}

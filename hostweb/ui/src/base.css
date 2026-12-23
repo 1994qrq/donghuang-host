@@ -544,7 +544,7 @@ label {
   border-bottom: 1px solid var(--border);
 }
 .toolbar > select {
-  max-width: 150px;
+  max-width: 176px;
   font-size: var(--text-sm);
 }
 .tabs {

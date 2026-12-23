@@ -233,9 +233,9 @@ export function EnableProtection({
                           <span>
                             <code>{s.source}</code>
                             <small>
-                              {s.user ? tr("账号 {0} · ", "Account {0} ·", s.user) : ""}
-                              {tr("最近登录 ", "Last login")}{time(s.last).slice(0, 11)}
-                              {s.count > 1 ? tr(" · 共 {0} 次", "· {0} total", s.count) : ""}
+                              {s.user ? tr("账号 {0} · ", "Account {0} · ", s.user) : ""}
+                              {tr("最近登录 ", "Last login ")}{time(s.last).slice(0, 11)}
+                              {s.count > 1 ? tr(" · 共 {0} 次", " · {0} total", s.count) : ""}
                             </small>
                           </span>
                         </label>
@@ -275,7 +275,7 @@ export function EnableProtection({
                         <code>{c.source}</code>
                         <span>
                           {c.label}
-                          {c.count > 1 ? tr(" · {0} 次", "· {0} times", c.count) : ""}
+                          {c.count > 1 ? tr(" · {0} 次", " · {0} times", c.count) : ""}
                         </span>
                         <time>{time(c.last).slice(0, 11)}</time>
                       </li>
@@ -294,7 +294,7 @@ export function EnableProtection({
                       <code>{c.source}</code>
                       <span>
                         {c.label}
-                        {c.count > 1 ? tr(" · {0} 次", "· {0} times", c.count) : ""}
+                        {c.count > 1 ? tr(" · {0} 次", " · {0} times", c.count) : ""}
                       </span>
                       <em>{tr("不封禁：", "Exempt: ")}{c.spared}</em>
                     </li>

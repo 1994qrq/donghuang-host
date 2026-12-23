@@ -203,7 +203,7 @@ export function SettingsPage({ api, revision, refresh, summary, summarySnapshotA
           )}
           <div className="save-bar">
             <span>
-              {dirty ? tr("有未保存的修改", "Unsaved changes") : tr("配置已同步", "Configuration synced")}{tr(" · 版本 ", "· Revision")}{base}
+              {dirty ? tr("有未保存的修改", "Unsaved changes") : tr("配置已同步", "Configuration synced")}{tr(" · 版本 ", " · Revision ")}{base}
             </span>
             <div>
               <button
@@ -235,7 +235,7 @@ export function SettingsPage({ api, revision, refresh, summary, summarySnapshotA
             description={tr("此变更会立即应用到当前主机。", "This change takes effect immediately on this host.")}
           >
             <div className="dialog-body">
-              <p>{tr("自动处置：", "Automatic response:")}{preview?.mode === "enforce" ? tr("开启", "On") : tr("关闭", "Off")}</p>
+              <p>{tr("自动处置：", "Automatic response: ")}{preview?.mode === "enforce" ? tr("开启", "On") : tr("关闭", "Off")}</p>
               <p>
                 {tr("将撤销的来源限制：", "Source restrictions to remove:")}
                 {preview?.withdrawn_sources.length

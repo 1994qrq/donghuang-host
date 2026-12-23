@@ -97,7 +97,7 @@ function Finding({
             : f.review_decision === "false_positive"
               ? tr("管理员确认误报", "Confirmed false positive by administrator")
               : tr("记为有意的设置", "Mark intentional")}
-          ：{f.accept_reason}
+          {tr("：", ": ")}{f.accept_reason}
         </p>
         <button className="link-btn" onClick={reopen}>
           {tr("撤回，恢复提醒", "Undo and resume alerts")}
@@ -357,9 +357,9 @@ function AssessCard({ api, onDone }: { api: API; onDone: () => void }) {
             {running && (
               <>
                 <p className="assess-state" role="status">
-                  <i className="chat-live" />{tr("第 ", "Page ")}{Math.max(running.rounds, 1)}{tr(" 轮 · 已查看 ", " rounds · Reviewed ")}{running.lookups}{tr(" 处", " targets")}
+                  <i className="chat-live" />{tr("第 ", "Round ")}{Math.max(running.rounds, 1)}{tr(" 轮 · 已查看 ", " · Reviewed ")}{running.lookups}{tr(" 处", " targets")}
                   {running.findings.length > 0 &&
-                    tr(" · 已发现 {0} 个问题", "· {0} findings", running.findings.length)}
+                    tr(" · 已发现 {0} 个问题", " · {0} findings", running.findings.length)}
                   {running.model && <small>{running.model}</small>}
                 </p>
                 <Looked items={running.log.slice(-6)} />
@@ -373,7 +373,7 @@ function AssessCard({ api, onDone }: { api: API; onDone: () => void }) {
             {!running && last && (
               <>
                 <p className="assess-state">
-                  {last.model}{tr(" 用 ", "In ")}{last.rounds}{tr(" 轮查看了 ", " rounds, inspected ")}{last.lookups}{tr(" 处，", " targets, ")}
+                  {last.model}{tr(" 用 ", " In ")}{last.rounds}{tr(" 轮查看了 ", " rounds, inspected ")}{last.lookups}{tr(" 处，", " targets, ")}
                   {last.findings.length
                     ? tr("保留 {0} 条 AI 风险线索，证据等级与未复核状态列在下面", "{0} AI signals retained. Evidence quality and review status below", last.findings.length)
                     : last.state === "done" && !last.error
@@ -381,7 +381,7 @@ function AssessCard({ api, onDone }: { api: API; onDone: () => void }) {
                       : tr("巡检未完成，尚不能排除风险", "Inspection incomplete. Risk remains unknown")}
                   {(last.state !== "done" || last.error) &&
                     tr("（{0}，结果可能不全；旧发现未复核时继续保留）", " ({0}, possibly incomplete. Unreviewed prior findings remain)", last.error || tr("中途中断", "Interrupted"))}
-                  。
+                  {tr("。", ".")}
                 </p>
                 {last.summary && (
                   <p className="assess-summary">
@@ -402,7 +402,7 @@ function AssessCard({ api, onDone }: { api: API; onDone: () => void }) {
                 )}
                 {last.log.length > 0 && (
                   <details className="assess-all">
-                    <summary>{tr("AI 看过的 ", "Reviewed by AI")}{last.log.length}{tr(" 处", " targets")}</summary>
+                    <summary>{tr("AI 看过的 ", "Reviewed by AI ")}{last.log.length}{tr(" 处", " targets")}</summary>
                     <Looked items={last.log} />
                   </details>
                 )}
@@ -433,7 +433,7 @@ function AssessmentCoverage({
   return (
     <details className="assess-all">
       <summary>
-        {tr("目标覆盖 · ", "Target coverage ·")}{items.length}{tr(" 项 ·", " items ·")}{" "}
+        {tr("目标覆盖 · ", "Target coverage · ")}{items.length}{tr(" 项 ·", " items ·")}{" "}
         {
           items.filter(
             (x) => x.state === "uninspected" || x.state === "inventoried",
@@ -550,7 +550,7 @@ export function PosturePage({ api, revision, refresh, act }: Props) {
             {tr("共 ", "Total ")}{checks.length}{tr(" 项检查，", " checks, ")}{passed}{tr(" 项通过", " passed")}
             {unknown ? tr("，{0} 项无法判断", ", {0} unknown", unknown) : ""}
             {data.checked_at && !data.checked_at.startsWith("0001")
-              ? tr(" · {0} 检查", "· Checked {0}", time(data.checked_at))
+              ? tr(" · {0} 检查", " · Checked {0}", time(data.checked_at))
               : ""}
           </span>
         </p>

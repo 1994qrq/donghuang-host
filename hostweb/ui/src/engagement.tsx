@@ -121,7 +121,7 @@ export function EngagementCard({
                     onClick={() => go("strategies")}
                     title={tr("在兵法库中查看", "Open strategy library")}
                   >
-                    <b>{tr("计 ", " strategy")}{p.id}</b>
+                    <b>{tr("计 ", " strategy ")}{p.id}</b>
                     {p.name}
                   </button>
                 ))}

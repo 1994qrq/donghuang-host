@@ -59,16 +59,16 @@ export function ModelReasoning({ model, catalog, result, busy, canFetch, onChang
         <small className="help">{tr("按服务商文档填写，区分大小写。", "Case sensitive. Follow provider documentation.")}</small>
       </label>}
       {anthropic && <label className="check"><input type="checkbox" checked={!!settings.adaptive} onChange={e => onChange({ ...settings, adaptive: e.target.checked })} />
-        <span>{tr("请求自适应思考", "Request adaptive thinking")}<small className="help">{tr("与等级独立。", "Independent of level.")}{cap?.adaptive === false ? tr("目录声明此模型不支持 adaptive。", "Adaptive mode reported unsupported.") : cap?.adaptive === true ? tr("目录声明此模型支持 adaptive。", "Adaptive mode supported according to catalogue.") : tr("需要模型支持 adaptive；旧模型的固定思考预算不等于推理等级。", "Requires adaptive support. Legacy fixed thinking budgets differ from reasoning levels.")}</small></span>
+        <span>{tr("请求自适应思考", "Request adaptive thinking")}<small className="help">{tr("与等级独立。", "Independent of level. ")}{cap?.adaptive === false ? tr("目录声明此模型不支持 adaptive。", "Adaptive mode reported unsupported.") : cap?.adaptive === true ? tr("目录声明此模型支持 adaptive。", "Adaptive mode supported according to catalogue.") : tr("需要模型支持 adaptive；旧模型的固定思考预算不等于推理等级。", "Requires adaptive support. Legacy fixed thinking budgets differ from reasoning levels.")}</small></span>
       </label>}
-      <small className="help" role="status">{declaration}{unavailable.length > 0 && tr(" 目录明确不支持：{0}。", "Explicitly unsupported: {0}.", unavailable.join("、"))}</small>
+      <small className="help" role="status">{declaration}{unavailable.length > 0 && tr(" 目录明确不支持：{0}。", " Explicitly unsupported: {0}.", unavailable.join("、"))}</small>
       <div className="input-row">
         <button type="button" className="btn subtle" disabled={!canFetch || !!busy} onClick={onFetch}>{busy === "catalog" ? tr("读取中…", "Loading…") : tr("获取推理等级", "Get reasoning levels")}</button>
         <button type="button" className="btn subtle" disabled={!canProbe || !!busy} onClick={onProbe}>{busy === "reasoning" ? tr("探测中…", "Testing…") : tr("探测当前设置", "Test current settings")}</button>
       </div>
       {result && <div className={`test-line ${result.state === "accepted" ? "ok" : result.state === "rejected" ? "bad" : ""}`} role="status"><div>
         <strong>{result.state === "accepted" ? tr("请求已接受", "Request accepted") : result.state === "rejected" ? tr("参数被拒绝", "Parameter rejected") : tr("未能判定", "Inconclusive")}</strong>
-        <p>{result.detail}{result.requests === 0 ? tr(" 未发送请求。", "No request sent.") : result.requests !== undefined && tr(" 本次 {0} 次请求。", "{0} requests in this test.", result.requests)}{result.reasoning_tokens !== undefined ? tr(" 服务商上报 {0} 个推理 token。", "Provider reported {0} reasoning tokens.", result.reasoning_tokens) : result.state === "accepted" ? tr(" 服务商未单独上报推理 token。", "Reasoning tokens not reported separately.") : ""}</p>
+        <p>{result.detail}{result.requests === 0 ? tr(" 未发送请求。", " No request sent.") : result.requests !== undefined && tr(" 本次 {0} 次请求。", " {0} requests in this test.", result.requests)}{result.reasoning_tokens !== undefined ? tr(" 服务商上报 {0} 个推理 token。", " Provider reported {0} reasoning tokens.", result.reasoning_tokens) : result.state === "accepted" ? tr(" 服务商未单独上报推理 token。", " Reasoning tokens not reported separately.") : ""}</p>
       </div></div>}
       <small className="help">{tr("默认不代表没有推理。更高档位可能增加耗时和用量。探测只在点击时发送固定测试题，不含主机数据，也不会保存设置；每次回复上限 2048 token，与连接测试共用每分钟 12 次请求额度。", "Defaults may include reasoning. Higher levels may increase latency and cost. Manual tests send a fixed question without host data or saving settings. Limit: 2,048 tokens per reply and 12 requests/minute shared with connection tests.")}</small>
     </div>

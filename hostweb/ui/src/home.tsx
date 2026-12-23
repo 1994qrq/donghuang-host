@@ -125,8 +125,8 @@ function BlockLine({
     return (
       <small className="fs-block is-on">
         <i />
-        {tr("这个来源现在被封着 · ", "Currently blocked ·")}{left}
-        {block.times > 0 ? tr(" · 记录中封过 {0} 次", "· Blocked {0} times on record", block.times) : ""}
+        {tr("这个来源现在被封着 · ", "Currently blocked · ")}{left}
+        {block.times > 0 ? tr(" · 记录中封过 {0} 次", " · Blocked {0} times on record", block.times) : ""}
       </small>
     );
   }
@@ -143,7 +143,7 @@ function BlockLine({
     <small className="fs-block">
       <i />
       {tr("这个来源现在没被封禁 · 记录中封过 ", "Currently unblocked · Prior blocks: ")}{block.times}{tr(" 次", " times")}
-      {span ? tr(" · 最近一次 {0}", "· Last at {0}", span) : ""}
+      {span ? tr(" · 最近一次 {0}", " · Last at {0}", span) : ""}
     </small>
   );
 }
@@ -467,7 +467,7 @@ export function Home({
                 )}
                 {!loading && gaps.length > 0 && (
                   <button className="btn" onClick={() => document.getElementById("coverage-gaps")?.focus()}>
-                    {tr("查看 ", "View")}{gaps.length}{tr(" 项核对建议", " checks to review")}
+                    {tr("查看 ", "View ")}{gaps.length}{tr(" 项核对建议", " checks to review")}
                   </button>
                 )}
               </div>
@@ -556,7 +556,7 @@ export function Home({
                         <p>{plain(item)}</p>
                         <small>
                           {ago(item.time, now)}
-                          {item.source ? tr(" · 来自 {0}", "· From {0}", item.source) : ""}
+                          {item.source ? tr(" · 来自 {0}", " · From {0}", item.source) : ""}
                         </small>
                         {item.block && <BlockLine block={item.block} now={now} />}
                       </div>
@@ -628,7 +628,7 @@ export function Home({
               ))}
             </ul>
             <p className="fs-foot-note">
-              {tr("这里统计采集通道的运行状态，不是安全评分。", "This counts working sensors. It is not a security score.")}{data?.web_sensor === "active" ? tr("本机 HTTP 模块已启动，请确认入口实际接入。", "Local HTTP module active. Verify that traffic passes through it.") : tr("未确认本机 HTTP 模块已接入。读取日志不代表请求在进入应用前被拦截。", "HTTP integration unconfirmed. Reading logs does not establish inline blocking.")}
+              {tr("这里统计采集通道的运行状态，不是安全评分。", "This counts working sensors. It is not a security score. ")}{data?.web_sensor === "active" ? tr("本机 HTTP 模块已启动，请确认入口实际接入。", "Local HTTP module active. Verify that traffic passes through it.") : tr("未确认本机 HTTP 模块已接入。读取日志不代表请求在进入应用前被拦截。", "HTTP integration unconfirmed. Reading logs does not establish inline blocking.")}
             </p>
           </section>
 
@@ -694,12 +694,12 @@ export function Home({
                   </div>
                   <p>
                     {b.reason ? tr("原因：{0}", "Reason: {0}", b.reason) : tr("没有找到触发它被封的那条记录", "Trigger record unavailable")}
-                    {b.times && b.times > 1 ? tr(" · 记录里被封过 {0} 次", "· Blocked {0} times on record", b.times) : ""}
+                    {b.times && b.times > 1 ? tr(" · 记录里被封过 {0} 次", " · Blocked {0} times on record", b.times) : ""}
                   </p>
                   <small>
-                    {b.blocked_at ? tr("封于 {0} · ", "Blocked at {0} ·", time(b.blocked_at)) : ""}
+                    {b.blocked_at ? tr("封于 {0} · ", "Blocked at {0} · ", time(b.blocked_at)) : ""}
                     {b.permanent ? tr("不会自动解除", "No automatic expiry") : tr("到 {0} 自动解除", "Expires at {0}", time(b.expires))}
-                    {b.counted ? tr(" · 期间挡下 {0} 个数据包", "· Dropped {0} packets", b.dropped) : ""}
+                    {b.counted ? tr(" · 期间挡下 {0} 个数据包", " · Dropped {0} packets", b.dropped) : ""}
                   </small>
                   {b.alert_id && (
                     <button
@@ -759,7 +759,7 @@ export function Home({
                   <p>
                     {clock(g.first)}
                     {g.last !== g.first ? `–${clock(g.last)}` : ""}
-                    {g.count > g.examples.length ? tr(" · 其余 {0} 次在记录里合并计数", "· {0} additional observations grouped", g.count - g.examples.length) : ""}
+                    {g.count > g.examples.length ? tr(" · 其余 {0} 次在记录里合并计数", " · {0} additional observations grouped", g.count - g.examples.length) : ""}
                   </p>
                   <details>
                     <summary>{tr("看这几条原始记录", "View raw records")}</summary>
@@ -809,7 +809,7 @@ export function Home({
               <p className="fs-lead">
                 {tr("清单里一共 ", "Inventory: ")}{fimTargets.length}{tr(" 个位置：", " paths, ")}{watched}{tr(" 个正在看着", " monitored")}
                 {fimMissing > 0 ? tr("，{0} 个这台机器上本来就没有（不算漏看）", ", {0} absent on this host (expected)", fimMissing) : ""}
-                {fimUnwatched > 0 ? tr("，{0} 个没看上", ", {0} unmonitored", fimUnwatched) : ""}。
+                {fimUnwatched > 0 ? tr("，{0} 个没看上", ", {0} unmonitored", fimUnwatched) : ""}{tr("。", ".")}
               </p>
               <ul className="home-list">
                 {fimTargets.map((f) => (
@@ -827,7 +827,7 @@ export function Home({
             </>
           )}
           {fimUncovered.length > 0 && (
-            <p className="fs-foot-note">{tr("这些原本要看，但没看上：", "Expected but unmonitored:")}{fimUncovered.join("、")}</p>
+            <p className="fs-foot-note">{tr("这些原本要看，但没看上：", "Expected but unmonitored: ")}{fimUncovered.join("、")}</p>
           )}
         </div>
       </Modal>

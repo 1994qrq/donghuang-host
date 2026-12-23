@@ -566,7 +566,7 @@ function Console({
           <ResourceStatus api={api} snapshotAt={snapshotAt} state={snapshotState}>
             <p>{!summary.data ? tr("首份总览尚未就绪，当前防护状态待确认。", "The first overview is not ready. Protection status is unknown.") : summaryRead?.stale || readFailed ? tr("当前显示上次完整快照，不能据此确认此刻的防护或业务状态。", "Showing the last complete snapshot. Current protection and service health are unverified.") : tr("当前提醒独立更新。", "Reminders update independently.")}
               {summary.retrying && tr(" 页面会自动重新读取。", " This page retries automatically.")}</p>
-            {(summaryRead?.captured_at || summaryRead?.completed_at) && <p>{tr("采集于 ", "Collected ")}{time(summaryRead.captured_at)}{tr(" · 汇总完成于 ", "· Summary complete ")}{time(summaryRead.completed_at)}</p>}
+            {(summaryRead?.captured_at || summaryRead?.completed_at) && <p>{tr("采集于 ", "Collected ")}{time(summaryRead.captured_at)}{tr(" · 汇总完成于 ", " · Summary complete ")}{time(summaryRead.completed_at)}</p>}
             {summaryRead?.phase && <p>{tr("汇总阶段：", "Summary phase: ")}{summaryPhase[summaryRead.phase] || summaryRead.phase}{summaryRead.phase_since && ` · ${time(summaryRead.phase_since)}`}</p>}
             {readFailed && <ErrorBox message={summaryRead?.last_error || summary.error || tr("未能读取总览，请稍后重试。", "Overview unavailable. Try again later.")} />}
             {summaryRead?.last_failure_at && <p>{tr("上次失败于 ", "Last failure ")}{time(summaryRead.last_failure_at)}</p>}
@@ -574,7 +574,7 @@ function Console({
           </ResourceStatus>
           {summary.data?.maintenance && (
             <div>
-              {snapshotPending && <p className="quiet">{tr("维护状态来自 ", "Maintenance status from")}{snapshotAt ? time(snapshotAt) : tr("上次完整总览", "Last complete overview")}{tr(" 的快照；变更前仍会读取当前配置。", " snapshot. Current settings are rechecked before changes.")}</p>}
+              {snapshotPending && <p className="quiet">{tr("维护状态来自 ", "Maintenance status from ")}{snapshotAt ? time(snapshotAt) : tr("上次完整总览", "Last complete overview")}{tr(" 的快照；变更前仍会读取当前配置。", " snapshot. Current settings are rechecked before changes.")}</p>}
               <MaintenanceBar
                 window={summary.data.maintenance}
                 now={now}

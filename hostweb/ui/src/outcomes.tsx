@@ -17,7 +17,7 @@ export function OutcomeStrip({ data, snapshotAt }: { data: Summary; snapshotAt?:
     stages.splice(1, 0, { label: tr("次请求被网站规则拦截", " requests blocked by website rules"), value: out.rule_blocked_requests, kind: "held" });
   return (
     <section className="strip" aria-label={snapshotAt ? tr("防御结果快照", "Protection snapshot") : tr("防御结果", "Protection results")}>
-      <span className="strip-title">{tr("防御结果", "Protection results")}{snapshotAt && tr("快照", "Snapshot")}</span>
+      <span className="strip-title">{tr("防御结果", "Protection results ")}{snapshotAt && tr("快照", "Snapshot")}</span>
       <ol>
         {stages.map((s) => (
           <li key={s.label} className={s.kind}>

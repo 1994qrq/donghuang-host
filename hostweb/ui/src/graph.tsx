@@ -191,8 +191,8 @@ function Story({ graph }: { graph: Graph }) {
       {event.title.split("；")[0]}
       {asset && (
         <>
-          {tr("，碰到了服务 ", " reached service ")}<b className="svc">{asset.title}</b>（
-          <span className="mono">{asset.subtitle}</span>）
+          {tr("，碰到了服务 ", " reached service ")}<b className="svc">{asset.title}</b>{tr("（", " (")}
+          <span className="mono">{asset.subtitle}</span>{tr("）", ")")}
         </>
       )}
       {risks > 0 && (
@@ -210,7 +210,7 @@ function Story({ graph }: { graph: Graph }) {
           {tr("，建议 ", ". Recommendation: ")}{plans.map((p) => p.title).join("、")}
         </>
       )}
-      。{done ? tr("已执行 {0} 项处置。", "{0} actions taken.", done) : tr("尚未执行处置。", "No actions taken yet.")}
+      {tr("。", ".")}{done ? tr("已执行 {0} 项处置。", "{0} actions taken.", done) : tr("尚未执行处置。", "No actions taken yet.")}
     </p>
   );
 }
@@ -401,7 +401,7 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
       >
         <span className="graph-live">
           <i />
-          {tr("证据水位 ", "Evidence coverage")}{data?.watermark || 0}
+          {tr("证据水位 ", "Evidence coverage ")}{data?.watermark || 0}
         </span>
       </PageTitle>
       <ErrorBox message={error} />
@@ -458,10 +458,10 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
         </div>
       </div>
       <p className="graph-summary">
-        {focus ? tr("聚焦单场事件", "Focus on incident") : tr("主机活动全景", "Host activity")}{tr(" · 展示", "· Showing ")}{" "}
+        {focus ? tr("聚焦单场事件", "Focus on incident") : tr("主机活动全景", "Host activity")}{tr(" · 展示", " · Showing ")}{" "}
         {data?.shown_alerts || 0} / {data?.total_alerts || 0}{tr(" 条告警", " alerts")}
         {data && data.nodes.length < (raw?.nodes.length || 0)
-          ? tr(" · 已合并 {0} 个重复节点", "· {0} duplicate nodes merged", (raw?.nodes.length || 0) - data.nodes.length)
+          ? tr(" · 已合并 {0} 个重复节点", " · {0} duplicate nodes merged", (raw?.nodes.length || 0) - data.nodes.length)
           : ""}
       </p>
       {focus && data && <Story graph={data} />}
@@ -477,7 +477,7 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
               <Pill>{names[n.kind]}</Pill>
               <strong>{n.title}</strong>
               <small>
-                {states[n.state]} · {n.evidence_ids.length}{tr(" 条引用", "references")}
+                {states[n.state]} · {n.evidence_ids.length}{tr(" 条引用", " references")}
                 {n.count && n.count > 1 ? ` · ×${n.count}` : ""}
               </small>
               <ArrowRightIcon />
@@ -676,7 +676,7 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
                   {n.severity ? (
                     <Pill level={n.severity} />
                   ) : (
-                    <small>{n.evidence_ids.length}{tr(" 条引用", "references")}</small>
+                    <small>{n.evidence_ids.length}{tr(" 条引用", " references")}</small>
                   )}
                   {n.count && n.count > 1 && n.kind !== "vulnerability" && (
                     <b className="fold">×{n.count}</b>
@@ -748,7 +748,7 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
         </div>
       )}
       <p className="chart-note">
-        {data?.missing_evidence || 0}{tr(" 条引用证据已轮转；", "references rotated out. ")}
+        {data?.missing_evidence || 0}{tr(" 条引用证据已轮转；", " references rotated out. ")}
         {data?.omitted_events || 0}{" "}
         {tr("条保留事件在图中折叠。完整记录可在原始告警查看。图中关联不等于已确认失陷。", " retained events collapsed. See Raw alerts for the full record. A link does not prove compromise.")}
       </p>

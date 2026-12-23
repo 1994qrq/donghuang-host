@@ -132,7 +132,7 @@ export function GuidedAuthority({
                   >
                     {item.label}
                     {item.ports?.length
-                      ? tr(" · 端口 {0}", "· Port {0}", item.ports.join(" / "))
+                      ? tr(" · 端口 {0}", " · Port {0}", item.ports.join(" / "))
                       : ""}
                     {!item.available
                       ? ` · ${item.reason || tr("需要自定义配置", "Custom configuration required")}`
@@ -295,7 +295,7 @@ export function GuidedAuthority({
                             `${check.address || "127.0.0.1"}:${check.port}`,
                         )
                         .join("、") || tr("暂无可用检查", "No checks available")}
-                      。
+                      {tr("。", ".")}
                     </li>
                   </ul>
                 </div>
