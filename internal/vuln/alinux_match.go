@@ -25,6 +25,7 @@ type AlinuxMatchOptions struct {
 	OriginComplete        bool
 	KernelCatalogComplete bool
 	KernelThresholds      map[string]AlinuxThresholdProof
+	Lines                 *DistroMatch // collects what the installed packages already answer
 }
 
 func alinuxMatchOptions(options []AlinuxMatchOptions) AlinuxMatchOptions {
@@ -198,7 +199,6 @@ func Alinux(ctx context.Context, rows []AlinuxAdvisory, src Source, s inventory.
 			} else {
 				f.SubjectKind = "installed_package"
 				if p.Source == "kernel" || p.Source == "kernel-rt" {
-					f.ID = identity(id, p.Name, p.Architecture, "alinux", p.Version)
 					if s.Kernel != nil && s.Kernel.State == "verified" {
 						f.HostSubjectKey = s.Kernel.SubjectKey
 					}
@@ -219,6 +219,10 @@ func Alinux(ctx context.Context, rows []AlinuxAdvisory, src Source, s inventory.
 				if len(versions[p.Name+"/"+p.Architecture]) > 1 && p.Source != "kernel" && p.Source != "kernel-rt" && f.Status == "not_affected" {
 					f.Status, f.ReasonCode, f.Reason = "unknown", "duplicate_installed_versions", "同名同架构存在多个已安装版本，需逐实例核验，不能用一个新版本覆盖旧版本"
 				}
+			}
+			// Settled first: the budget is for records somebody has to read.
+			if !running && options.Lines.settleFinding(p, &f) {
+				continue
 			}
 			out = append(out, f)
 			if len(out) > 50000 {

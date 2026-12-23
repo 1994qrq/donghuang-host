@@ -23,20 +23,28 @@ func assessPackageRemovals(out *Snapshot, s inventory.Snapshot) {
 	for _, p := range s.Packages {
 		installed[p.Name] = true
 		installed[p.Name+"\x00"+p.Architecture] = true
+		installed[p.Name+"\x00"+p.Architecture+"\x00"+p.Version] = true
 	}
 	evidence := newScanEvidence(s)
 	expired := 0
 	for i := range out.Findings {
 		f := &out.Findings[i]
-		if f.Path != "ubuntu" && f.Path != "debian" || f.ReasonCode != "evidence_missing" || f.Component == "" {
+		if !DistroPath(f.Path) || f.ReasonCode != "evidence_missing" || f.Component == "" {
 			continue
 		}
 		name := f.Component
 		if f.Architecture != "" {
 			name += "\x00" + f.Architecture
 		}
+		reason := "软件包已从本机卸载，本轮全进程核对也没有发现仍在使用的旧文件"
+		if f.Path == "alinux" && f.Installed != "" && f.SourcePackage == "kernel" {
+			// Kernel tools are recorded per build. Replacing one leaves the
+			// records of the old build without a package to check.
+			name += "\x00" + f.Installed
+			reason = "旧版本 " + f.Installed + " 已不在本机，本轮全进程核对也没有发现仍在使用的旧文件；现有版本单独核对"
+		}
 		// The kernel keeps running after its package is gone.
-		if installed[name] || strings.HasPrefix(f.Component, "linux-image-") || strings.HasPrefix(f.Component, "linux-modules-") {
+		if installed[name] || strings.HasPrefix(f.Component, "linux-image-") || strings.HasPrefix(f.Component, "linux-modules-") || bootKernelComponent(f.Component) || f.SourcePackage == "kernel-rt" {
 			continue
 		}
 		survey := evidence.runtimeProof(f.Component, f.Architecture)
@@ -56,7 +64,7 @@ func assessPackageRemovals(out *Snapshot, s inventory.Snapshot) {
 		proof := identity("package-removed-v1", subject, survey, s.PackageDBIdentity, s.CollectedAt.String())
 		f.LastRemoval = &RemovalEvidence{SubjectKey: subject, ProofID: proof, CollectedAt: removedAt, Scope: "本机软件包数据库与本轮全进程文件映射；移除不等于漏洞已修复", Exclusions: []string{"未检查容器、备份和手工复制的同名文件"}, PreviousEvidenceIDs: append([]string{}, prior...)}
 		f.Status, f.ReasonCode = "removed", "package_removed"
-		f.Reason = "软件包已从本机卸载，本轮全进程核对也没有发现仍在使用的旧文件"
+		f.Reason = reason
 		f.RuntimeDisposition = "removed"
 		f.RuntimeStale, f.RuntimeScopeUnknown, f.NeedsRevalidation = false, false, false
 		f.PendingRuntimeProcesses, f.RuntimeObservations, f.RuntimeProcesses = nil, nil, nil

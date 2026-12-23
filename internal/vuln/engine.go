@@ -315,7 +315,9 @@ func (e *Engine) Scan(ctx context.Context, s inventory.Snapshot, previous Snapsh
 	distroReady := false
 	var distro *DistroMatch
 	if s.OS["ID"] == "alinux" {
-		distroReady = e.scanAlinux(ctx, s, o, &out, progress)
+		if distro, distroReady = e.scanAlinux(ctx, s, o, previous.Findings, &out, progress); distro == nil {
+			out.Settled = retainSettled(previous.Settled)
+		}
 	} else {
 		if id := s.OS["ID"]; id == "debian" || id == "ubuntu" {
 			out.Coverage = append(out.Coverage, uncheckedKernel(id))

@@ -8,22 +8,22 @@ import (
 
 func DistroPath(path string) bool { return path == "ubuntu" || path == "debian" || path == "alinux" }
 
-func (e *Engine) scanAlinux(ctx context.Context, s inventory.Snapshot, o Options, out *Snapshot, progress func(string)) bool {
+func (e *Engine) scanAlinux(ctx context.Context, s inventory.Snapshot, o Options, previous []Finding, out *Snapshot, progress func(string)) (*DistroMatch, bool) {
 	gap := func(detail string) {
 		out.Warnings = append(out.Warnings, detail)
 		out.Coverage = append(out.Coverage, Coverage{Path: "alinux", Component: "Alinux系统包", State: "unchecked", Detail: detail, Records: len(s.Packages)})
 	}
 	if s.OS["VERSION_ID"] != "3" {
 		gap("该Alinux主版本尚未核验安全回补来源")
-		return false
+		return nil, false
 	}
 	if s.Kernel == nil || s.Kernel.Architecture != "x86_64" {
 		gap("目前仅核验Alinux3 x86_64；当前架构缺失或未覆盖")
-		return false
+		return nil, false
 	}
 	if !o.Online {
 		gap("Alinux离线来源尚未导入完整的公告与仓库摘要链；本轮不确认安全")
-		return false
+		return nil, false
 	}
 	wanted := map[string]bool{}
 	for _, p := range s.Packages {
@@ -36,7 +36,7 @@ func (e *Engine) scanAlinux(ctx context.Context, s inventory.Snapshot, o Options
 	out.Sources = append(out.Sources, sources...)
 	if err != nil {
 		gap("Alinux官方公告不可用：" + err.Error())
-		return false
+		return nil, false
 	}
 	src := Source{}
 	for _, source := range sources {
@@ -78,11 +78,12 @@ func (e *Engine) scanAlinux(ctx context.Context, s inventory.Snapshot, o Options
 		}
 		origins[key] = value
 	}
-	findings, coverage, err := Alinux(ctx, rows, src, s, origins, AlinuxMatchOptions{OriginComplete: complete, KernelCatalogComplete: kernelErr == nil, KernelThresholds: kernelThresholds})
+	lines := newDistroMatch("alinux", src, s, previous)
+	findings, coverage, err := Alinux(ctx, rows, src, s, origins, AlinuxMatchOptions{OriginComplete: complete, KernelCatalogComplete: kernelErr == nil, KernelThresholds: kernelThresholds, Lines: lines})
 	workload.Release(ctx)
 	if err != nil {
 		gap("Alinux匹配未完成：" + err.Error())
-		return false
+		return nil, false
 	}
 	out.Findings = append(out.Findings, findings...)
 	out.Coverage = append(out.Coverage, coverage...)
@@ -95,5 +96,8 @@ func (e *Engine) scanAlinux(ctx context.Context, s inventory.Snapshot, o Options
 			break
 		}
 	}
-	return src.State == "ready"
+	if src.State != "ready" && src.State != "imported" {
+		return nil, false // nothing was compared
+	}
+	return lines, src.State == "ready"
 }

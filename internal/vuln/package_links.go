@@ -73,8 +73,17 @@ func (l *packageLinks) runtimeUnknown(p inventory.Package) bool {
 // a later append copies instead of writing into a sibling's evidence.
 func shared(values []string) []string { return values[:len(values):len(values)] }
 
+// packageFindingID names one advisory in one installed package. Several builds
+// of the kernel are installed side by side, so theirs carry the version too.
+func packageFindingID(p inventory.Package, id, path string) string {
+	if path == "alinux" && (p.Source == "kernel" || p.Source == "kernel-rt") {
+		return identity(id, p.Name, p.Architecture, path, p.Version)
+	}
+	return identity(id, p.Name, p.Architecture, path)
+}
+
 func (l *packageLinks) finding(p inventory.Package, id, path, status, reason, fixed string) Finding {
-	f := Finding{ID: identity(id, p.Name, p.Architecture, path), Vulnerability: id, Aliases: []string{id}, Component: p.Name, Ecosystem: l.inventory.OS["ID"], Installed: p.Version, Fixed: fixed, Status: status, Reason: reason, Path: path, Severity: "unknown", AssetIDs: []string{}, Conditions: []Condition{}, References: []Reference{}}
+	f := Finding{ID: packageFindingID(p, id, path), Vulnerability: id, Aliases: []string{id}, Component: p.Name, Ecosystem: l.inventory.OS["ID"], Installed: p.Version, Fixed: fixed, Status: status, Reason: reason, Path: path, Severity: "unknown", AssetIDs: []string{}, Conditions: []Condition{}, References: []Reference{}}
 	f.SourcePackage, f.SourceVersion = SourcePackage(p.Name, p.Version, p.Source)
 	f.Architecture = p.Architecture
 	link := l.links[l.key(p)]

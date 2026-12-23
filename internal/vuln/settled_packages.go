@@ -39,7 +39,8 @@ type SettledPackage struct {
 	Records          int      `json:"records"`
 	Advisories       int      `json:"advisories"`
 	Runtime          string   `json:"runtime"`
-	Restart          []string `json:"restart,omitempty"` // units or programs still running an older copy
+	StalePackages    int      `json:"stale_packages,omitempty"` // of these, how many a process still runs an older copy of
+	Restart          []string `json:"restart,omitempty"`        // units or programs still running an older copy
 	OriginUnverified bool     `json:"origin_unverified,omitempty"`
 	IDs              string   `json:"ids,omitempty"`
 	IDsOmitted       bool     `json:"ids_omitted,omitempty"`
@@ -86,7 +87,7 @@ func (s *SettledPackages) Summary() *SettledSummary {
 		out.Fixed += item.Advisories
 		switch {
 		case item.Runtime == RuntimeStale:
-			out.Stale += item.PackageCount
+			out.Stale += max(1, item.StalePackages)
 			for _, name := range item.Restart {
 				if len(out.Restart) < settledRestartNames {
 					out.Restart = appendUnique(out.Restart, name)
@@ -122,7 +123,7 @@ func (s *SettledPackages) Find(id string) (items []SettledPackage, complete bool
 	return items, complete
 }
 
-var advisoryNumber = regexp.MustCompile(`^(CVE-[0-9]{4}-[0-9]{4,}|TEMP-[0-9]+-[0-9A-F]+)$`)
+var advisoryNumber = regexp.MustCompile(`^(CVE-[0-9]{4}-[0-9]{4,}|TEMP-[0-9]+-[0-9A-F]+|ALINUX[0-9]+-[A-Z]+-[0-9]{4}:[0-9]+)$`)
 
 // Search answers a console query: a full advisory number, or part of a package
 // name. complete is false when a shortened list could hide a match.
@@ -161,7 +162,7 @@ func packAdvisories(ids []string) string {
 		if m := cveNumber.FindStringSubmatch(id); m != nil {
 			years[m[1]] = append(years[m[1]], m[2])
 		} else {
-			other = append(other, strings.NewReplacer(";", "_", ":", "_").Replace(id))
+			other = append(other, strings.ReplaceAll(id, ";", "_"))
 		}
 	}
 	parts := []string{}
@@ -177,14 +178,15 @@ func packAdvisories(ids []string) string {
 func listsAdvisory(packed, id string) bool {
 	m := cveNumber.FindStringSubmatch(id)
 	for _, part := range strings.Split(packed, ";") {
-		year, numbers, grouped := strings.Cut(part, ":")
-		if !grouped {
-			if m == nil && strings.EqualFold(part, id) {
+		if m == nil {
+			// A vendor's own number can contain the colon that groups a year.
+			if strings.EqualFold(part, id) {
 				return true
 			}
 			continue
 		}
-		if m != nil && year == m[1] && strings.Contains(","+numbers+",", ","+m[2]+",") {
+		year, numbers, _ := strings.Cut(part, ":")
+		if year == m[1] && strings.Contains(","+numbers+",", ","+m[2]+",") {
 			return true
 		}
 	}
@@ -234,7 +236,10 @@ func (m *DistroMatch) settle(p inventory.Package, id, kind string) bool {
 	if kind == SettledFixed && m.suspected[id] {
 		return false
 	}
-	key := identity(id, p.Name, p.Architecture, m.path)
+	if m.path == "alinux" && awaitsBoot(p, m.inventory.Kernel) {
+		return false
+	}
+	key := packageFindingID(p, id, m.path)
 	if before := m.before[key]; before != nil {
 		if keepsFinding(before, kind, m.now) {
 			return false
@@ -254,6 +259,25 @@ func (m *DistroMatch) settle(p inventory.Package, id, kind string) bool {
 	return true
 }
 
+// settleFinding does the same for a verdict already reached. Both runtime codes
+// are only ever reached from an installed fix.
+func (m *DistroMatch) settleFinding(p inventory.Package, f *Finding) bool {
+	if m == nil || f.Path != m.path || f.Status != "not_affected" && (f.Status != "unknown" || f.ReasonCode != "runtime_stale" && f.ReasonCode != "runtime_unverified") {
+		return false
+	}
+	return m.settle(p, f.Vulnerability, SettledFixed)
+}
+
+// awaitsBoot reports a kernel build that is installed but not shown to be the
+// one running. The survey of processes cannot see that: the host keeps running
+// the other build until it restarts.
+func awaitsBoot(p inventory.Package, k *inventory.Kernel) bool {
+	if !bootKernelComponent(p.Name) && p.Source != "kernel-rt" {
+		return false
+	}
+	return k == nil || k.State != "verified" || k.Package == nil || k.Package.Version != p.Version || k.Package.Architecture != p.Architecture
+}
+
 // keepsFinding holds an open problem as a finding until its repair is proven,
 // and the proven repair for a while after that.
 func keepsFinding(f *Finding, kind string, now time.Time) bool {
@@ -269,8 +293,7 @@ func keepsFinding(f *Finding, kind string, now time.Time) bool {
 }
 
 // settleFindings moves verdicts reached after matching, such as Canonical's
-// per-CVE status, onto the package lines by the same rule. Both runtime codes
-// are only ever reached from an installed fix.
+// per-CVE status, onto the package lines by the same rule.
 func (m *DistroMatch) settleFindings(findings []Finding) []Finding {
 	installed := map[string]inventory.Package{}
 	for _, p := range m.inventory.Packages {
@@ -278,10 +301,8 @@ func (m *DistroMatch) settleFindings(findings []Finding) []Finding {
 	}
 	kept := findings[:0]
 	for _, f := range findings {
-		if f.Path == m.path && (f.Status == "not_affected" || f.Status == "unknown" && (f.ReasonCode == "runtime_stale" || f.ReasonCode == "runtime_unverified")) {
-			if p, ok := installed[f.Component+"\x00"+f.Installed+"\x00"+f.Architecture]; ok && m.settle(p, f.Vulnerability, SettledFixed) {
-				continue
-			}
+		if p, ok := installed[f.Component+"\x00"+f.Installed+"\x00"+f.Architecture]; ok && m.settleFinding(p, &f) {
+			continue
 		}
 		kept = append(kept, f)
 	}
@@ -394,6 +415,7 @@ func (m *DistroMatch) Settled() *SettledPackages {
 			item.OriginUnverified = item.OriginUnverified || originUnverified(m.path, p.Name, item.Source, unattested)
 			if m.links.staleness.Package(p.Name, p.Architecture) {
 				item.Runtime = RuntimeStale
+				item.StalePackages++
 				for _, name := range m.links.staleness.Users(p.Name, p.Architecture) {
 					item.Restart = appendUnique(item.Restart, name)
 				}
