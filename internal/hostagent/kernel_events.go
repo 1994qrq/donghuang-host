@@ -222,6 +222,8 @@ func kernelExec(format traceFormat, raw []byte, at time.Time) (Event, bool) {
 type kernelStatus struct {
 	State  string `json:"state"`
 	Detail string `json:"detail,omitempty"`
+	// Source is "tracepoint", or "connector" where the kernel refuses tracepoints.
+	Source string `json:"source,omitempty"`
 	Rings  int    `json:"rings"`
 	CPUs   int    `json:"cpus"`
 	Events uint64 `json:"events"`
@@ -230,6 +232,9 @@ type kernelStatus struct {
 	Repeats uint64 `json:"repeats"`
 	// Dropped counts events that arrived faster than they could be stored.
 	Dropped uint64 `json:"dropped"`
+	// Unseen counts executions announced by the connector whose process ended
+	// before its program could be read.
+	Unseen uint64 `json:"unseen,omitempty"`
 }
 
 // kernelNoveltyWindow bounds how long one binary counts as already seen. A
@@ -244,6 +249,12 @@ func (a *Agent) setKernelState(state, detail string, rings, cpus int) {
 	a.kernel.State, a.kernel.Detail = state, detail
 	a.kernel.Rings, a.kernel.CPUs = rings, cpus
 	a.touchReadModelLocked()
+	a.mu.Unlock()
+}
+
+func (a *Agent) setKernelSource(source string) {
+	a.mu.Lock()
+	a.kernel.Source = source
 	a.mu.Unlock()
 }
 

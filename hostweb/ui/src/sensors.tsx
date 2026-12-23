@@ -58,7 +58,7 @@ type SensorStatus = {
   web_surface_gaps?: string[];
   captured_at?: string;
   assistant_http?: {state:string;targets:number};
-  kernel_events?: {state: string; cpus:number; rings:number; events:number; dropped:number; detail?:string};
+  kernel_events?: {state: string; cpus:number; rings:number; events:number; dropped:number; detail?:string; source?:string; unseen?:number};
   file_integrity?: {state: string; watched:number; detail?:string};
   exposure_check_overflow?: number;
   service_logs?: ServiceLogCoverage;
@@ -342,7 +342,7 @@ export function SensorStatusPanel({
             <p className="muted">{tr("采集于 ", "Collected ")}{time(d.captured_at)}{tr(" · 下列缺口和丢失计数为累计值，不代表当前仍在丢失。", "· Gaps and losses below are cumulative, not necessarily ongoing.")}</p>
             <div className="receipt">
               <strong>{tr("进程跟踪与文件监控", "Process and file monitoring")}</strong>
-              <p>{tr("进程跟踪：", "Process tracing: ")}{names[d.kernel_events?.state ?? ""] ?? d.kernel_events?.state ?? tr("待核实", "Unverified")}{tr(" · 已接入 CPU ", "· CPUs attached ")}{d.kernel_events?.rings ?? "—"}/{d.kernel_events?.cpus ?? "—"}{tr(" · 记录 ", "· Records ")}{d.kernel_events?.events ?? "—"}{tr(" · 丢失 ", "· Lost ")}{d.kernel_events?.dropped ?? "—"}</p>
+              <p>{tr("进程跟踪：", "Process tracing: ")}{names[d.kernel_events?.state ?? ""] ?? d.kernel_events?.state ?? tr("待核实", "Unverified")}{d.kernel_events?.source === "connector" ? tr(" · 来不及读到程序 {0} 次", " · {0} ended before their program was read", d.kernel_events.unseen ?? 0) : <>{tr(" · 已接入 CPU ", "· CPUs attached ")}{d.kernel_events?.rings ?? "—"}/{d.kernel_events?.cpus ?? "—"}</>}{tr(" · 记录 ", "· Records ")}{d.kernel_events?.events ?? "—"}{tr(" · 丢失 ", "· Lost ")}{d.kernel_events?.dropped ?? "—"}</p>
               <p>{tr("文件监控：", "File monitoring: ")}{names[d.file_integrity?.state ?? ""] ?? d.file_integrity?.state ?? tr("待核实", "Unverified")}{tr(" · 目标 ", "· Targets ")}{d.file_integrity?.watched ?? "—"}{tr(" 个", " items")}</p>
               {d.kernel_events?.detail && <small>{d.kernel_events.detail}</small>}
               {d.file_integrity?.detail && <small>{d.file_integrity.detail}</small>}

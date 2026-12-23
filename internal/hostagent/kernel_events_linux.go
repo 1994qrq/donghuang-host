@@ -155,12 +155,12 @@ func (a *Agent) StartKernelEvents(ctx context.Context) {
 	}
 	tracefs, err := tracefsRoot(root)
 	if err != nil {
-		a.setKernelState("unavailable", err.Error(), 0, 0)
+		a.startProcConnector(ctx, root, err.Error())
 		return
 	}
 	id, format, err := tracepointID(tracefs, "sched", "sched_process_exec")
 	if err != nil {
-		a.setKernelState("unavailable", "读取 sched_process_exec 跟踪点失败："+err.Error(), 0, 0)
+		a.startProcConnector(ctx, root, "读取 sched_process_exec 跟踪点失败："+err.Error())
 		return
 	}
 	cpus := runtime.NumCPU()
@@ -178,7 +178,7 @@ func (a *Agent) StartKernelEvents(ctx context.Context) {
 		rings = append(rings, ring)
 	}
 	if len(rings) == 0 {
-		a.setKernelState("unavailable", "无法订阅内核跟踪点："+strings.Join(refused, "；"), 0, 0)
+		a.startProcConnector(ctx, root, "无法订阅内核跟踪点："+strings.Join(refused, "；"))
 		return
 	}
 	detail := ""
@@ -186,6 +186,7 @@ func (a *Agent) StartKernelEvents(ctx context.Context) {
 		detail = "部分 CPU 未订阅：" + strings.Join(refused, "；")
 	}
 	a.kernelEvents = make(chan Event, kernelQueueDepth)
+	a.setKernelSource("tracepoint")
 	a.setKernelState("active", detail, len(rings), runtime.NumCPU())
 	go a.flushKernelEvents(ctx)
 	for _, ring := range rings {
