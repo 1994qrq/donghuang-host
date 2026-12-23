@@ -193,7 +193,7 @@ if [ -d /etc/audit/rules.d ] && command -v augenrules >/dev/null 2>&1; then
     echo 'Warning: audit rules were installed but the running kernel rejected reload; inspect auditctl output.' >&2
   fi
 else
-  echo 'Warning: auditd rules directory or augenrules is unavailable; execution and persistence audit coverage is reduced.' >&2
+  echo '未安装审计工具 auditd，网站脚本写入等检测没有数据来源。安装后运行官网安装命令加 --repair 即可接上。 / auditd is not installed, so checks such as website script writes have no data. Install it, then run the public install command with --repair.' >&2
 fi
 if [ "$enable_journal_audit" = true ]; then
   # Starting a newly enabled socket while journald is already running is refused.

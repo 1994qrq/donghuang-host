@@ -10,7 +10,7 @@ func readAuditHealth(root string, now time.Time) AuditHealth {
 	h := AuditHealth{State: "unavailable", Detail: "等待 root 审计采集器提供内核状态；未读取不能视为丢失数零"}
 	b, err := sensorTail(root, "/run/donghuang-sensors.json", 64<<10)
 	if err != nil || json.Unmarshal(b, &h) != nil {
-		return AuditHealth{State: "unavailable", Detail: "未读取到可信审计状态；检查 donghuang-audit-refresh.timer"}
+		return AuditHealth{State: "unavailable", Detail: "没有可信的审计状态，通常是没有安装 auditd。在服务器运行 sudo donghuang enable-audit 查看下一步"}
 	}
 	boot, err := sensorRead(root, "/proc/sys/kernel/random/boot_id", 128)
 	return assessAuditHealth(h, boot, err, now)
