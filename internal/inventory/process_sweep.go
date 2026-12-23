@@ -215,27 +215,16 @@ func inspectProcess(ctx context.Context, root *os.Root, native bool, pid int, ho
 				}
 			}
 		}
-		if b, e := read(pd.root, "cgroup", 16<<10); e == nil {
-			for _, line := range strings.Split(string(b), "\n") {
-				parts := strings.SplitN(line, ":", 3)
-				if len(parts) != 3 {
-					continue
-				}
-				p.Cgroup = parts[2]
-				for _, part := range strings.Split(parts[2], "/") {
-					if strings.HasSuffix(part, ".service") {
-						p.Unit = part
-					}
-				}
-				if p.Unit != "" {
-					break
-				}
-			}
-		}
+		p.Cgroup, p.Unit = processCgroup(pd.root)
 		if b, e := read(pd.root, "cmdline", 8192); e == nil {
 			appArgv = strings.Split(strings.TrimRight(string(b), "\x00"), "\x00")
 			p.CommandHints = commandHints(exe, appArgv)
 		}
+	}
+	// A service without a socket has to be named too when it needs a restart:
+	// several services can share one program, such as an interpreter.
+	if p.service = p.Unit; p.service == "" && p.RuntimeState == "stale" {
+		_, p.service = processCgroup(pd.root)
 	}
 	if len(matches) > 0 {
 		p.WorkingDirectory, _ = pd.root.Readlink("cwd")
@@ -323,6 +312,31 @@ func inspectProcess(ctx context.Context, root *os.Root, native bool, pid int, ho
 	sort.Ints(row.Matches)
 	row.Process = p
 	return row, "inspected"
+}
+
+// processCgroup returns the control group of a process and the service it
+// belongs to, if any.
+func processCgroup(root *os.Root) (cgroup, unit string) {
+	b, err := read(root, "cgroup", 16<<10)
+	if err != nil {
+		return "", ""
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		parts := strings.SplitN(line, ":", 3)
+		if len(parts) != 3 {
+			continue
+		}
+		cgroup = parts[2]
+		for _, part := range strings.Split(cgroup, "/") {
+			if strings.HasSuffix(part, ".service") {
+				unit = part
+			}
+		}
+		if unit != "" {
+			break
+		}
+	}
+	return cgroup, unit
 }
 
 func collectProcessSet(ctx context.Context, root *os.Root, native bool, indexes map[string][]int, cache *scanCache, warn func(string, string)) ([]collectedProcess, *ProcessSweep, error) {

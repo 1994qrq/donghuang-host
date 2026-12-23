@@ -1,6 +1,9 @@
 package inventory
 
-import "strings"
+import (
+	"cmp"
+	"strings"
+)
 
 // PackageStaleness says which installed packages some process still runs an
 // older copy of. A service that keeps one replaced library open says nothing
@@ -43,8 +46,8 @@ func NewPackageStaleness(s Snapshot) *PackageStaleness {
 
 // processUser names what an owner restarts to replace the process.
 func processUser(p Process) string {
-	if p.Unit != "" {
-		return p.Unit
+	if name := cmp.Or(p.Unit, p.service); name != "" {
+		return name
 	}
 	executable := strings.TrimSuffix(p.Executable, " (deleted)")
 	return executable[strings.LastIndex(executable, "/")+1:]

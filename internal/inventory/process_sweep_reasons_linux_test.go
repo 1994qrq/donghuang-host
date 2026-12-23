@@ -166,3 +166,34 @@ func TestProcessSweepEnumerationAndInstanceBudgetsRecordReasons(t *testing.T) {
 		})
 	}
 }
+
+// Several services can share one interpreter. The name of the program would
+// not tell the owner which of them to restart.
+func TestReplacedFileNamesTheServiceWithoutASocket(t *testing.T) {
+	dir := t.TempDir()
+	deleted := "7f0000000000-7f0000001000 r-xp 0000 08:01 100 /usr/lib64/python3.6/site-packages/perf.so (deleted)\n"
+	want := map[int]string{}
+	for pid, process := range map[int]struct{ cgroup, maps, user string }{
+		9:  {"8:blkio:/system.slice/tuned.service\n1:name=systemd:/system.slice/tuned.service\n", deleted, "tuned.service"},
+		10: {"13:perf_event:/\n1:name=systemd:/user.slice/user-0.slice/session-3.scope\n", deleted, "fixture-worker"},
+		11: {"0::/system.slice/current.service\n", "", "fixture-worker"},
+	} {
+		seedSweepReasonProcess(t, dir, pid, true)
+		for name, content := range map[string]string{"cgroup": process.cgroup, "maps": process.maps} {
+			if err := os.WriteFile(filepath.Join(dir, "proc", fmt.Sprint(pid), name), []byte(content), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		want[pid] = process.user
+	}
+	rows, _ := collectSweepReasonFixture(t, dir, func(string, string) {})
+	if len(rows) != len(want) {
+		t.Fatalf("%+v", rows)
+	}
+	for _, row := range rows {
+		p := row.Process
+		if got := processUser(p); got != want[p.PID] || p.Unit != "" || p.Cgroup != "" {
+			t.Errorf("pid %d: named %q, want %q; state %s unit %q", p.PID, got, want[p.PID], p.RuntimeState, p.Unit)
+		}
+	}
+}

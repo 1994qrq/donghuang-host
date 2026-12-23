@@ -65,6 +65,7 @@ type Process struct {
 	DependencySetID  string            `json:"dependency_set_id,omitempty"`
 	DependencyState  string            `json:"dependency_state,omitempty"`
 	mappings         []runtimeMapping
+	service          string // systemd unit, also read for a process without a socket when it maps replaced files
 }
 type Profile struct {
 	Status      string     `json:"status"`
