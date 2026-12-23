@@ -437,7 +437,7 @@ export function Home({
                   {fullPlanes}
                   <span>/{planes.length}</span>
                 </b>
-                <span>{tr("类状态正常", " healthy channels")}</span>
+                <span>{tr("类状态正常", " healthy")}</span>
               </div>
             </div>
 
