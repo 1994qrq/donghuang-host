@@ -931,6 +931,14 @@ td > .mono {
 .evidence-summary p {
   margin: 6px 0;
 }
+.evidence-summary > strong + .btn {
+  margin-left: 14px;
+}
+/* The parts of a detail drawer follow one another; a class of their own wins. */
+:where(.drawer-body) > .evidence-summary:not(:first-child),
+:where(.drawer-body) > details:where(:not(:first-child)) {
+  margin-top: 16px;
+}
 .evidence-summary small {
   color: var(--text-muted);
 }

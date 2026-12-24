@@ -281,7 +281,7 @@ export function Modal({
               <Dialog.Title>{title}</Dialog.Title>
               <Dialog.Description>{description}</Dialog.Description>
             </div>
-            <Dialog.Close className="icon-btn" aria-label={tr("关闭", "Off")}>
+            <Dialog.Close className="icon-btn" aria-label={tr("关闭", "Close")}>
               <XIcon size={22} />
             </Dialog.Close>
           </div>

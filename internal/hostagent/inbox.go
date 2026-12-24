@@ -317,6 +317,7 @@ func (a *Agent) inboxProjectionContext(ctx context.Context, now time.Time, names
 	}
 	groups := map[string]*InboxGroup{}
 	places := map[string][]AlertPlace{}
+	leads := map[string]time.Time{} // when the lead of a matter happened
 	order := []string{}
 	add := func(key string, g InboxGroup, alert *Alert, text string) {
 		cur, ok := groups[key]
@@ -352,9 +353,12 @@ func (a *Agent) inboxProjectionContext(ctx context.Context, now time.Time, names
 		if alert.Time.After(cur.Last) {
 			cur.Last = alert.Time
 		}
-		if alertSeverity(alert.Severity) > alertSeverity(cur.Severity) || cur.Lead == "" {
+		// The matter opens on its latest alert of the highest severity: the row
+		// says when it last happened, and that is what the owner came to see.
+		rank, held := alertSeverity(alert.Severity), alertSeverity(cur.Severity)
+		if cur.Lead == "" || rank > held || rank == held && alert.Time.After(leads[key]) {
 			cur.Severity = alert.Severity
-			cur.Lead = alert.ID
+			cur.Lead, leads[key] = alert.ID, alert.Time
 		}
 		if len(alert.Places) == 0 {
 			cur.Items = append(cur.Items, InboxItem{AlertID: alert.ID, Time: alert.Time, Text: text, Count: count})

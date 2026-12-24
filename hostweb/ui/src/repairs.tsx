@@ -536,7 +536,7 @@ export function RepairDialog({
         )}
         <div className="dialog-actions">
           <button className="btn subtle" onClick={close}>
-            {tr("关闭", "Off")}
+            {tr("关闭", "Close")}
           </button>
           {(receipt?.error ||
             (receipt?.state === "failed" && receipt?.detail) ||

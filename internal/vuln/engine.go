@@ -816,9 +816,15 @@ func finishContext(ctx context.Context, out *Snapshot, previous Snapshot, s inve
 	out.Completed = now
 	out.Detail = fmt.Sprintf("已核对 %d 个系统包、%d 项精确依赖；保留 %d 条可追溯记录", out.Packages, out.Dependencies, len(out.Findings))
 	if settled := out.Settled.Summary(); settled != nil {
-		out.Detail += fmt.Sprintf("；另有 %d 个公告编号按软件包归并：%d 个的修复已包含在安装版本中，%d 个被发行版评为影响轻微", settled.Advisories, settled.Fixed, settled.Minor)
+		out.Detail += fmt.Sprintf("；另有 %d 个公告编号按软件包归并", settled.Advisories)
+		if settled.Fixed > 0 {
+			out.Detail += fmt.Sprintf("；%d 个的修复已包含在安装版本中", settled.Fixed)
+		}
+		if settled.Minor > 0 {
+			out.Detail += fmt.Sprintf("；%d 个被发行版评为影响轻微", settled.Minor)
+		}
 		if settled.Headers > 0 {
-			out.Detail += fmt.Sprintf("，%d 个只涉及内核头文件", settled.Headers)
+			out.Detail += fmt.Sprintf("；%d 个只涉及内核头文件", settled.Headers)
 		}
 	}
 	return ctx.Err()

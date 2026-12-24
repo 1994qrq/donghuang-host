@@ -52,7 +52,7 @@ class PageBoundary extends Component<{children: ReactNode; close?: () => void}, 
       <strong>{tr("页面未能加载", "Unable to load page")}</strong>
       <p>{tr("请检查连接或重新加载控制台。若刚提交过操作，先核对回执，不要重复提交。", "Check your connection or reload. If you just requested an action, verify the receipt before trying again.")}</p>
       <button className="btn subtle" onClick={()=>location.reload()}>{tr("重新加载", "Reload")}</button>
-      {this.props.close && <button className="link-btn" onClick={this.props.close}>{tr("关闭", "Off")}</button>}
+      {this.props.close && <button className="link-btn" onClick={this.props.close}>{tr("关闭", "Close")}</button>}
     </div>;
   }
 }

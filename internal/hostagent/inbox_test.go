@@ -145,6 +145,19 @@ func TestInboxNeverRoutesConfirmedCompromiseToRoutine(t *testing.T) {
 	}
 }
 
+func TestAMatterOpensOnItsLatestSeriousAlert(t *testing.T) {
+	now := time.Now().UTC()
+	at := func(id, severity string, ago time.Duration) Alert {
+		return Alert{ID: id, Kind: "web_script_write", Severity: severity, Time: now.Add(-ago)}
+	}
+	state := State{Reviews: map[string]AlertReview{}}
+	state.Alerts = []Alert{at("old", "high", 4*time.Hour), at("latest", "high", time.Minute), at("between", "high", time.Hour), at("minor", "medium", 0)}
+	groups := (&Agent{state: state}).inboxLocked(now)
+	if len(groups) != 1 || groups[0].Lead != "latest" || groups[0].Severity != "high" {
+		t.Fatalf("the row gives the time of the latest alert and must open on it: %+v", groups)
+	}
+}
+
 func TestInboxProbeOfVulnerableServiceStaysWithItsSource(t *testing.T) {
 	now := time.Now().UTC()
 	state := State{Reviews: map[string]AlertReview{}}
