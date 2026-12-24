@@ -2,6 +2,7 @@ package hostagent
 
 import (
 	"context"
+	"net"
 	"sort"
 	"strings"
 	"time"
@@ -196,7 +197,7 @@ func exposureEvents(before, after map[string]listenerView, at time.Time) []expos
 			add(key, "medium", Event{
 				Time: at, Kind: "exposure_new", Sensor: "inventory", Protocol: now.Protocol,
 				Port: now.Port, Source: "local", AssetIDs: nonEmpty(now.AssetID),
-				Summary: label + " 新出现对外监听：" + now.Address + ":" + itoa(int(now.Port)),
+				Summary: label + " 新出现对外监听：" + net.JoinHostPort(now.Address, itoa(int(now.Port))),
 				Detail:  "上一次资产快照里没有这个监听，现在可以从本机之外访问。它可能是刚安装的服务，也可能是某处的配置被改宽了；这个判断不需要知道它是什么软件。",
 			})
 			continue

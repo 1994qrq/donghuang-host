@@ -270,3 +270,12 @@ func TestEventsWithoutAnIDAreNotRepeatsOfEachOther(t *testing.T) {
 		t.Fatalf("got %+v", alerts)
 	}
 }
+
+// ":::3306" is not an address anybody can read back.
+func TestAnIPv6ListenerIsWrittenAsAnAddress(t *testing.T) {
+	now := time.Now().UTC()
+	got := exposureEvents(nil, map[string]listenerView{"tcp/3306": {Port: 3306, Protocol: "tcp", Address: "::", BindScope: "all_interfaces", Program: "mysqld"}}, now)
+	if len(got) != 1 || got[0].Event.Summary != "mysqld 新出现对外监听：[::]:3306" {
+		t.Fatalf("got %+v", got)
+	}
+}
