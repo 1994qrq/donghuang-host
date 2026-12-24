@@ -16,7 +16,7 @@ import {
 } from "@phosphor-icons/react";
 import type { API } from "./api";
 import { useResource } from "./api";
-import { ErrorBox, Modal, time } from "./components";
+import { ErrorBox, Modal, shortTime, time } from "./components";
 import { recordText } from "./record-text";
 import type { ActionRequest, InboxGroup } from "./types";
 import { AnalyzeButton } from "./chat";
@@ -297,7 +297,7 @@ function Matter(props: MatterProps & { selected: boolean; pick: () => void }) {
             {recordText(g.title)}
             <small>
               {g.count > 1 ? tr("{0} 次 · ", "{0} occurrences · ", g.count) : ""}
-              {time(g.last).slice(0, 11)}
+              {shortTime(g.last)}
             </small>
           </h3>
           <p>{recordText(g.explain)}</p>

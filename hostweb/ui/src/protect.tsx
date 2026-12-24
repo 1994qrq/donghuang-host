@@ -10,7 +10,7 @@ import {
 } from "@phosphor-icons/react";
 import type { API } from "./api";
 import { useResource } from "./api";
-import { ErrorBox, Modal, time } from "./components";
+import { ErrorBox, Modal, shortTime } from "./components";
 import type { Config, Summary } from "./types";
 import { asCIDR } from "./config-change";
 
@@ -234,7 +234,7 @@ export function EnableProtection({
                             <code>{s.source}</code>
                             <small>
                               {s.user ? tr("账号 {0} · ", "Account {0} · ", s.user) : ""}
-                              {tr("最近登录 ", "Last login ")}{time(s.last).slice(0, 11)}
+                              {tr("最近登录 ", "Last login ")}{shortTime(s.last)}
                               {s.count > 1 ? tr(" · 共 {0} 次", " · {0} total", s.count) : ""}
                             </small>
                           </span>
@@ -277,7 +277,7 @@ export function EnableProtection({
                           {c.label}
                           {c.count > 1 ? tr(" · {0} 次", " · {0} times", c.count) : ""}
                         </span>
-                        <time>{time(c.last).slice(0, 11)}</time>
+                        <time>{shortTime(c.last)}</time>
                       </li>
                     ))}
                   </ul>

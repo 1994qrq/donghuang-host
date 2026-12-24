@@ -119,7 +119,7 @@ export const kindNames: Record<string, string> = labelsForUI(() => ({
   exposure_identified: tr("监听程序已确认", "Listening program identified"),
   exposure_program_changed: tr("端口换了程序在监听", "Port taken over by another program"),
 }));
-export const time = (s?: string) =>
+export const time = (s?: string, seconds = true) =>
   !s || s.startsWith("0001")
     ? "—"
     : new Date(s).toLocaleString(locale(), {
@@ -127,9 +127,11 @@ export const time = (s?: string) =>
         day: "2-digit",
         hour: "2-digit",
         minute: "2-digit",
-        second: "2-digit",
+        second: seconds ? "2-digit" : undefined,
         hour12: false,
       });
+// For lists, where the second says nothing and the width is short.
+export const shortTime = (s?: string) => time(s, false);
 export function Pill({
   level,
   children,
