@@ -194,7 +194,7 @@ func accountNamesAt(root string) map[string]string {
 	return names
 }
 
-var dangerKinds = map[string]bool{"web_shell": true, "web_script_write": true, "ssh_success_after_failures": true, "temporary_script": true, "web_egress": true, "suspicious_process": true, "ssh_success_after_spray": true, "lateral_scan": true}
+var dangerKinds = map[string]bool{"web_shell": true, "web_script_write": true, "ssh_success_after_failures": true, "temporary_script": true, "web_egress": true, "suspicious_process": true, "ssh_success_after_spray": true, webLoginAfterGuesses: true, "lateral_scan": true}
 
 type inboxCopy struct{ title, explain, advice string }
 
@@ -205,6 +205,8 @@ var dangerCopy = map[string]inboxCopy{
 		"如果最近没有发布网站，请查看详情核对文件，确认不是你上传的就删除它并修改网站后台密码。"},
 	"ssh_success_after_failures": {"多次密码错误后有人登录成功", "同一来源先连续输错密码，随后登录成功，这是密码被猜中的典型迹象。",
 		"如果不是你本人登录，请立即修改该账号密码，并封禁这个来源地址。"},
+	webLoginAfterGuesses: {"连续猜网站密码之后，被放行了一次", "同一来源先对网站的登录地址连续试密码，每次都得到同样的拒绝；随后有一次得到了不同的回应。多数网站只在登录成功时才这样回应，但也可能是网站的防爆破功能把它转到了别的页面。",
+		"到网站后台看这个时间有没有登录记录。不是你们的人，就立即修改这个账号的密码、退出它的所有登录，并封禁这个来源地址。"},
 	"temporary_script": {"临时目录里的脚本被运行", "临时目录任何人都能写入，攻击者常把脚本放在这里运行。",
 		"如果不是你自己运行的脚本，请查看详情找出是哪个程序启动的。"},
 	"web_egress": {"网站程序主动连接了外部地址", "网站服务向外部发起了连接。可能是正常调用第三方接口，也可能是被控制后向外回传数据。",

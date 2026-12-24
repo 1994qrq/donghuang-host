@@ -402,7 +402,7 @@ func (a *Agent) applyWebObservation(ev Event, state *State, now time.Time, scann
 	if ev.Time.Sub(client.Window) > time.Minute {
 		client.Window = ev.Time
 		client.Requests, client.Errors, client.Probes = 0, 0, 0
-		client.LoginFailures, client.LoginAlerted = 0, false
+		client.startLoginWindow()
 		client.ErrorAlerted = false
 	}
 	client.Source, client.Port, client.AssetIDs, client.LastSeen, client.LastStatus = ev.Source, ev.Port, ev.AssetIDs, now, ev.HTTPStatus
@@ -414,8 +414,9 @@ func (a *Agent) applyWebObservation(ev Event, state *State, now time.Time, scann
 	if ev.Kind == "web_probe" {
 		client.Probes++
 	}
-	if (ev.HTTPStatus == 401 || ev.HTTPStatus == 403) && loginPath.MatchString(ev.Path) {
-		client.LoginFailures++
+	login := loginQuiet
+	if ev.Kind != "web_probe" {
+		login = client.observeLogin(ev)
 	}
 	if len(state.Sensors.Clients) < 1024 || state.Sensors.Clients[key].Source != "" {
 		state.Sensors.Clients[key] = client
@@ -432,14 +433,8 @@ func (a *Agent) applyWebObservation(ev Event, state *State, now time.Time, scann
 	}
 	if ev.Kind == "web_probe" {
 		level = "medium"
-	} else if (ev.HTTPStatus == 401 || ev.HTTPStatus == 403) && loginPath.MatchString(ev.Path) && client.LoginFailures >= loginFailureBurst && !client.LoginAlerted {
-		ev.Kind, ev.Pattern, ev.Summary = "web_login_failure", "login_failure_burst", "同一来源一分钟内多次登录失败；像程序在猜密码，不是人输错了几次"
-		level = "medium"
-		client.LoginAlerted = true
-		if stored := state.Sensors.Clients[key]; stored.Source != "" {
-			stored.LoginAlerted = true
-			state.Sensors.Clients[key] = stored
-		}
+	} else if login != loginQuiet {
+		ev, level = login.describe(ev)
 	} else if errorRaised {
 		ev.Kind, ev.Pattern, ev.Summary = "web_error_burst", family, webErrorSummary(family)
 		level = "medium"

@@ -110,7 +110,7 @@ func (f *Firewall) hasSourceRestriction(ctx context.Context, source, prefix stri
 // of enforcement: the separate SSH/Web policies still choose whether to act.
 func learningSuppressesAlert(kind string) bool {
 	switch kind {
-	case "ssh_bruteforce", "ssh_success_after_failures", "ssh_spray", "ssh_success_after_spray", "port_scan", "web_probe", "web_recon", "web_honeypot", "web_login_failure", "web_error_burst", "service_connect", "web_blind_probe", "service_auth_attack", "service_login_after_failures":
+	case "ssh_bruteforce", "ssh_success_after_failures", "ssh_spray", "ssh_success_after_spray", "port_scan", "web_probe", "web_recon", "web_honeypot", "web_login_failure", webLoginAfterGuesses, "web_error_burst", "service_connect", "web_blind_probe", "service_auth_attack", "service_login_after_failures":
 		return false
 	default:
 		return true

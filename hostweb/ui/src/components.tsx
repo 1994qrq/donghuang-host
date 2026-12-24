@@ -90,6 +90,7 @@ export const kindNames: Record<string, string> = labelsForUI(() => ({
   web_blind_probe: tr("响应长度模式（历史记录）", "Response size pattern (historical)"),
   web_response_pattern: tr("响应长度反复变化", "Fluctuating response sizes"),
   web_login_failure: tr("有人连续猜登录密码", "Repeated login attempts"),
+  web_login_after_failures: tr("连续猜网站密码之后被放行", "Let in after repeated web login guesses"),
   web_access: tr("网站访问", "Web traffic"),
   web_shell: tr("网站程序启动了命令行", "Shell launched by web application"),
   assistant_check: tr("AI 巡检验证时触发", "Triggered during AI verification"),

@@ -41,6 +41,7 @@ const plainKind: Record<string, string> = labelsForUI(() => ({
   web_honeypot: tr("访问日志记录了诱饵路径请求", "A decoy path appeared in the access log"),
   web_recon: tr("网站路径访问异常，需结合证据核对", "Unusual web request path. Review the evidence."),
   web_login_failure: tr("有人在猜网站后台的密码", "Possible password guessing on a web admin page"),
+  web_login_after_failures: tr("有人猜了很多次网站密码之后，被放行了", "A web login let someone in after repeated guesses"),
   web_error_burst: tr("你的网站突然出现大量出错", "Web errors spiked"),
   port_scan: tr("有人在扫你的服务器开放了哪些端口", "Possible port scan"),
   service_connect: tr("有人在反复连你的数据库或服务", "Repeated connections to a database or service"),

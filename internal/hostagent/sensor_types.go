@@ -260,6 +260,19 @@ type ClientObservation struct {
 	// LoginAlerted is set once the window's burst has been reported, so a
 	// hundred refusals are one alert, not ninety.
 	LoginAlerted bool `json:"login_alerted,omitempty"`
+	// LoginSame counts sign-ins in the window that were all answered alike, and
+	// LoginReply* is that answer. LoginOthers counts the other pages this source
+	// was served (login_guess.go).
+	LoginSame        int    `json:"login_same,omitempty"`
+	LoginOthers      int    `json:"login_others,omitempty"`
+	LoginReplyAt     string `json:"login_reply_at,omitempty"`
+	LoginReplyStatus int    `json:"login_reply_status,omitempty"`
+	LoginReply       int    `json:"login_reply,omitempty"`
+	// LoginGuessed* outlive the window: they are the last burst that was
+	// reported, which the answer to a right guess is compared with.
+	LoginGuessed       time.Time `json:"login_guessed,omitzero"`
+	LoginGuessedAt     string    `json:"login_guessed_at,omitempty"`
+	LoginGuessedStatus int       `json:"login_guessed_status,omitempty"`
 	// ErrorAlerted is the same one-alert-per-window guard for the 4xx burst.
 	// Without it a source that sends 200 errors raises 180 identical alerts.
 	ErrorAlerted bool `json:"error_alerted,omitempty"`

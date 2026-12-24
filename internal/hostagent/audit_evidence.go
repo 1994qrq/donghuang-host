@@ -519,7 +519,7 @@ func (a *Agent) addObservationLocked(state *State, ev Event, severity string) bo
 		alert.ObservationKey = webObservationScope(ev) + "|" + ev.Pattern
 	}
 	switch ev.Kind {
-	case "web_probe", "web_login_failure", "web_error_burst", "web_recon", "web_honeypot", "web_blind_probe":
+	case "web_probe", "web_login_failure", webLoginAfterGuesses, "web_error_burst", "web_recon", "web_honeypot", "web_blind_probe":
 		ip, _ := netip.ParseAddr(ev.Source)
 		switch {
 		case ev.Category == "delayed_log":

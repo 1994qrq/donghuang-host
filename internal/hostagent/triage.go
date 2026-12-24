@@ -152,7 +152,7 @@ const maxSuppressionTTL = 30 * 24 * time.Hour
 
 // Signals that indicate a possible compromise or a correlated vulnerability are
 // never auto-closed by a rule; an administrator must review each one.
-var unsuppressibleKinds = map[string]bool{"web_shell": true, "web_script_write": true, "ssh_success_after_failures": true, "service_stopped": true}
+var unsuppressibleKinds = map[string]bool{"web_shell": true, "web_script_write": true, "ssh_success_after_failures": true, webLoginAfterGuesses: true, "service_stopped": true}
 
 func suppressible(alert Alert) bool {
 	return !unsuppressibleKinds[alert.Kind] && alert.Severity != "critical" && len(alert.RiskEvidence) == 0

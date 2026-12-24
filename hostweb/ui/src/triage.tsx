@@ -23,6 +23,7 @@ const protectedKinds = [
   "web_shell",
   "web_script_write",
   "ssh_success_after_failures",
+  "web_login_after_failures",
 ];
 export function canSuppress(detail: Detail) {
   return (

@@ -73,6 +73,8 @@ const sentences: readonly Pair[] = [
   ["同一来源对 {0} 请求了 {1} 次，状态码始终是 {2}，返回长度只在 {3} 字节之间来回跳 {4} 次；仅记录响应模式，尚无独立攻击证据", "One source requested {0} {1} times. The status was always {2} and the reply length switched between {3} bytes {4} times. The pattern is recorded. There is no separate evidence of an attack."],
   ["接口返回认证或权限拒绝（{0}），响应长度发生变化；需核对凭据与业务调用，不能据此认定攻击", "The endpoint refused access ({0}) and the reply length varied. Check the credentials and the calling application. This is not proof of an attack."],
   ["同一来源一分钟内多次登录失败；像程序在猜密码，不是人输错了几次", "One source failed to log in many times within a minute. This looks like a program guessing passwords, not a person mistyping."],
+  ["同一来源一分钟内反复提交登录，网站每次都给出几乎一样的回应；像程序在猜密码，不是人输错了几次", "One source submitted a login over and over within a minute and got almost the same answer each time. This looks like a program guessing passwords, not a person mistyping."],
+  ["同一来源连续猜登录密码之后，网站放行了一次；很像密码被猜中，需要马上核对", "After guessing passwords again and again, this source was let through once. A password may have been found. Check this now."],
   ["触发本次汇总的访问日志样本，不代表整个窗口", "Sample log line that triggered this summary. It does not represent the whole window."],
   ["延迟日志包含 Web 探测特征，未参与实时速率判定或自动封禁", "A late log line contains signs of web probing. It was not used for live rate checks or automatic blocks."],
   ["延迟日志里有请求碰了攻击专用路径，未参与实时判定或自动封禁", "A late log line shows a request for a path only attack tools use. It was not used for live checks or automatic blocks."],
