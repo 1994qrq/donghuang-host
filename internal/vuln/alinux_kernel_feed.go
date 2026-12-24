@@ -177,7 +177,7 @@ func (f *Fetcher) AlinuxKernelOrigins(ctx context.Context, installed []inventory
 		}
 		source.Published = index.Published
 		source.Records = len(data.Origins)
-		source.Detail = fmt.Sprintf("仅核验中央公告明确列出的kernel源码包族；压缩%.1f/32 MiB，展开%.1f/256 MiB，本机匹配%d，修复阈值匹配%d，派生缓存命中=%t", float64(entry.Size)/(1<<20), float64(entry.OpenSize)/(1<<20), len(data.Origins), len(data.Thresholds), cached)
+		source.Detail = fmt.Sprintf("仅核验中央公告明确列出的kernel源码包族；压缩%.1f/%d MiB，展开%.1f/%d MiB，本机匹配%d，修复阈值匹配%d，派生缓存命中=%t", float64(entry.Size)/(1<<20), alinuxKernelCompressedLimit>>20, float64(entry.OpenSize)/(1<<20), alinuxKernelPrimaryLimit>>20, len(data.Origins), len(data.Thresholds), cached)
 		if entry.Size > alinuxKernelCompressedLimit*85/100 || entry.OpenSize > alinuxKernelPrimaryLimit*85/100 {
 			source.Detail += "；接近读取预算，增长超限会显示来源失败，预算调整需版本更新与复测"
 		}

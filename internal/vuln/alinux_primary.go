@@ -19,9 +19,18 @@ import (
 	"donghuang/internal/workload"
 )
 
-const alinuxPrimaryLimit int64 = 128 << 20
-const alinuxKernelPrimaryLimit int64 = 256 << 20
-const alinuxKernelCompressedLimit int64 = 32 << 20
+// The indexes only ever grow, and one that no longer fits leaves its packages
+// unchecked. In December 2026 the kernel index held 31.8 MB, 218 MB expanded and
+// 7.6 million tokens, and gained up to 8% a month. It is read as a stream, so
+// room for it costs time and not memory.
+const (
+	alinuxPrimaryLimit          int64 = 256 << 20
+	alinuxKernelPrimaryLimit    int64 = 768 << 20
+	alinuxKernelCompressedLimit int64 = 96 << 20
+	alinuxPrimaryTokens               = 16_000_000
+	alinuxKernelPrimaryTokens         = 32_000_000
+)
+
 const primaryNamespace = "http://linux.duke.edu/metadata/common"
 const rpmNamespace = "http://linux.duke.edu/metadata/rpm"
 
@@ -95,12 +104,12 @@ func parseAlinuxPrimaryData(ctx context.Context, input io.Reader, installed []in
 	}
 	out := map[string]AlinuxOrigin{}
 	data := &alinuxPrimaryData{Origins: out, Thresholds: map[string]AlinuxThresholdProof{}}
-	maxExpanded := alinuxPrimaryLimit
+	maxExpanded, maxTokens := alinuxPrimaryLimit, alinuxPrimaryTokens
 	if request.KernelOnly {
-		maxExpanded = alinuxKernelPrimaryLimit
+		maxExpanded, maxTokens = alinuxKernelPrimaryLimit, alinuxKernelPrimaryTokens
 	}
 	limited := &io.LimitedReader{R: input, N: maxExpanded + 1}
-	validator := &alinuxTokenReader{decoder: xml.NewDecoder(limited), namespace: primaryNamespace, extraNamespace: rpmNamespace, maxTokens: 8_000_000, ctx: ctx}
+	validator := &alinuxTokenReader{decoder: xml.NewDecoder(limited), namespace: primaryNamespace, extraNamespace: rpmNamespace, maxTokens: maxTokens, ctx: ctx}
 	d := xml.NewTokenDecoder(validator)
 	started, ended, count := false, false, 0
 	for {
