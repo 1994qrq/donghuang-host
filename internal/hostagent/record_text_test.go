@@ -153,7 +153,7 @@ func alertSentences(t *testing.T) (out []alertSentence) {
 func pendingListText(file string, decl ast.Decl) bool {
 	switch d := decl.(type) {
 	case *ast.FuncDecl:
-		return file == "inbox.go" || file == "alert_places.go" && d.Name.Name != "chatPlaces"
+		return file == "inbox.go" || file == "web_egress.go" || file == "alert_places.go" && d.Name.Name != "chatPlaces"
 	case *ast.GenDecl:
 		for _, spec := range d.Specs {
 			if v, ok := spec.(*ast.ValueSpec); ok && (file == "inbox.go" || v.Names[0].Name == "kindLabels") {

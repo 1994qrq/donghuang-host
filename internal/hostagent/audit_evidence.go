@@ -377,7 +377,7 @@ func (a *Agent) observeAuditRowLocked(row map[string]json.RawMessage, line []byt
 		if r.Type == "connect" && r.Address != "" && len(assets) > 0 {
 			ip, err := netip.ParseAddr(r.Address)
 			if err == nil && !ip.IsLoopback() && !ip.IsUnspecified() {
-				emit("connect", "web_egress", "Web 服务向非回环目标发起连接；需核对预期依赖，连接尝试不等于成功", "medium", r.Exe)
+				emit("connect", "web_egress", "Web 服务向非回环目标发起连接；需核对预期依赖，连接尝试不等于成功", a.egressSeverityLocked(r.Chain, assets, ip, r.Port), r.Exe)
 			}
 		}
 		if r.Type == "write" && r.Success {

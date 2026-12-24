@@ -162,6 +162,7 @@ const words: readonly Pair[] = [
   ["多个监听共用端口，目标地址缺失；协议与归属待核验", "several listeners sharing a port (destination address missing)"],
   ["多个监听匹配同一目标，协议与进程归属待核验", "several listeners matching the same destination"],
   ["{0}（端口 {1}）", "{0} (port {1})"],
+  ["{0} 等 {1} 个地址", "{0} and others, {1} addresses in all"],
   ["账号 {0}", "Account {0}"],
   ["仅本机", "this host only"], ["指定地址", "a specific address"], ["所有网卡", "all interfaces"],
   ["frp 服务端", "frp server"], ["frp 客户端", "frp client"], ["远程桌面", "Remote Desktop"],

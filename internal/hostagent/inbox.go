@@ -209,8 +209,8 @@ var dangerCopy = map[string]inboxCopy{
 		"到网站后台看这个时间有没有登录记录。不是你们的人，就立即修改这个账号的密码、退出它的所有登录，并封禁这个来源地址。"},
 	"temporary_script": {"临时目录里的脚本被运行", "临时目录任何人都能写入，攻击者常把脚本放在这里运行。",
 		"如果不是你自己运行的脚本，请查看详情找出是哪个程序启动的。"},
-	"web_egress": {"网站程序主动连接了外部地址", "网站服务向外部发起了连接。可能是正常调用第三方接口，也可能是被控制后向外回传数据。",
-		"确认这是网站正常依赖的地址后，可以在设置里登记为预期依赖；不认识的地址请查看详情。"},
+	"web_egress": {"网站程序主动连接了外部地址", "连接外部的是网站启动的另一个程序，或者连接的不是网页、邮件这类常用端口。可能是正常调用第三方接口，也可能是被控制后向外回传数据。",
+		"确认这是网站正常依赖的地址后，可以在设置里登记为预期依赖，之后不再提醒；不认识的地址，点「AI 解析」查清是谁在连接。"},
 	"suspicious_process": {"有个正在运行的程序需要核对来源", "被标记的原因有两种，互相没关系：程序放在临时目录里运行（那里任何用户都能写，攻击者常把程序放在那），或者程序的文件已被删除、进程还在跑（升级系统或软件包替换文件后就会这样，旧进程要到重启才换掉）。",
 		"先看详情里的路径和「变更记录」：那段时间刚升级过系统，多半是升级留下的旧进程，重启对应的服务或机器即可；不认识的程序，点「AI 解析」查它的来历。"},
 	"ssh_success_after_spray": {"很多地址轮流猜密码之后，有人登录成功", "多个地址在轮流猜同一个账号的密码，随后一个从没在这里登录过的地址用密码登录成功。这是密码被猜中的迹象。",
@@ -368,6 +368,7 @@ func (a *Agent) inboxProjectionContext(ctx context.Context, now time.Time, names
 		alert                            *Alert
 		text, unit, uid                  string
 		hasEvidence, sshKeys, self, sudo bool
+		egress                           egressView
 	}
 	open := make([]pending, 0, len(eligible))
 	external := []pending{}
@@ -421,6 +422,7 @@ func (a *Agent) inboxProjectionContext(ctx context.Context, now time.Time, names
 			case "persistence_new", "persistence_changed", "persistence_removed":
 				p.sshKeys = p.sshKeys || strings.HasSuffix(e.Path, "/authorized_keys")
 			}
+			p.egress.addLocked(a, alert, e)
 			if uid, sudo, ok := sessionActor(e.ProcessChain); ok {
 				p.uid, p.sudo, p.self = uid, p.sudo || sudo, true
 				if dir := buildDir(e.Path); dir != "" {
@@ -430,7 +432,9 @@ func (a *Agent) inboxProjectionContext(ctx context.Context, now time.Time, names
 		}
 		if details {
 			p.text = kindLabel(alert.Kind)
-			if subject != "" {
+			if len(p.egress.targets) > 0 {
+				p.text += "：" + p.egress.text()
+			} else if subject != "" {
 				p.text += "：" + strings.TrimSuffix(subject, " (deleted)")
 			} else if alert.Source != "" && alert.Source != "local" {
 				p.text += "：" + alert.Source
@@ -537,6 +541,10 @@ func (a *Agent) inboxProjectionContext(ctx context.Context, now time.Time, names
 				Explain: "同一个程序在不停地重写同一批脚本，或者成批生成名字相似的脚本。很多网站的页面缓存就是这样工作的。最初几次已经按「新的脚本文件」逐条提醒过，之后只计数并定期留样。东皇钟没有检查这些文件的内容。",
 				Advice:  "看一下文件所在目录：是网站自己的缓存目录，就点「是我们做的」。认不出这个目录，点「AI 解析」查清是哪个程序在写。"}, alert, p.text)
 		case dangerKinds[alert.Kind] || compromised:
+			if key, g, ok := p.egress.group(alert); ok && !compromised {
+				add(key, g, alert, p.text)
+				continue
+			}
 			c, ok := dangerCopy[alert.Kind]
 			if !ok {
 				c = inboxCopy{kindLabel(alert.Kind), "系统发现了可能已被入侵的迹象。", "请查看详情逐条核对。"}
