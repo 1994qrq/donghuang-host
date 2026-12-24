@@ -189,8 +189,23 @@ func serviceConfigCandidates(root, kind string, pr inventory.Process, read func(
 			}
 		}
 	}
+	if config := builtInConfig(kind, pr.Executable); config != "" {
+		paths = append(paths, config)
+	}
 	paths = append(paths, defaultServiceConfigs(kind)...)
 	return uniquePaths(paths)
+}
+
+// builtInConfig is the file a server built from source reads when nothing else
+// is named: the program is in PREFIX/sbin or PREFIX/bin, the file in PREFIX/conf.
+func builtInConfig(kind, executable string) string {
+	name := map[string]string{"nginx": "nginx.conf", "apache": "httpd.conf"}[kind]
+	dir := path.Dir(strings.TrimSuffix(executable, " (deleted)"))
+	prefix := path.Dir(dir)
+	if name == "" || !path.IsAbs(executable) || prefix == "/" || prefix == "/usr" || path.Base(dir) != "sbin" && path.Base(dir) != "bin" {
+		return ""
+	}
+	return prefix + "/conf/" + name
 }
 
 func defaultServiceConfigs(kind string) []string {

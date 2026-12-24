@@ -415,7 +415,7 @@ func (a *Agent) assessContextLocked(z *aliaser, previous []AssessFinding, now ti
 				unwatched++
 			}
 			if len(sites) < 24 {
-				item := map[string]any{"server": s.Server, "names": z.text(strings.Join(s.Names, " ")), "root": z.text(s.Root), "watched": s.Watched}
+				item := map[string]any{"server": s.Server, "names": z.text(strings.Join(s.Names, " ")), "root": z.text(s.Root), "watched": s.Watched, "log_state": s.siteLogState()}
 				sites = append(sites, item)
 			}
 		}
@@ -473,7 +473,7 @@ func (a *Agent) lookAtNewSites(now time.Time) {
 	a.assessMu.Lock()
 	for _, s := range surfaces {
 		key := siteKey(s)
-		if key == "" || seen[key] {
+		if key == "" || seen[key] || s.LocalOnly {
 			continue
 		}
 		if _, ok := a.assess.SitesAlreadyLookedAt[key]; !ok {

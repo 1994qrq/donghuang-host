@@ -231,8 +231,8 @@ export function Home({
   const serviceLogs = currentSensors?.service_logs as
     | { state?: string; files?: { service: string; state?: string; note?: string; path: string }[] }
     | undefined;
-  const sites: { watched?: boolean; log_state?: string }[] = currentSensors?.web_surfaces ?? [];
-  const reading = sites.filter(site => site.watched && site.log_state === "reading").length;
+  const sites: { watched?: boolean; log_state?: string }[] = (currentSensors?.web_surfaces ?? []).filter((site: { log_state?: string }) => site.log_state !== "local");
+  const reading = sites.filter(site => site.watched).length;
   const siteGaps = currentSensors?.web_surface_gaps?.length ?? 0;
   const webDisabled = currentSensors?.options?.web_logs === false;
   const webState: Plane["state"] = webDisabled ? "off" : !sites.length ? "unknown" : reading === sites.length && !siteGaps ? "on" : "part";
@@ -247,7 +247,11 @@ export function Home({
     const s = currentSensors;
     if (s && webState !== "on") {
       out.push({ key: "web-sources", what: webDisabled ? tr("网站日志采集已关闭", "Web log collection disabled") : sites.length ? tr("访问日志：{0}", "Access log: {0}", webDetail) : tr("站点日志覆盖尚未确认", "Site log coverage unconfirmed"),
-        why: tr("{0}请核对停用、共享或无法关联站点的日志。", "{0}Check disabled, shared or unmapped site logs.", siteGaps ? tr("另有 {0} 项站点发现缺口。", "{0} additional site discovery gaps.", siteGaps) : ""), go: "settings/sensors", action: tr("核对站点", "Review sites") });
+        why: [
+          (webDisabled || !sites.length) && tr("没有访问日志，就看不到有人扫描网站或者猜密码。", "Without access logs, scans and password guessing against sites go unseen."),
+          !webDisabled && reading < sites.length && tr("有网站没有开访问日志，或者没有找到它的日志。", "Some sites keep no access log, or theirs was not found."),
+          !webDisabled && !!siteGaps && tr("有 {0} 处网站配置没有读到，可能还有没列出来的网站。", "{0} parts of the site configuration could not be read, so sites may be missing.", siteGaps),
+        ].filter(Boolean).join(" "), go: "settings/sensors", action: tr("核对站点", "Review sites") });
     }
     if (s?.audit_health?.state === "active" && s.audit_delivery?.state === "missing") {
       out.push({key:"audit-delivery",what:tr("审计记录没有送到东皇钟", "Audit records are not reaching Donghuang"),why:tr("网站脚本写入等检测目前没有数据来源。在服务器运行 sudo donghuang enable-audit 可打开。", "Checks such as website script writes have no data. Run sudo donghuang enable-audit on the server to enable it."),go: "settings/sensors",action:tr("查看说明", "View details")});

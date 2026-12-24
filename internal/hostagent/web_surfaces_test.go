@@ -50,17 +50,24 @@ func TestSurfaceDiscoveryUsesBoundedSitesEnabledAndReportsGaps(t *testing.T) {
 	}
 }
 
+// sitesIn reads one configuration without a host around it.
+func sitesIn(t *testing.T, kind, file, text string) []webSurface {
+	t.Helper()
+	return readSites(kind, file, text, newSiteReader(context.Background(), t.TempDir()))
+}
+
 func TestNginxLocationLoggingCannotProveWholeSite(t *testing.T) {
 	for _, override := range []string{"off", "/var/log/special.log"} {
 		cfg := `http { server { server_name one.example; access_log /var/log/site.log;
 location /special { access_log ` + override + `; proxy_pass http://127.0.0.1:9099; } } }`
-		sites := nginxSurfaces("/etc/nginx/nginx.conf", cfg)
-		if len(sites) != 1 || sites[0].LogState != "conditional" || len(sites[0].AccessLogs) != 1 || len(sites[0].Backends) != 1 {
+		sites := sitesIn(t, "nginx", "/etc/nginx/nginx.conf", cfg)
+		if len(sites) != 1 || len(sites[0].AccessLogs) != 1 || len(sites[0].Backends) != 1 {
 			t.Fatalf("misleading site: %+v", sites)
 		}
 		sites[0].AssetID = "site"
-		if coverageOf(sites, []SensorSourceStatus{{Path: "/var/log/site.log", State: "active", AssetIDs: []string{"site"}}})[0].Watched {
-			t.Fatal("partial log counted as full coverage")
+		site := coverageOf(sites, []SensorSourceStatus{{Path: "/var/log/site.log", State: "active", AssetIDs: []string{"site"}}})[0]
+		if site.LogState != "partial" || len(site.Unlogged) != 1 || site.Unlogged[0] != "/special" {
+			t.Fatalf("partial log counted as full coverage: %+v", site)
 		}
 	}
 }
@@ -81,7 +88,7 @@ http {
     }
     server { listen 127.0.0.1:9090; server_name two.example; root /srv/two; access_log off; }
 }`
-	sites := nginxSurfaces("/srv/nginx.conf", cfg)
+	sites := sitesIn(t, "nginx", "/srv/nginx.conf", cfg)
 	if len(sites) != 2 || !stringIn(sites[0].Names, "one.example") || !stringIn(sites[1].Names, "two.example") {
 		t.Fatalf("wrong sites from a complete nginx.conf: %+v", sites)
 	}
@@ -117,7 +124,7 @@ server {
     }
 }
 `
-	got := nginxSurfaces("/etc/nginx/conf.d/a.conf", cfg)
+	got := sitesIn(t, "nginx", "/etc/nginx/conf.d/a.conf", cfg)
 	if len(got) != 2 {
 		t.Fatalf("parsed %d sites, want 2: %+v", len(got), got)
 	}
@@ -143,7 +150,7 @@ server {
 // A site with no server block of its own must not borrow its neighbour's root.
 func TestWebSurfaceDoesNotMergeSites(t *testing.T) {
 	cfg := "server {\n  server_name a.test;\n  root /srv/a;\n}\nserver {\n  server_name b.test;\n}\n"
-	got := nginxSurfaces("x.conf", cfg)
+	got := sitesIn(t, "nginx", "/x.conf", cfg)
 	if len(got) != 2 {
 		t.Fatalf("sites = %d", len(got))
 	}
@@ -164,7 +171,7 @@ func TestApacheVirtualHostsAreSeparate(t *testing.T) {
   DocumentRoot /srv/b
 </VirtualHost>
 `
-	got := apacheSurfaces("sites.conf", cfg)
+	got := sitesIn(t, "apache", "/sites.conf", cfg)
 	if len(got) != 2 {
 		t.Fatalf("vhosts = %d: %+v", len(got), got)
 	}

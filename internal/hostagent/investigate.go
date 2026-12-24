@@ -101,7 +101,7 @@ var checkTools = []map[string]string{
 	{"tool": "http_get", "args": "port, path, host, method(GET 或 HEAD), count", "use": "仅按主机管理员预先登记的请求核对本机站点。不得猜测目标或把拒绝、未验证当成检查通过。"},
 	{"tool": "port_probe", "args": "port", "use": "从客户端一侧看本机的一个端口：它先说了什么、是不是 TLS（证书给谁、何时过期）、是不是 HTTP；如果是数据库或缓存，还会试一次不带密码能不能进"},
 	{"tool": "firewall_rules", "args": "无", "use": "内核里的防火墙规则（nftables）"},
-	{"tool": "web_surface", "args": "无", "use": "本机各网站的站点名、目录、上游后端，以及该网站的日志有没有被读取；是配置层的推断，不是流量证据，也不代表本机只有这些网站"},
+	{"tool": "web_surface", "args": "无", "use": "本机各网站的站点名、目录、上游后端，以及该网站的日志有没有被读取（log_state：reading 在读，shared 几个网站共用一份日志、分不清是哪个网站，partial 有一部分地址不记日志、见 not_logged，disabled 配置里关了日志，local 只对本机开放，unverified 没有确认）；是配置层的推断，不是流量证据，也不代表本机只有这些网站"},
 }
 
 var checkToolLabels = map[string]string{"container_state": "核查容器状态", "read_file": "查看文件", "file_info": "文件属性", "list_dir": "列出目录", "process": "查看进程", "service": "查看服务", "scheduled_tasks": "定时任务", "logins": "登录记录", "events": "相关记录", "listeners": "监听端口", "account": "账号信息", "package": "软件包",

@@ -22,7 +22,10 @@ func (a *Agent) checkWebSurface(z *aliaser) (map[string]any, string) {
 		if !s.Watched {
 			unwatched++
 		}
-		item := map[string]any{"server": s.Server, "config": z.text(s.Config), "watched": s.Watched}
+		item := map[string]any{"server": s.Server, "config": z.text(s.Config), "watched": s.Watched, "log_state": s.siteLogState()}
+		if len(s.Unlogged) > 0 {
+			item["not_logged"] = z.text(strings.Join(s.Unlogged, " "))
+		}
 		if len(s.Names) > 0 {
 			item["names"] = z.text(strings.Join(s.Names, " "))
 		}
