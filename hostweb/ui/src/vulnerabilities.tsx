@@ -30,6 +30,7 @@ import { SettledPackages, SettledSearchNotice, type SettledMatch, type SettledSu
 import type { WorkCounts } from "./types";
 import type { RuntimeComponent } from "./runtimes";
 import { SoftwareList } from "./vulnerability-software";
+import { UncheckedPrograms, type UncheckedProgram } from "./unchecked-programs";
 import { VulnerabilityWork } from "./vulnerability-work";
 import type { WorkReview } from "./vulnerability-work";
 import type { Props } from "./incidents";
@@ -178,6 +179,7 @@ type Response = {
   work_counts?: WorkCounts;
   work_classes?: Record<string, string>;
   kernel_gap?: string;
+  unchecked_programs?: UncheckedProgram[];
   settled_packages?: SettledSummary;
   settled_match?: SettledMatch;
   reason_counts: Record<string, number>;
@@ -815,7 +817,7 @@ export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
           <Pill level={data?.state === "ready" ? "low" : "medium"}>
             {data ? states[data.state] || data.state : tr("扫描状态待核对", "Scan status unverified")}
           </Pill>
-          <span>{!data ? result.error ? tr("暂时无法读取扫描状态", "Scan status unavailable") : tr("正在读取扫描状态…", "Reading scan status…") : !data.options.enabled ? tr("漏洞扫描已关闭，已有记录仅供回顾。可在扫描设置中开启。", "Scanning disabled. Previous records are historical only. Enable in Scan settings.") : data.detail || (data.running ? tr("采集与核验进行中", "Collecting and verifying") : hasScanEvidence(data.completed_at) ? tr("请结合下面的核验范围和情报来源判断。", "Review coverage and feeds below.") : tr("尚未取得完整扫描结果，请核对采集范围和情报来源。", "Incomplete results. Check collection scope and feeds."))}</span>
+          <span>{!data ? result.error ? tr("暂时无法读取扫描状态", "Scan status unavailable") : tr("正在读取扫描状态…", "Reading scan status…") : !data.options.enabled ? tr("漏洞扫描已关闭，已有记录仅供回顾。可在扫描设置中开启。", "Scanning disabled. Previous records are historical only. Enable in Scan settings.") : recordText(data.detail) || (data.running ? tr("采集与核验进行中", "Collecting and verifying") : hasScanEvidence(data.completed_at) ? tr("请结合下面的核验范围和情报来源判断。", "Review coverage and feeds below.") : tr("尚未取得完整扫描结果，请核对采集范围和情报来源。", "Incomplete results. Check collection scope and feeds."))}</span>
         </div>
         <small>
           {tr("上次完成 ", "Last completed ")}{time(data?.completed_at)} · {hasScanEvidence(data?.completed_at) ? data?.packages ?? "—" : "—"}{tr(" 个系统包 /", " system packages / ")}{" "}
@@ -840,6 +842,7 @@ export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
         }
       >
         {data?.kernel_gap && <p className="help" role="status">{tr("运行内核未核对：正在运行的内核没有与安全公告比对，这份清单不包含内核漏洞。请按发行版公告更新内核并重启。", "Running kernel not checked against advisories. Kernel vulnerabilities are missing from this list. Follow distribution advisories, update the kernel and reboot.")}</p>}
+        <UncheckedPrograms rows={data?.unchecked_programs} />
         <div className="toolbar">
           <div className="segmented" role="group" aria-label={tr("清单的排列方式", "List arrangement")}>
             <button className={view === "software" ? "active" : ""} aria-pressed={view === "software"} onClick={showSoftware}>{tr("按软件看", "By software")}</button>

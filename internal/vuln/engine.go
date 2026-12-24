@@ -312,6 +312,7 @@ func (e *Engine) Scan(ctx context.Context, s inventory.Snapshot, previous Snapsh
 	if ctx.Err() != nil {
 		return interrupted()
 	}
+	out.Coverage = append(out.Coverage, uncheckedPrograms(s)...)
 	distroReady := false
 	var distro *DistroMatch
 	if s.OS["ID"] == "alinux" {

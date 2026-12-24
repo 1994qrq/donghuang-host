@@ -628,6 +628,9 @@ func (a *Agent) vulnerabilityList(r *http.Request) (map[string]any, error) {
 			break
 		}
 	}
+	if programs := vuln.UncheckedPrograms(s.Coverage); len(programs) > 0 {
+		result["unchecked_programs"] = programs
+	}
 	if settled := s.Settled.Summary(); settled != nil {
 		result["settled_packages"] = settled
 		if search != "" {

@@ -867,6 +867,15 @@ func (a *Agent) hostOverviewLocked(now time.Time, z *aliaser) map[string]any {
 			break
 		}
 	}
+	if programs := vuln.UncheckedPrograms(a.vulnState.Coverage); len(programs) > 0 {
+		names := []string{}
+		for _, p := range programs {
+			if name := z.text(p.Name); len(names) < 12 && !stringIn(names, name) {
+				names = append(names, name)
+			}
+		}
+		vulnerabilities["running_programs_not_checked"] = map[string]any{"count": len(programs), "names": names, "why": "belongs to no installed package or runs in a container; its version was not verified and no advisory was looked up"}
+	}
 	if settled := a.vulnState.Settled.Summary(); settled != nil && settled.Stale > 0 {
 		vulnerabilities["upgraded_but_old_copy_still_running"] = map[string]any{"packages": settled.Stale, "restart": settled.Restart}
 	}
