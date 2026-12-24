@@ -37,9 +37,9 @@ export function ListenerFacts({
         {observed && <>{tr(" · 采集于 ", " · Collected ")}{time(observed)}</>}</span>
       </small>
       <p>
-        {tr("应用协议", "Application protocol")}　
+        {tr("应用协议　", "Application protocol ")}
         {identity.application && identity.application !== "unverified"
-          ? `${identity.application}（${identity.application_basis === "frps_config" ? tr("服务配置声明", "Service configuration") : identity.application_basis === "local_protocol_handshake" ? tr("本机协议握手已验证，未尝试登录", "Local handshake verified without login") : tr("Zeek 在该监听上观测到的近期流量，未归因于本次访客", "Recent Zeek traffic on this listener, not attributed to this visitor")}）`
+          ? `${identity.application}${tr("（", " (")}${identity.application_basis === "frps_config" ? tr("服务配置声明", "Service configuration") : identity.application_basis === "local_protocol_handshake" ? tr("本机协议握手已验证，未尝试登录", "Local handshake verified without login") : tr("Zeek 在该监听上观测到的近期流量，未归因于本次访客", "Recent Zeek traffic on this listener, not attributed to this visitor")}${tr("）", ")")}`
           : tr("未确认", "Unconfirmed")}
         {identity.program === "frps" &&
           identity.application === "unverified" &&
@@ -85,7 +85,7 @@ function RequestRow({ e }: { e: Event }) {
             {!!e.port && <small>{tr("日志记录的端口", "Logged port ")}{e.port}</small>}
             {!e.port && !!facts?.site_configured_ports?.length && (
               <small>
-                {tr("配置监听 ", "Configured listener ")}{facts.site_configured_ports.join("、")}
+                {tr("配置监听 ", "Configured listener ")}{facts.site_configured_ports.join(tr("、", ", "))}
                 {tr("；此日志未记录实际端口", ". Actual port missing from log")}
               </small>
             )}

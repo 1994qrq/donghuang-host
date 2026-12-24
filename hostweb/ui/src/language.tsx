@@ -33,13 +33,23 @@ export function labelsForUI<T extends object>(build: () => T): T {
   tables.push(() => Object.assign(table, build()));
   return table;
 }
+
+// What only the English console needs is fetched before it is drawn. If that
+// fails, the page still opens and shows those texts as they were written.
+const needs: Array<() => Promise<unknown>> = [];
+export function englishNeeds(load: () => Promise<unknown>) { needs.push(load); }
+const ready = (next: Language) => Promise.allSettled(next === "en" ? needs.map(load => load()) : []);
+export const languageReady = () => ready(language);
+
 function subscribe(fn: () => void) {
   listeners.add(fn);
   return () => { listeners.delete(fn); };
 }
 export const useLanguage = () => useSyncExternalStore(subscribe, locale);
-function toggle() {
-  language = language === "en" ? "zh-CN" : "en";
+async function toggle() {
+  const next = language === "en" ? "zh-CN" : "en";
+  await ready(next);
+  language = next;
   try { localStorage.setItem(key, language); } catch { /* In memory only. */ }
   syncDocument();
   tables.forEach(update => update());

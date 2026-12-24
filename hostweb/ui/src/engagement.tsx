@@ -1,4 +1,5 @@
 import { tr, labelsForUI } from "./language";
+import { recordText } from "./record-text";
 import {
   BinocularsIcon,
   CheckIcon,
@@ -102,8 +103,8 @@ export function EngagementCard({
                       <b>{i + 1}</b>
                     )}
                   </span>
-                  <h3>{s.title}</h3>
-                  <p>{s.detail}</p>
+                  <h3>{recordText(s.title)}</h3>
+                  <p>{recordText(s.detail)}</p>
                   <small>
                     {stateText[s.state]}
                     {s.time ? ` · ${time(s.time)}` : ""}
@@ -130,7 +131,7 @@ export function EngagementCard({
             )}
           </>
         )}
-        <p className="engagement-basis">{data.basis}</p>
+        <p className="engagement-basis">{recordText(data.basis)}</p>
       </div>
     </section>
   );

@@ -1,4 +1,5 @@
 import { tr } from "./language";
+import { recordText } from "./record-text";
 import { useEffect, useState } from "react";
 import { useResource } from "./api";
 import type { API } from "./api";
@@ -72,7 +73,7 @@ function siteLog(site: { watched: boolean; log_state?: string; unlogged?: string
   if (site.log_state === "disabled") return tr("配置已关闭访问日志，此入口的 HTTP 请求内容未采集", "Access logging disabled. Requests not collected here.");
   if (site.log_state === "local") return tr("只对本机开放，不需要访问日志", "Open to this machine only. No access log needed.");
   if (!site.watched) return tr("本站访问日志未确认", "Site access log unconfirmed");
-  if (site.log_state === "partial") return tr("访问日志在读，但这些地址不记日志：{0}", "Access log being read, except for: {0}", (site.unlogged || []).join("、"));
+  if (site.log_state === "partial") return tr("访问日志在读，但这些地址不记日志：{0}", "Access log being read, except for: {0}", (site.unlogged || []).join(tr("、", ", ")));
   if (site.log_state === "shared") return tr("访问日志在读，与其他网站共用一份，分不清是哪个网站的请求", "Access log being read. Shared with other sites, so requests cannot be told apart.");
   return tr("本站专用日志已打开", "Dedicated site log open");
 }
@@ -91,7 +92,7 @@ function ServiceFiles({ files }: { files: NonNullable<ServiceLogCoverage["files"
       <span className="mono">{f.path}</span> · {f.service} ·{" "}
       {f.state === "active" ? tr("采集中", "Collecting") : f.state}{tr(" · 已读 ", " · Read ")}{f.records}{tr(" 条 / 未识别", " / Unrecognised ")}{" "}
       {f.unparsed}
-      {f.detail ? ` · ${f.detail}` : ""}
+      {f.detail ? ` · ${recordText(f.detail)}` : ""}
     </li>
   );
   return (
@@ -357,8 +358,8 @@ export function SensorStatusPanel({
               <strong>{tr("进程跟踪与文件监控", "Process and file monitoring")}</strong>
               <p>{tr("进程跟踪：", "Process tracing: ")}{names[d.kernel_events?.state ?? ""] ?? d.kernel_events?.state ?? tr("待核实", "Unverified ")}{d.kernel_events?.source === "connector" ? tr(" · 来不及读到程序 {0} 次", " · {0} ended before their program was read", d.kernel_events.unseen ?? 0) : <>{tr(" · 已接入 CPU ", " · CPUs attached ")}{d.kernel_events?.rings ?? "—"}/{d.kernel_events?.cpus ?? "—"}</>}{tr(" · 记录 ", " · Records ")}{d.kernel_events?.events ?? "—"}{tr(" · 丢失 ", " · Lost ")}{d.kernel_events?.dropped ?? "—"}</p>
               <p>{tr("文件监控：", "File monitoring: ")}{names[d.file_integrity?.state ?? ""] ?? d.file_integrity?.state ?? tr("待核实", "Unverified")}{tr(" · 目标 ", " · Targets ")}{d.file_integrity?.watched ?? "—"}{tr(" 个", " items")}</p>
-              {d.kernel_events?.detail && <small>{d.kernel_events.detail}</small>}
-              {d.file_integrity?.detail && <small>{d.file_integrity.detail}</small>}
+              {d.kernel_events?.detail && <small>{recordText(d.kernel_events.detail)}</small>}
+              {d.file_integrity?.detail && <small>{recordText(d.file_integrity.detail)}</small>}
             </div>
             <p>
               {tr("学习期截止：", "Learning ends: ")}{time(d.learning_until)}{tr(" · 审计拼接缺口", " · Audit assembly gaps ")}{" "}
@@ -394,7 +395,7 @@ export function SensorStatusPanel({
               {d.audit_health?.state === "active" && !!d.audit_health.unrecorded_state && <p role="status">{tr("未能核对哪些程序在审计打开之前就已运行。", "Could not check which programs were running before auditing was switched on.")}</p>}
               {d.audit_delivery?.last_received && <p>{tr("最近收到审计记录：", "Last audit record received: ")}{time(d.audit_delivery.last_received)}</p>}
               <p>{tr("连接审计：", "Connection audit: ")}{d.audit_health?.connect_filter === "ipv4_ipv6" ? tr("已按 IPv4 / IPv6 采集", "IPv4 / IPv6 only") : d.audit_health?.connect_filter === "broad_fallback" ? tr("已回退至宽规则，系统日志量可能增加", "Broad fallback. System log volume may rise.") : tr("过滤方式待核实", "Filter unknown")}</p>
-              {d.audit_health?.connect_filter_detail && <small>{d.audit_health.connect_filter_detail}</small>}
+              {d.audit_health?.connect_filter_detail && <small>{recordText(d.audit_health.connect_filter_detail)}</small>}
               <p>
                 {tr("最近读取延迟 ", "Last read delay ")}{d.journal_lag_seconds || 0}{tr(" 秒 · 超出运行态关联时限的片段 ", "s · Fragments beyond correlation window ")}{d.stale_audit_records || 0}
               </p>
@@ -409,16 +410,16 @@ export function SensorStatusPanel({
                 </p>
               )}
               <small>
-                {d.audit_health?.detail} · {time(d.audit_health?.updated)}
+                {recordText(d.audit_health?.detail)} · {time(d.audit_health?.updated)}
               </small>
             </div>
             <div className="receipt"><strong>{tr("网站写入审计", "Web write auditing")}</strong>
               <p>{tr("AI 主动 HTTP 核查：", "AI active HTTP checks: ")}{d.assistant_http?.state === "configured" ? tr("仅允许主机登记的 {0} 项请求", "Only {0} host-approved requests", d.assistant_http.targets) : d.assistant_http?.state === "disabled" ? tr("已关闭，仍可核对配置和日志", "Off. Configuration and log checks available.") : d.assistant_http?.state === "invalid" ? tr("主机清单有误，已停止主动请求", "Invalid host list. Active requests stopped.") : tr("尚未取得状态", "Status unknown")}{tr("。反向代理可能继续转发请求，请管理员核对上游。", ". Reverse proxies may forward further. Review upstreams.")}</p>
-              {!!d.web_surface_gaps?.length && <details><summary>{tr("站点清单有 ", "Site inventory: ")}{d.web_surface_gaps.length}{tr(" 项缺口", " gaps")}</summary><ul>{d.web_surface_gaps.map((gap,index)=><li key={index}>{gap}</li>)}</ul></details>}
+              {!!d.web_surface_gaps?.length && <details><summary>{tr("站点清单有 ", "Site inventory: ")}{d.web_surface_gaps.length}{tr(" 项缺口", " gaps")}</summary><ul>{d.web_surface_gaps.map((gap,index)=><li key={index}>{recordText(gap)}</li>)}</ul></details>}
               <p>{d.audit_health?.web_readback && d.audit_health.state === 'active' ? tr("内核已回读 {0} 个网站目录", "{0} web directories confirmed by kernel", d.audit_health.web_roots?.length || 0) : tr("没有当前内核回读证明", "No current kernel confirmation")}</p>
               {d.audit_health?.discovery_state && d.audit_health.discovery_state !== 'fresh' && <p>{tr("自动发现清单尚未就绪或已过期；以实际规则为准。", "Discovery missing or stale. Verify actual rules.")}</p>}
               {!!d.audit_health?.web_coverage?.length && <details><summary>{tr("手工配置与自动发现的目录", "Configured and discovered paths")}</summary>{d.audit_health.web_coverage.map(r=><p key={`${r.origin}:${r.path}`}><code>{r.path}</code> · {r.origin==='configured'?tr("手工配置", "Manual"):tr("自动发现", "Discovered")} · {r.state==='kernel_verified' && d.audit_health.state==='active'?tr("内核已回读", "Kernel confirmed"):({missing:tr("目录不存在", "Directory missing"),out_of_scope:tr("超出自动监视范围", "Outside discovery scope"),symlink:tr("符号链接待核实", "Symlink unverified"),not_loaded:tr("未在内核读回", "Missing from kernel readback"),untrusted_parent:tr("上级目录权限不符合要求", "Parent permissions unsuitable"),identity_changed:tr("目录身份在核验时发生变化，等待重新确认", "Directory identity changed. Awaiting confirmation."),identity_unavailable:tr("暂时无法安全核对真实目录", "Cannot safely verify actual path")}[r.state]||tr("未确认", "Unconfirmed"))}</p>)}</details>}
-              {!!d.web_surfaces?.length && <details><summary>{tr("逐站点核对访问日志与写入审计（", "Site access logs and write audit (")}{d.web_surfaces.length}{tr("）", ")")}</summary>{d.web_surfaces.map((s,i)=><p key={i}><strong>{s.names?.join('、') || s.config}</strong>{!!s.configured_listen_endpoints?.length && <>{tr(" · 配置监听 ", " · Configured listener ")}{s.configured_listen_endpoints.join('、')}</>} · {siteLog(s)} · {!s.root?tr("未配置本地站点目录；反向代理目标需单独核对", "No local root. Check proxy destinations separately."):s.audit_state==='kernel_verified'?tr("站点根目录审计已回读", "Root audit confirmed"):s.audit_state==='awaiting_records'?tr("站点根目录规则已加载，尚未确认记录能送达", "Root rule loaded, delivery not yet confirmed"):s.audit_state==='older_processes'?tr("站点根目录规则已加载，但网站程序在审计打开前就已运行，需重新加载它才会记录写入", "Root rule loaded, but the site's program is older than auditing. Reload it to record writes"):s.audit_state==='not_received'?tr("站点根目录规则已加载，但未收到记录", "Root rule loaded, no records received"):tr("站点根目录审计未确认", "Root audit unconfirmed")}</p>)}</details>}
+              {!!d.web_surfaces?.length && <details><summary>{tr("逐站点核对访问日志与写入审计（", "Site access logs and write audit (")}{d.web_surfaces.length}{tr("）", ")")}</summary>{d.web_surfaces.map((s,i)=><p key={i}><strong>{s.names?.join(tr("、", ", ")) || s.config}</strong>{!!s.configured_listen_endpoints?.length && <>{tr(" · 配置监听 ", " · Configured listener ")}{s.configured_listen_endpoints.join(tr("、", ", "))}</>} · {siteLog(s)} · {!s.root?tr("未配置本地站点目录；反向代理目标需单独核对", "No local root. Check proxy destinations separately."):s.audit_state==='kernel_verified'?tr("站点根目录审计已回读", "Root audit confirmed"):s.audit_state==='awaiting_records'?tr("站点根目录规则已加载，尚未确认记录能送达", "Root rule loaded, delivery not yet confirmed"):s.audit_state==='older_processes'?tr("站点根目录规则已加载，但网站程序在审计打开前就已运行，需重新加载它才会记录写入", "Root rule loaded, but the site's program is older than auditing. Reload it to record writes"):s.audit_state==='not_received'?tr("站点根目录规则已加载，但未收到记录", "Root rule loaded, no records received"):tr("站点根目录审计未确认", "Root audit unconfirmed")}</p>)}</details>}
               {!!d.exposure_check_overflow && <p>{tr("本机复核队列已满，本次运行有 ", "Local review queue full. ")}{d.exposure_check_overflow}{tr(" 次未入队；原始告警仍可核对。", " items skipped this run. Raw alerts remain accessible.")}</p>}
             </div>
             <div className="table-wrap">
@@ -446,7 +447,7 @@ export function SensorStatusPanel({
                         {s.lines}{tr(" / 未识别 ", " / Unknown ")}{s.unparsed}
                       </td>
                       <td>
-                        {s.detail ||
+                        {recordText(s.detail) ||
                           tr("{0} 个关联监听资产", "{0} linked listeners", s.asset_ids?.length || 0)}
                       </td>
                     </tr>
@@ -464,19 +465,19 @@ export function SensorStatusPanel({
                   <ServiceFiles files={d.service_logs.files} />
                 ) : (
                   <p className="muted">
-                    {d.service_logs.detail ||
+                    {recordText(d.service_logs.detail) ||
                       tr("没有识别到受支持的服务日志；这不代表这些服务不存在。", "No supported service logs detected. Services may still exist.")}
                   </p>
                 )}
                 {!!d.service_logs.not_found_on_this_host?.length && (
                   <p className="muted">
                     {tr("受支持但未在本机识别到：", "Supported but not detected: ")}{" "}
-                    {d.service_logs.not_found_on_this_host.join("、")}
+                    {d.service_logs.not_found_on_this_host.join(tr("、", ", "))}
                   </p>
                 )}
                 {!!d.service_logs.unsupported_formats?.length && (
                   <p className="muted">
-                    {tr("这些服务会记录登录失败但日志里没有来源地址，本版本不采集、 也无法据此封禁：", "Failure logs lack source addresses. Not collected or used for blocking: ")}{d.service_logs.unsupported_formats.join("、")}
+                    {tr("这些服务会记录登录失败但日志里没有来源地址，本版本不采集、 也无法据此封禁：", "Failure logs lack source addresses. Not collected or used for blocking: ")}{d.service_logs.unsupported_formats.join(tr("、", ", "))}
                   </p>
                 )}
               </div>
@@ -619,7 +620,7 @@ export function MaintenancePanel({
               <p>
                 {preview.process.executable} · UID {preview.process.uid}
               </p>
-              <p>{preview.detail}</p>
+              <p>{recordText(preview.detail)}</p>
             </div>
           )}
           <ErrorBox message={error || loadError} />
@@ -632,7 +633,7 @@ export function MaintenancePanel({
             <div>
               <strong>PID {v.pid}</strong>
               <small>
-                {v.paths.join("、")}{tr(" · 到期 ", " · Expires ")}{time(v.expires)}
+                {v.paths.join(tr("、", ", "))}{tr(" · 到期 ", " · Expires ")}{time(v.expires)}
               </small>
             </div>
             <button

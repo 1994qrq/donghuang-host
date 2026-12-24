@@ -1,4 +1,5 @@
 import { tr, labelsForUI } from "./language";
+import { recordText } from "./record-text";
 import { useEffect, useState } from "react";
 import type { API } from "./api";
 import { useResource } from "./api";
@@ -140,10 +141,10 @@ function ReceiptDetails({ receipt }: { receipt: RepairJob["receipt"] }) {
     <>
       <ErrorBox message={failure || ""} />
       {receipt.detail && receipt.detail !== failure && (
-        <p role="status">{receipt.detail}</p>
+        <p role="status">{recordText(receipt.detail)}</p>
       )}
       {!!files.length && <section><h4>{receipt.state === "succeeded" && receipt.verified ? tr("执行时已核验写入的文件", "Verified file writes") : tr("进入写入步骤的文件（最终内容见回执）", "Files reaching write step (see receipt for final contents)")}</h4><ul>{files.map(path => <li key={path}><code>{path}</code></li>)}</ul></section>}
-      {!!receipt.restarted_units?.length && <p>{receipt.state === "succeeded" && receipt.verified ? tr("执行时已核验重启的服务", "Verified service restarts") : tr("进入重启步骤的服务（结果待核对）", "Services reaching restart step (verify outcome)")}{tr("：", ": ")}{receipt.restarted_units.join("、")}</p>}
+      {!!receipt.restarted_units?.length && <p>{receipt.state === "succeeded" && receipt.verified ? tr("执行时已核验重启的服务", "Verified service restarts") : tr("进入重启步骤的服务（结果待核对）", "Services reaching restart step (verify outcome)")}{tr("：", ": ")}{receipt.restarted_units.join(tr("、", ", "))}</p>}
       {receipt.verification_scope === "installed_package_versions" && (
         <section
           className="section-card form-stack"
@@ -186,7 +187,7 @@ function FileRecovery({ receipt }: { receipt: RepairJob["receipt"] }) {
             <p>
               <strong>{labels[file.state] || tr("恢复状态待核对", "Recovery unverified")}</strong>
             </p>
-            {file.error && <p className="wrap-anywhere">{tr("原因：", "Reason: ")}{file.error}</p>}
+            {file.error && <p className="wrap-anywhere">{tr("原因：", "Reason: ")}{recordText(file.error)}</p>}
           </li>
         ))}
       </ul>
@@ -256,7 +257,7 @@ function PlanSummary({ plan }: { plan: RepairPlan }) {
           <ol>
             {plan.commands.map((c, i) => (
               <li key={i}>
-                <p>{c.purpose}</p>
+                <p>{recordText(c.purpose)}</p>
                 <p>
                   {tr("命令目录：", "Command directory: ")}<code className="wrap-anywhere">{c.cwd}</code>{tr(" · 账户：", " · Account: ")}{c.run_as || tr("按本次执行授权", "As authorised for this run")}
                 </p>
@@ -269,7 +270,7 @@ function PlanSummary({ plan }: { plan: RepairPlan }) {
       {!!plan.restart_units?.length && (
         <p>
           <strong>{tr("重启服务：", "Restart services: ")}</strong>
-          {plan.restart_units.join("、")}
+          {plan.restart_units.join(tr("、", ", "))}
         </p>
       )}
       <p>
@@ -281,7 +282,7 @@ function PlanSummary({ plan }: { plan: RepairPlan }) {
             : serviceOnly(plan)
               ? tr("服务状态核验记录（不修改文件，不创建文件备份）", "Service verification only (no file changes or backups)")
               : plan.backup_paths?.length
-                ? plan.backup_paths.join("、")
+                ? plan.backup_paths.join(tr("、", ", "))
                 : tr("未指定文件备份", "No backup files specified")}
       </p>
       {!!plan.verify?.length && (
@@ -290,7 +291,7 @@ function PlanSummary({ plan }: { plan: RepairPlan }) {
           <ul>
             {plan.verify.map((c, i) => (
               <li key={i}>
-                {c.purpose}
+                {recordText(c.purpose)}
                 <br />
                 <code className="wrap-anywhere">{JSON.stringify(c.argv)}</code>
               </li>
@@ -527,10 +528,10 @@ export function RepairDialog({
                 <p>{tr("执行和计划内验证已成功。漏洞修复还需回到漏洞页复扫确认。", "Execution and planned checks passed. Rescan in Vulnerabilities to confirm the fix.")}</p>
               )}
             {receipt?.recovery && !partialRecovery(receipt) && (
-              <p>{receipt.recovery}</p>
+              <p>{recordText(receipt.recovery)}</p>
             )}
             {receipt && <FileRecovery receipt={receipt} />}
-            {receipt?.note && <p>{receipt.note}</p>}
+            {receipt?.note && <p>{recordText(receipt.note)}</p>}
           </>
         )}
         <div className="dialog-actions">
@@ -703,19 +704,19 @@ export function RepairPage({ api, revision, receiptID }: { api: API; revision: n
               {repairStatus(selected)}
             </h3>
             <ReceiptDetails receipt={selected.receipt} />
-            {selected.maintenance_hint && <p>{tr("当前维护建议：", "Maintenance advice: ")}{selected.maintenance_hint}</p>}
+            {selected.maintenance_hint && <p>{tr("当前维护建议：", "Maintenance advice: ")}{recordText(selected.maintenance_hint)}</p>}
             {selected.plan && <><h4>{tr("提交的计划（实际结果以回执为准）", "Submitted plan (see receipt for actual outcome)")}</h4><PlanSummary plan={selected.plan} /></>}
             {!partialRecovery(selected.receipt) && (
-              <p>{selected.receipt.recovery}</p>
+              <p>{recordText(selected.receipt.recovery)}</p>
             )}
-            <p>{selected.receipt.note}</p>
+            <p>{recordText(selected.receipt.note)}</p>
             {selected.receipt.automatically_restored &&
               !partialRecovery(selected.receipt) && (
                 <p>{tr("本次修改已自动恢复，原问题仍需处理。", "Changes automatically restored. Original issue remains.")}</p>
               )}
             {selected.receipt.recovery_error && (
               <ErrorBox
-                message={tr("恢复未完成：{0}", "Recovery incomplete: {0}", selected.receipt.recovery_error)}
+                message={tr("恢复未完成：{0}", "Recovery incomplete: {0}", recordText(selected.receipt.recovery_error))}
               />
             )}
             <FileRecovery receipt={selected.receipt} />

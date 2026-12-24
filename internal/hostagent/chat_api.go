@@ -565,7 +565,7 @@ func (a *Agent) askModel(id string) (preparedReply, string, error) {
 	if err := ctx.Err(); err != nil {
 		return preparedReply{checks: checks, aliases: z.export(), attempts: session.attempts}, model, err
 	}
-	reply := preparedReply{title: clipRunes(strings.Trim(out.Title, " 「」\"'"), 24), text: clipRunes(out.Analysis, 1500), checks: checks, aliases: z.export(), attempts: session.attempts}
+	reply := preparedReply{title: clipAnswer(strings.Trim(out.Title, " 「」\"'"), 24), text: clipAnswer(out.Analysis, 1500), checks: checks, aliases: z.export(), attempts: session.attempts}
 	if reply.text == "" {
 		if len(checks) > 0 {
 			return preparedReply{checks: checks, aliases: z.export(), attempts: session.attempts}, model, chatError("AI 核查之后没有给出结论，请点「重试」")
@@ -579,7 +579,7 @@ func (a *Agent) askModel(id string) (preparedReply, string, error) {
 		if len(reply.suggestions) >= maxChatSuggestions || strings.TrimSpace(s.Title) == "" {
 			continue
 		}
-		sg := ChatSuggestion{ID: randomOr(s.Title), Title: clipRunes(s.Title, 40), Detail: clipRunes(s.Detail, 400), Status: "open"}
+		sg := ChatSuggestion{ID: randomOr(s.Title), Title: clipAnswer(s.Title, 40), Detail: clipAnswer(s.Detail, 400), Status: "open"}
 		for _, command := range s.Commands {
 			sg.Commands = append(sg.Commands, clipRunes(command, 400))
 		}
@@ -895,7 +895,7 @@ func (a *Agent) serveChat(w http.ResponseWriter, r *http.Request, path string) b
 			apiError(w, err)
 			return true
 		}
-		title := clipRunes(body.Title, 24)
+		title := clipAnswer(body.Title, 24)
 		if title == "" {
 			apiError(w, chatError("对话名不能为空"))
 			return true

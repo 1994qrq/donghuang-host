@@ -50,7 +50,7 @@ function runtimeText(item: SettledPackage) {
 
 function Row({ item }: { item: SettledPackage }) {
   const more = item.package_count - item.packages.length;
-  const names = item.packages.join("、") + (more > 0 ? tr(" 等 {0} 个", " and {0} more", more) : "");
+  const names = item.packages.join(tr("、", ", ")) + (more > 0 ? tr(" 等 {0} 个", " and {0} more", more) : "");
   const runtime = runtimeText(item);
   return (
     <li>

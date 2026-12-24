@@ -1,4 +1,5 @@
 import { tr } from "./language";
+import { recordText } from "./record-text";
 import { useEffect, useRef, useState } from "react";
 import type { API } from "./api";
 import { ErrorBox, Modal, time } from "./components";
@@ -169,7 +170,7 @@ export function authorityFormIssue(form: GrantForm): FormIssue | undefined {
   if (form.scopes.length > 32) return { message: tr("最多配置 32 个业务范围。", "Up to 32 application scopes.") };
   for (let i = 0; i < form.scopes.length; i++) {
     const scope = form.scopes[i];
-    const name = tr("业务范围 {0}{1}", "Application scope {0}{1}", i + 1, scope.label ? `「${scope.label}」` : "");
+    const name = tr("业务范围 {0}{1}", "Application scope {0}{1}", i + 1, scope.label ? tr("「{0}」", " “{0}”", scope.label) : "");
     if (!scope.label.trim() || scope.label.length > 80)
       return {
         message: tr("{0}：请填写 1～80 字的范围名称。", "{0}: Enter a scope name of 1–80 characters.", name),
@@ -851,7 +852,7 @@ export function AuthorityWizard({
           message={
             error ||
             (!historicalFailure && receipt?.error
-              ? `${failureLabel}：${receipt.error}${previousMutationFailure ? tr("。请先核对当前授权状态。", ". Verify current grants first.") : ""}`
+              ? `${failureLabel}${tr("：", ": ")}${recordText(receipt.error)}${previousMutationFailure ? tr("。请先核对当前授权状态。", ". Verify current grants first.") : ""}`
               : "")
           }
         />
@@ -877,7 +878,7 @@ export function AuthorityWizard({
             <p>
               {tr("任务：", "Task: ")}<code>{job?.id}</code>
             </p>
-            <p>{receipt?.error}</p>
+            <p>{recordText(receipt?.error)}</p>
           </details>
         )}
         {receipt?.warning && <p role="status">{receipt.warning}</p>}
@@ -909,7 +910,7 @@ export function AuthorityWizard({
               )}
             </div>
           )}
-        {receipt?.revoked && <p role="status">{receipt.detail}</p>}
+        {receipt?.revoked && <p role="status">{recordText(receipt.detail)}</p>}
         {preview ? (
           <>
             <h3>{tr("核对授权预览", "Review grant")}</h3>
@@ -933,10 +934,10 @@ export function AuthorityWizard({
                 <p>
                   {tr("业务目录：", "Application directory: ")}<code>{s.workspace}</code>
                 </p>
-                <p>{tr("允许修改：", "Editable: ")}{s.edit_paths?.join("、") || tr("无", "None")}</p>
+                <p>{tr("允许修改：", "Editable: ")}{s.edit_paths?.join(tr("、", ", ")) || tr("无", "None")}</p>
                 <p>
-                  {tr("备份：", "Backup: ")}{s.backup_paths?.join("、") || tr("无", "None")}{tr("；重启：", ". Restart: ")}
-                  {s.restart_units?.join("、") || tr("无", "None")}{tr("；容器停止：", ". Stop containers: ")}
+                  {tr("备份：", "Backup: ")}{s.backup_paths?.join(tr("、", ", ")) || tr("无", "None")}{tr("；重启：", ". Restart: ")}
+                  {s.restart_units?.join(tr("、", ", ")) || tr("无", "None")}{tr("；容器停止：", ". Stop containers: ")}
                   {s.containers ? tr("见完整授权", "See full grant") : s.container_ids?.length || 0}
                 </p>
                 <p>

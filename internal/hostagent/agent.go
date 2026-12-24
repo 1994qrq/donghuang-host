@@ -200,6 +200,7 @@ type Agent struct {
 	requestFactsMu    sync.Mutex
 	requestFactsCache map[string]cachedRequestFacts
 	requestLookupBusy atomic.Bool
+	englishConsole    atomic.Bool // the owner last read the console in English
 	webReadNext       uint64
 	webReadProbe      func() // optional in-process I/O fault injector; not configurable or exported
 	// webRoots is what configs the running services opened named as document
@@ -287,6 +288,7 @@ func NewWithConfig(c Config, dir string, replay bool, configPath string) (*Agent
 	a.persistence.procBaseline, _ = processWriteBytes()
 	a.meter = intelligence.NewMeter()
 	a.budget = workload.New()
+	a.loadConsoleLanguage()
 	a.loadChats()
 	a.loadAutonomy()
 	a.bindInvestigationHistoryLocked()

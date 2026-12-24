@@ -1,4 +1,5 @@
 import { tr, labelsForUI } from "./language";
+import { recordText } from "./record-text";
 import { useState } from "react";
 import { ProhibitIcon, TrashIcon } from "@phosphor-icons/react";
 import type { API } from "./api";
@@ -164,7 +165,7 @@ function SuppressForm({
     tr("类型为“{0}”", "Type “{0}”", kindNames[alert.kind] || alert.kind),
     matchSource ? tr("来源为 {0}", "Source {0}", alert.source) : tr("任意来源", "Any source"),
     matchAsset ? tr("仅限该服务资产", "This service only") : tr("任意资产", "Any asset"),
-  ].join("、");
+  ].join(tr("、", ", "));
   return (
     <form
       className="dialog-body form-stack"
@@ -310,7 +311,7 @@ export function SuppressionList({
                       {r.asset_id ? tr(" · 指定资产", " · Selected asset") : ""}
                     </small>
                   </td>
-                  <td>{r.reason}</td>
+                  <td>{recordText(r.reason)}</td>
                   <td>{r.hits}{tr(" 条", " records")}</td>
                   <td className="nowrap">{time(r.expires)}</td>
                   <td>

@@ -1,4 +1,5 @@
 import { tr, labelsForUI } from "./language";
+import { recordText } from "./record-text";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { CaretDownIcon } from "@phosphor-icons/react";
@@ -81,11 +82,11 @@ export function ResourceStatus({ api, snapshotAt, state, children }: {
     <div className="resource-budget-detail">
       <section aria-label={tr("快照详情", "Snapshot details")}><h3>{tr("总览快照", "Overview snapshot")}</h3>{children}</section>
       <h3>{tr("扫描与后台任务", "Scans and background tasks ")}{b && tr(" · {0} 项", " · {0} items", b.jobs.length)}</h3>
-      <p>{outdated?tr("资源采样暂不可用，以下为最近记录；不能据此判断服务器健康。", "Resource sample unavailable. Previous readings cannot confirm current health."):b?.reason}</p>
+      <p>{outdated?tr("资源采样暂不可用，以下为最近记录；不能据此判断服务器健康。", "Resource sample unavailable. Previous readings cannot confirm current health."):recordText(b?.reason)}</p>
       {b && <>
         <p>{tr("上次资产采集：", "Last inventory: ")}{b.last_inventory_at && !b.last_inventory_at.startsWith("0001")?new Date(b.last_inventory_at).toLocaleString():tr("本次运行尚未完成", "Not completed this run")}
           {b.paused_since && !b.paused_since.startsWith("0001") && tr(" · 自 {0} 暂停", " · Paused since {0}", new Date(b.paused_since).toLocaleTimeString())}</p>
-        {mode==="paused" && <p>{tr("恢复条件：", "Resume when: ")}{b.resume_condition}</p>}
+        {mode==="paused" && <p>{tr("恢复条件：", "Resume when: ")}{recordText(b.resume_condition)}</p>}
         <dl className="resource-budget-facts">
           <div><dt>{tr("主机可用内存", "Available host memory")}</dt><dd>{b.sample.known?mib(b.sample.host_available_bytes):tr("待核验", "Pending verification")}</dd></div>
           <div><dt>{tr("服务有效内存上限", "Effective service memory limit")}</dt><dd>{b.sample.known?mib(b.sample.memory_limit_bytes):tr("待核验", "Pending verification")}</dd></div>
@@ -94,8 +95,8 @@ export function ResourceStatus({ api, snapshotAt, state, children }: {
           <div><dt>{tr("重任务并发上限", "Concurrent heavy tasks")}</dt><dd>{b.background_workers}</dd></div>
           <div><dt>{tr("资产采集间隔", "Inventory interval")}</dt><dd>{tr("上轮结束后 ", "After previous run: ")}{b.inventory_interval_seconds}{tr(" 秒", " seconds")}</dd></div>
         </dl>
-        <p className="muted">{b.sample.detail}{tr(" · 采样时间：", " · Sampled ")}{b.sample.at && !b.sample.at.startsWith("0001")?new Date(b.sample.at).toLocaleTimeString():tr("尚未采集", "No data yet")}</p>
-        <ul>{b.jobs.map(j=><li key={`${j.name}-${j.since}`}><strong>{j.name}</strong> · {states[j.state]||j.state} · {j.phase||tr("等待启动", "Waiting to start")}</li>)}</ul>
+        <p className="muted">{recordText(b.sample.detail)}{tr(" · 采样时间：", " · Sampled ")}{b.sample.at && !b.sample.at.startsWith("0001")?new Date(b.sample.at).toLocaleTimeString():tr("尚未采集", "No data yet")}</p>
+        <ul>{b.jobs.map(j=><li key={`${j.name}-${j.since}`}><strong>{recordText(j.name)}</strong> · {states[j.state]||j.state} · {recordText(j.phase)||tr("等待启动", "Waiting to start")}</li>)}</ul>
       </>}
       <p>{tr("资源预算约束后台资产、漏洞扫描和 AI 巡检。实时日志检测与管理员处置使用独立通道；暂停不等于已完成扫描，也不代表未发现风险。", "Resource limits cover inventory, vulnerability scans and AI inspections. Live log detection and administrative actions use independent channels. A pause means incomplete coverage.")}</p>
       <p className="muted">{tr("普通日志合并保存，告警与处置立即保存。暂停后将等待余量稳定恢复，不会反复重启扫描。", "Routine logs are batched. Alerts and actions persist promptly. Scans resume after headroom stabilises.")}</p>
@@ -114,17 +115,17 @@ export function ResourceStatus({ api, snapshotAt, state, children }: {
         <CapacityDetails value={snapshot}/>
       </section>
       <section aria-label={tr("系统日志写入", "System log writes")}><h3>{tr("系统日志（journald）全来源写入速率", "System journal write rate (all sources)")}</h3>
-        <p>{result.error ? tr("采样刷新失败，写入速率暂不可用", "Sample refresh failed. Rate unavailable.") : result.data?.journald?.state === "ready" ? tr("{0} KiB/秒 · 按当前窗口折算 {1} GB/天（窗口 {2} 秒）", "{0} KiB/s · {1} GB/day projected over {2}s", ((result.data.journald.bytes_per_second ?? 0)/1024).toFixed(1), (result.data.journald.gb_per_day ?? 0).toFixed(3), Math.round(result.data.journald.window_seconds ?? 0)) : result.data?.journald?.state === "warming_up" ? tr("等待两次同一进程的有效采样", "Waiting for two samples from the same process") : result.data?.journald?.detail ?? tr("不可读或尚未采样", "Unreadable or not sampled")}</p>
+        <p>{result.error ? tr("采样刷新失败，写入速率暂不可用", "Sample refresh failed. Rate unavailable.") : result.data?.journald?.state === "ready" ? tr("{0} KiB/秒 · 按当前窗口折算 {1} GB/天（窗口 {2} 秒）", "{0} KiB/s · {1} GB/day projected over {2}s", ((result.data.journald.bytes_per_second ?? 0)/1024).toFixed(1), (result.data.journald.gb_per_day ?? 0).toFixed(3), Math.round(result.data.journald.window_seconds ?? 0)) : result.data?.journald?.state === "warming_up" ? tr("等待两次同一进程的有效采样", "Waiting for two samples from the same process") : (result.data?.journald?.detail ? recordText(result.data.journald.detail) : undefined) ?? tr("不可读或尚未采样", "Unreadable or not sampled")}</p>
         <small>{tr("此数包含宿主机全部日志来源，不能全部归因于东皇钟。短窗口折算不是 24 小时实测；journald 的索引、页面和同步方式会影响物理写入，不能按日志条数线性推算。", "Includes all host logs. A short projection is not a 24-hour measurement. Journald indexes, pages and syncs prevent linear estimates from event counts.")}</small>
       </section>
       {result.data?.model_daily_budget && <section aria-label={tr("AI 日请求额度", "Daily AI budget")}><h3>{tr("AI 调查日请求额度", "Daily AI investigation requests")}</h3>
-        <p>{result.data.model_daily_budget.detail}</p>
+        <p>{recordText(result.data.model_daily_budget.detail)}</p>
         <p>{tr("普通调查 ", "Routine investigations ")}{result.data.model_daily_budget.budget.used} / {result.data.model_daily_budget.budget.daily_limit}{tr("；高危入侵紧急额度 ", ". Extra emergency requests ")}{result.data.model_daily_budget.budget.emergency_used} / {result.data.model_daily_budget.budget.emergency_limit}{tr("。下次重置：", ". Resets: ")}{time(result.data.model_daily_budget.reset_at)}</p>
         <small>{tr("仅限制自主调查、紧急评估和后台探活，发送前预留，含失败、重试与备用模型。管理员手动对话、设置测试及漏洞分类不计入这里。修改上限不会清零今日已用额度。", "Covers autonomy, emergency assessments and background checks. Reservations include failures, retries and fallback models. Manual chats, settings tests and vulnerability classification are excluded. Changing limits retains today’s usage.")}</small>
         <ModelBudgetForm api={api} value={result.data.model_daily_budget.budget} saved={()=>setTick(n=>n+1)}/>
       </section>}
       {result.data?.probe_sampling && <section aria-label={tr("探测日志采样", "Probe sampling")}><h3>{tr("入站探测日志采样", "Inbound probe log sampling")}</h3>
-        <p>{result.data.probe_sampling.detail}</p>
+        <p>{recordText(result.data.probe_sampling.detail)}</p>
         {result.data.probe_sampling.available && <table><thead><tr><th>{tr("协议", "Protocol")}</th><th>{tr("候选", "Candidates")}</th><th>{tr("已记日志", "Logged")}</th><th>{tr("源限速或表容量抑制", "Source limit or table capacity")}</th><th>{tr("全局限速抑制", "Global limit")}</th></tr></thead><tbody>{["tcp","udp","icmp"].map(protocol=><tr key={protocol}><th>{protocol.toUpperCase()}</th>{["eligible","emitted","source_suppressed","global_suppressed"].map(kind=><td key={kind}>{result.data?.probe_sampling?.counters?.[`probe_${protocol}_${kind}`]??tr("未知", "Unknown")}</td>)}</tr>)}</tbody></table>}
         <small>{tr("未监听端口和非 Web 监听端口均保留 TCP 采样。日志采样仍有上限，超过上限的记录无法用于检测；不是所有连接的完整审计。", "TCP sampling includes closed and non-web listening ports. Excess events are unavailable for detection. This is not a complete connection audit.")}</small>
       </section>}
@@ -135,7 +136,7 @@ export function ResourceStatus({ api, snapshotAt, state, children }: {
           {lowSpace ? tr(" 扣除预留后不足 2 GB 或文件节点耗尽。请在升级前核算包、回滚版本和状态备份的空间，核对数据留存策略或扩容。", " Less than 2 GB after reserves or no free inodes. Check space for packages, rollback and backups before upgrading. Review retention or expand storage.") : ""}
         </p>}
         {result.data.disk.diagnostics && <p>{tr("运行诊断日志 ", "Diagnostic logs ")}{mib(result.data.disk.diagnostics.used_bytes)} / {mib(result.data.disk.diagnostics.max_bytes)}{tr("，最多 ", ", up to ")}{result.data.disk.diagnostics.files}{tr(" 份，超过 ", " copies, removed after ")}{result.data.disk.diagnostics.retention_days}{tr(" 天自动淘汰。", " days.")}</p>}
-        {result.data.disk.evidence_retention && <p>{tr("安全证据最多 ", "Security evidence limit: ")}{result.data.disk.evidence_retention.event_limit.toLocaleString()}{tr(" 条、告警最多 ", " events, alert limit: ")}{result.data.disk.evidence_retention.alert_limit.toLocaleString()}{tr(" 条。", " records. ")}{result.data.disk.evidence_retention.policy}</p>}
+        {result.data.disk.evidence_retention && <p>{tr("安全证据最多 ", "Security evidence limit: ")}{result.data.disk.evidence_retention.event_limit.toLocaleString()}{tr(" 条、告警最多 ", " events, alert limit: ")}{result.data.disk.evidence_retention.alert_limit.toLocaleString()}{tr(" 条。", " records. ")}{recordText(result.data.disk.evidence_retention.policy)}</p>}
         <small>{tr("这些限额只管理东皇钟自身数据；网站访问日志和全系统 journal 由其所属服务管理。修复备份与文件隔离记录不会作为普通日志删除。", "Limits cover Donghuang data only. Web logs and the system journal have separate retention. Repair backups and quarantine records are not ordinary logs.")}</small>
       </section>}
     </div>

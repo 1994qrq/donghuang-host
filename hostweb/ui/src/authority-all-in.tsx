@@ -1,4 +1,5 @@
 import { tr, labelsForUI } from "./language";
+import { recordText } from "./record-text";
 import { useState } from "react";
 import type { API } from "./api";
 import { useResource } from "./api";
@@ -149,8 +150,8 @@ export function AuthorityCapabilities({
                       : tr("无可用执行器", "No executor")}
                 </small>
               )}
-              {item.reason && <p>{item.reason}</p>}
-              {item.recovery && <p>{tr("恢复边界：", "Recovery limits: ")}{item.recovery}</p>}
+              {item.reason && <p>{recordText(item.reason)}</p>}
+              {item.recovery && <p>{tr("恢复边界：", "Recovery limits: ")}{recordText(item.recovery)}</p>}
             </li>
           ))}
         </ul>
@@ -281,7 +282,7 @@ export function AuthorityActivationStatus({
       aria-atomic="true"
     >
       <strong>{labels[activation.state] || tr("授权状态待核对", "Check grant status")}</strong>
-      <p>{activation.detail}</p>
+      <p>{recordText(activation.detail)}</p>
       <small>
         {tr("作业 ", "Job ")}{activation.job_id} · {time(activation.updated_at)}
       </small>
@@ -360,7 +361,7 @@ export function HostCoveragePanel({
                 : ""}
             </p>
           )}
-          {coverage.detail && <p>{coverage.detail}</p>}
+          {coverage.detail && <p>{recordText(coverage.detail)}</p>}
           <small>
             {tr("更新于 ", "Updated ")}{time(coverage.updated_at)}{tr(" · 资产代次", " · Inventory revision ")}{" "}
             {countLabel(coverage.inventory_generation)}
@@ -429,7 +430,7 @@ function HostTasks({ api, onClose }: { api: API; onClose: () => void }) {
             <p>
               {taskLabels[item.state] || item.state} · {item.kind}
             </p>
-            <p>{item.detail}</p>
+            <p>{recordText(item.detail)}</p>
             <small>
               {tr("最近发现 ", "Last discovered ")}{time(item.last_seen)}
               {item.last_checked

@@ -1,4 +1,5 @@
 import { tr, labelsForUI } from "./language";
+import { recordText } from "./record-text";
 import { hasScanEvidence, ScanEvidenceNotice } from "./scan-evidence-notice";
 import { Fragment, useEffect, useState } from "react";
 import "./vulnerabilities.css";
@@ -367,7 +368,7 @@ function CoverageRows({
                   {c.component} {c.version} ·{" "}
                   {c.state === "checked" ? tr("已核对", "Checked") : c.state === "checked_with_gaps" ? tr("有缺口", "Gaps") : c.state === "partial" ? tr("部分完成", "Partial") : tr("待核验", "Pending verification")}
                 </strong>
-                <p>{c.detail}</p>
+                <p>{recordText(c.detail)}</p>
                 {c.state === "unchecked" && !reason && c.reason_code && reviewGuides[c.reason_code] && <p className="help">{reviewGuides[c.reason_code][1]}</p>}
                 {c.runtime_proof_id && <p className="help">{tr("运行证明包含全体进程观测、旧映射检查和同一批包库身份。观测窗口 ", "Runtime evidence covers observed processes, stale mappings and matching package identity. Window: ")}{time(c.process_observed_start)}{tr(" 至 ", " to ")}{time(c.process_observed_end)}{tr("；不包含两次枚举之间未观测到的短命进程。", ". Excludes short-lived processes missed between enumerations.")}</p>}
                 {c.kind==="component_gap" && !!(c.unassessed_cves || c.unassessed_security_advisories) && <small>{tr("仍有 ", "Remaining: ")}{c.unassessed_cves||0}{tr(" 个 CVE 和 ", " CVEs and ")}{c.unassessed_security_advisories||0}{tr(" 份安全公告待判定，其中严重 ", " advisories pending. Critical: ")}{c.unassessed_severity_counts?.critical||0}{tr(" 项、高危 ", ", high: ")}{c.unassessed_severity_counts?.high||0}{tr(" 项。级别来自公告，本机适用性尚未确认。", ". Advisory severity only. Local applicability unconfirmed. ")}{c.architecture&&tr(" 架构 {0}", " Architecture {0}", c.architecture)}</small>}
@@ -443,7 +444,7 @@ function RetestNote({ r, title }: { r: Retest; title?: boolean }) {
             </span>
           )}
         </strong>
-        <p>{r.detail}</p>
+        <p>{recordText(r.detail)}</p>
         {!!r.members?.length && (
           <details>
             <summary>{tr("逐成员复测结果", "Retest per member")}</summary>
@@ -453,7 +454,7 @@ function RetestNote({ r, title }: { r: Retest; title?: boolean }) {
                   <strong>
                     {m.component} · {retestWord[m.outcome] || m.outcome}
                   </strong>
-                  <p>{m.detail}</p>
+                  <p>{recordText(m.detail)}</p>
                 </li>
               ))}
             </ul>
@@ -465,7 +466,7 @@ function RetestNote({ r, title }: { r: Retest; title?: boolean }) {
             <p>
               {r.original.outcome} · {time(r.original.finished)}
             </p>
-            <p>{r.original.detail}</p>
+            <p>{recordText(r.original.detail)}</p>
           </details>
         )}
         {!!r.proof_ids?.length && (
@@ -1182,21 +1183,21 @@ export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
         </summary>
         {data?.kernel && <details><summary>{tr("运行与启动内核 · ", "Running and boot kernels · ")}{data.kernel.release || tr("未采集", "Not collected")} · {data.kernel_assessment_counts?.unassessed ? tr("{0} 条公告尚未判定适用性", "{0} advisories with unknown applicability", data.kernel_assessment_counts.unassessed) : (data.kernel_assessment_counts?.affected||0)>0 ? tr("{0} 条版本受影响记录", "{0} affected version records", data.kernel_assessment_counts!.affected) : tr("查看公告核验与覆盖", "View checks and coverage")}</summary>
           <p>{tr("运行内核公告记录：版本受影响 ", "Running kernel advisories: affected ")}{data.kernel_assessment_counts?.affected||0}{tr("，待核验 ", ", unverified ")}{data.kernel_assessment_counts?.unknown||0}{tr("，已有不受影响证据 ", ", evidence of unaffected version ")}{data.kernel_assessment_counts?.not_affected||0}{tr("。没有记录不表示已排除漏洞。", ". Empty records cannot rule out vulnerabilities.")}</p>
-          <p>{data.kernel.state==="verified"?tr("运行身份已核验", "Runtime identity verified"):tr("运行身份待核验", "Runtime identity unknown")} · {data.kernel.architecture || tr("架构未知", "Unknown architecture")} · {data.kernel.detail}</p>
-          <p>{tr("默认启动：", "Default boot: ")}{data.kernel.default_release || tr("未知", "Unknown")}{tr("（", " (")}{data.kernel.default_state==="verified"?tr("配置与包归属已核对", "Configuration and ownership verified"):tr("待核验", "Pending verification")}{tr("）。", ").")}{data.kernel.boot_detail}</p>
-          {data.kernel.boot_audit&&<p>{tr("本地启动残留核验：", "Local boot artefacts: ")}{data.kernel.boot_audit.state==="complete"?tr("范围内读取完整", "In-scope read complete"):tr("有未核验范围", "Unverified areas")} · {data.kernel.boot_audit.detail}{tr("。", ".")}{data.kernel.boot_audit.exclusions.join("；")}</p>}
+          <p>{data.kernel.state==="verified"?tr("运行身份已核验", "Runtime identity verified"):tr("运行身份待核验", "Runtime identity unknown")} · {data.kernel.architecture || tr("架构未知", "Unknown architecture")} · {recordText(data.kernel.detail)}</p>
+          <p>{tr("默认启动：", "Default boot: ")}{data.kernel.default_release || tr("未知", "Unknown")}{tr("（", " (")}{data.kernel.default_state==="verified"?tr("配置与包归属已核对", "Configuration and ownership verified"):tr("待核验", "Pending verification")}{tr("）。", ").")}{recordText(data.kernel.boot_detail)}</p>
+          {data.kernel.boot_audit&&<p>{tr("本地启动残留核验：", "Local boot artefacts: ")}{data.kernel.boot_audit.state==="complete"?tr("范围内读取完整", "In-scope read complete"):tr("有未核验范围", "Unverified areas")} · {recordText(data.kernel.boot_audit.detail)}{tr("。", ".")}{data.kernel.boot_audit.exclusions.map((t) => recordText(t)).join(tr("；", "; "))}</p>}
           {!!data.kernel_assessment_counts?.default_affected&&<p><Pill level="high">{tr("默认启动项有版本风险", "Default boot version risk")}</Pill>{tr(" 当前未运行的默认内核关联 ", " Inactive default kernel linked to ")}{data.kernel_assessment_counts.default_affected}{tr(" 条受影响公告；下次重启可能回到旧版本。", " affected advisories. Reboot could load old code.")}</p>}
           {!!data.kernel_assessment_counts?.default_needs_revalidation&&<p>{tr("默认启动内核还包含 ", "Default kernel also has ")}{data.kernel_assessment_counts.default_needs_revalidation}{tr(" 条历史风险待复核。", " historical risks pending review.")}</p>}
-          <p>Livepatch：{data.kernel.livepatch==="none_observed"?tr("未观测到补丁项", "No patch entry seen"):data.kernel.livepatch==="present_unverified"?tr("存在补丁项，具体修复效果未验证", "Patch entries present. Effect unverified."):tr("未核验", "Unverified")}</p>
+          <p>Livepatch{tr("：", ": ")}{data.kernel.livepatch==="none_observed"?tr("未观测到补丁项", "No patch entry seen"):data.kernel.livepatch==="present_unverified"?tr("存在补丁项，具体修复效果未验证", "Patch entries present. Effect unverified."):tr("未核验", "Unverified")}</p>
           {data.kernel.images?.map(image=><p key={image.release}><code>{image.release}</code> · {image.package?image.package.name+" "+image.package.version:tr("无可确认 RPM 归属，风险未知", "RPM ownership unknown. Risk undetermined. ")}{image.boot_entry?tr(" · 启动菜单引用", " · Boot menu references "):""}</p>)}
           <small>{tr("安装新内核不等于当前内核已切换；运行内核与磁盘包分别核验。观测时间 ", "Installing a kernel does not switch the running kernel. Disk packages and runtime are checked separately. Observed ")}{time(data.inventory_time)}</small>
         </details>}
         {showEvidence && version && !matched && <p role="status">{metadata.error || tr("正在读取对应扫描的来源证据…", "Loading feed evidence for this scan…")}{metadata.error && <button className="btn subtle" onClick={() => {result.retry(); metadata.retry();}}>{tr("重新读取", "Reload")}</button>}</p>}
-        {showEvidence && !!data?.coverage?.length && <div className="coverage-notes">{Array.from(coverageGroups.values()).map((c, i) => <details key={i}><summary><strong>{c.component} · {c.state === "checked" ? tr("已核对来源", "Checked feeds") : tr("未核对完成", "Incomplete")}</strong>{tr("：", ": ")}{c.detail}{tr("（", " (")}{c.items.length}{tr(" 条覆盖记录）", " coverage records)")}</summary><ul>{c.items.map((item, j) => <li key={j}>{item.version || tr("版本未知", "Unknown version")} · {item.records}{tr(" 条来源记录", " source records")}</li>)}</ul></details>)}</div>}
+        {showEvidence && !!data?.coverage?.length && <div className="coverage-notes">{Array.from(coverageGroups.values()).map((c, i) => <details key={i}><summary><strong>{recordText(c.component)} · {c.state === "checked" ? tr("已核对来源", "Checked feeds") : tr("未核对完成", "Incomplete")}</strong>{tr("：", ": ")}{recordText(c.detail)}{tr("（", " (")}{c.items.length}{tr(" 条覆盖记录）", " coverage records)")}</summary><ul>{c.items.map((item, j) => <li key={j}>{item.version || tr("版本未知", "Unknown version")} · {item.records}{tr(" 条来源记录", " source records")}</li>)}</ul></details>)}</div>}
         {data?.warnings?.length ? (
           <ul className="coverage-notes">
             {[...new Set(data.warnings)].map((w) => (
-              <li key={w}>{w}</li>
+              <li key={w}>{recordText(w)}</li>
             ))}
           </ul>
         ) : null}
@@ -1210,7 +1211,7 @@ export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
               <small>
                 {tr("检索 ", "Retrieved ")}{time(s.retrieved_at)}{tr(" · 校验 ", " · Verified ")}{time(s.checked_at)}
               </small>
-              {s.detail && <p>{s.detail}</p>}
+              {s.detail && <p>{recordText(s.detail)}</p>}
               <a href={safeURL(s.url)} target="_blank" rel="noreferrer">
                 {tr("查看来源", "View source")}
               </a>
@@ -1319,7 +1320,7 @@ export function VulnerabilityDrawer({
               <Pill level={f.status==="removed"?"info":f.severity}>{judgement(f, data?.work_class)}</Pill>
               <h2>{advisoryName(f)}</h2>
               {f.record_kind==="advisory"&&<p>{tr("这是一份未列出 CVE 的发行版安全公告，单独计数。", "Distribution advisory without a CVE. Counted separately.")}</p>}
-              <p>{f.summary}</p>
+              <p>{recordText(f.summary)}</p>
               {!!f.runtime_members?.length && <p className="help">{tr("这是按漏洞汇总的安装视图。单独修复时，请先进入下方对应安装的判断与处置。", "Grouped installation view. Select an installation below to review and act individually.")}</p>}
               {f.status!=="removed"&&<AnalyzeButton
                 api={api}
@@ -1331,12 +1332,12 @@ export function VulnerabilityDrawer({
             </div>
             {(f.app_installation_id || f.reason_code === "legacy_app_subject") && data?.work_review && <VulnerabilityWork key={f.id} id={f.id} value={data.work_review} api={api} revision={data.revision} legacy={f.reason_code === "legacy_app_subject"} changed={() => { setTick((t) => t + 1); onWorkChanged?.(); }} />}
             <div className="evidence-summary">
-              <strong>{f.reason}</strong>
+              <strong>{recordText(f.reason)}</strong>
               {f.source_verification === "official_only" && <p className="muted">{tr("版本结论依据为官方公告；本轮 NVD 交叉核对未完成。实际运行状态和复测证据仍单独校验。", "Official advisory used. NVD cross-check incomplete. Runtime and retest evidence checked separately.")}</p>}
               {f.source_verification === "secondary_unmapped" && <p className="muted">{tr("NVD 已查询，但尚无此问题可比较的适用性记录；当前版本结论使用官方公告依据。", "No comparable NVD applicability record. Assessment based on official advisory.")}</p>}
               {f.pending_kernel_version&&<p>{tr("磁盘修复内核：", "Fixed kernel on disk: ")}{f.pending_kernel_version}{tr("。当前仍按运行版本保留风险，整机重启并复扫后才能确认切换。", ". Running version still at risk. Reboot and rescan to confirm.")}</p>}
               {f.needs_revalidation&&<p>{tr("上次判断：", "Previous assessment: ")}{statuses[f.last_confirmed_status||""]||tr("存在风险", "At risk")}{tr("，本轮证据不足，仍保留待处置。", ". Insufficient new evidence. Still pending. ")}{f.last_confirmed_at&&tr(" 最后确认时间：", " Last confirmed: ")+time(f.last_confirmed_at)}</p>}
-              {f.legacy_runtime && <p>{tr("旧契约原记录：", "Legacy record: ")}{statuses[f.legacy_runtime.status] || f.legacy_runtime.status} · {time(f.legacy_runtime.recorded_at)}{tr("。", ".")}{f.legacy_runtime.reason}{tr("。该历史记录没有独立安装的完整身份，不能继承其他安装的新结论。", ". Incomplete installation identity prevents inheriting conclusions from other installations.")}</p>}
+              {f.legacy_runtime && <p>{tr("旧契约原记录：", "Legacy record: ")}{statuses[f.legacy_runtime.status] || f.legacy_runtime.status} · {time(f.legacy_runtime.recorded_at)}{tr("。", ".")}{recordText(f.legacy_runtime.reason)}{tr("。该历史记录没有独立安装的完整身份，不能继承其他安装的新结论。", ". Incomplete installation identity prevents inheriting conclusions from other installations.")}</p>}
               {!!f.app_location_candidates?.length && <details><summary>{tr("同一根环境中的新安装位置候选", "Possible new paths under the same root")}</summary><p>{tr("这些关系只用于核对位置变更，不表示原安装已移除或修复。最多显示 16 个候选。", "Path review only. Removal or remediation unverified. Up to 16 candidates.")}</p>{f.app_location_candidates.map((candidate) => <div className="receipt" key={candidate.installation_id}><p className="mono wrap-anywhere">{candidate.path} · {candidate.version}</p>{candidate.environment_ids.map((environment) => <a key={environment} className="link-btn" href={`#assets?view=environments&id=${encodeURIComponent(environment)}`}>{tr("核对新位置的实际证据", "Check new location evidence")}<ArrowUpRightIcon size={15} /></a>)}</div>)}</details>}
               <p>
                 {f.reason_code==="package_removed"?tr("软件包已从本机卸载。容器、备份和手工复制的同名文件不在核对范围内。", "The package is no longer installed. Containers, backups and manually copied files were not checked."):f.status==="removed"?tr("这是明确版本对象的本地移除判断，未认证救援镜像或整机安全。", "Confirms local removal of a specific version only. Rescue images and host safety unverified."):f.runtime_stale
@@ -1354,7 +1355,7 @@ export function VulnerabilityDrawer({
                       {c.state === "checked" ? tr("本轮已核对", "Checked this scan") : tr("未核对完成", "Incomplete")}
                     </strong>
                     <br />
-                    {c.detail}
+                    {recordText(c.detail)}
                     <br />
                     <small>
                       {tr("采集 ", "Collected ")}{time(c.collected_at)} ·{" "}
@@ -1413,7 +1414,7 @@ export function VulnerabilityDrawer({
                 return <div className="condition-row" key={member.id}>
                   <strong className="mono wrap-anywhere">{component?.executable || tr("历史安装 · 当前路径待核对", "Historical · Check current path")}</strong>
                   <p><Pill level={member.status === "not_affected" ? "info" : "medium"}>{statuses[member.status] || member.status}</Pill> · {member.version || tr("版本待核验", "Version unverified")}</p>
-                  <p>{member.reason}</p>
+                  <p>{recordText(member.reason)}</p>
                   <a className="link-btn" href={`#vulnerabilities?${new URLSearchParams({ id: member.id, ...(member.component_ids.length === 1 ? { runtime: member.component_ids[0] } : {}) })}`}>{tr("查看此安装的判断与处置", "Review and respond for this installation")}<ArrowUpRightIcon size={15} /></a>
                 </div>;
               })}
@@ -1432,7 +1433,7 @@ export function VulnerabilityDrawer({
                       {p.installed_version} · {statuses[p.status]}
                       {p.runtime_disposition&&" · "+(runtimeDispositions[p.runtime_disposition]||p.runtime_disposition)}
                     </p>
-                    <small>{p.reason}</small>
+                    <small>{recordText(p.reason)}</small>
                   </div>
                 ))}
               </details>
@@ -1444,9 +1445,9 @@ export function VulnerabilityDrawer({
             )}
             <section className="vuln-remediation">
               <h3>{f.status==="removed"?tr("移除回执", "Removal receipt"):tr("修复与验证", "Remediation and verification")}</h3>
-              {f.last_removal&&<div className="evidence-summary"><strong>{f.status==="removed"?tr("本轮移除回执", "Current removal receipt"):tr("历史移除回执 · 当前状态需看本轮判断", "Historical removal receipt · Check current assessment")}</strong><p>{f.last_removal.scope}</p><p>{f.last_removal.exclusions.join("；")}</p><small>{tr("核验时间 ", "Checked ")}{time(f.last_removal.collected_at)}{tr(" · 回执 ", " · Receipt ")}<code>{f.last_removal.proof_id}</code></small></div>}
+              {f.last_removal&&<div className="evidence-summary"><strong>{f.status==="removed"?tr("本轮移除回执", "Current removal receipt"):tr("历史移除回执 · 当前状态需看本轮判断", "Historical removal receipt · Check current assessment")}</strong><p>{recordText(f.last_removal.scope)}</p><p>{f.last_removal.exclusions.map((t) => recordText(t)).join(tr("；", "; "))}</p><small>{tr("核验时间 ", "Checked ")}{time(f.last_removal.collected_at)}{tr(" · 回执 ", " · Receipt ")}<code>{f.last_removal.proof_id}</code></small></div>}
               {f.next_action && <strong>{nextAction(f.next_action)}</strong>}
-              <p>{f.remediation}</p>
+              <p>{recordText(f.remediation)}</p>
               {f.command && (
                 <>
                   <pre>{f.command}</pre>

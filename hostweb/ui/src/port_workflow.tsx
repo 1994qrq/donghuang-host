@@ -1,4 +1,5 @@
 import { tr } from "./language";
+import { recordText } from "./record-text";
 import { useState } from "react";
 import { useResource } from "./api";
 import type { API } from "./api";
@@ -140,7 +141,7 @@ export function PortImpact({ preview: p }: { preview: Preview }) {
       </p>
       <p>
         <strong>{tr("优先放行：", "Always allowed: ")}</strong>{tr("本机回环，以及管理白名单中的来源：", "Loopback and management allowlist: ")}
-        {p.protected_sources?.join("、") || tr("无额外管理地址", "No additional management addresses")}{tr("。即使从公网连接，命中管理白名单也不会被这条策略拦截。", ". Allowlisted management sources are exempt even over the Internet.")}
+        {p.protected_sources?.join(tr("、", ", ")) || tr("无额外管理地址", "No additional management addresses")}{tr("。即使从公网连接，命中管理白名单也不会被这条策略拦截。", ". Allowlisted management sources are exempt even over the Internet.")}
       </p>
       <p>{tr("范围仅限进入宿主机这个协议和端口的流量；其他端口、Docker 转发和云安全组不在这条规则内。", "Only incoming host traffic for this protocol and port. Other ports, Docker forwarding and cloud security groups are unchanged.")}</p>
       {p.rate_per_second ? (
@@ -150,7 +151,7 @@ export function PortImpact({ preview: p }: { preview: Preview }) {
       ) : null}
       <p>
         <strong>{p.rate_per_second ? tr("豁免来源：", "Exempt: ") : tr("额外允许：", "Also allowed: ")}</strong>
-        {p.allowed_sources?.join("、") || tr("无", "None")}
+        {p.allowed_sources?.join(tr("、", ", ")) || tr("无", "None")}
       </p>
       <p>
         <strong>{p.permanent ? tr("有效期：", "Duration: ") : tr("自动恢复：", "Automatic recovery: ")}</strong>
@@ -220,12 +221,12 @@ export function RestrictionRows({
             </strong>
             <small>
               {p.mode === "rate_limit" ? tr("豁免", "Exempt") : tr("额外允许", "Also allowed")}{tr("：", ": ")}
-              {p.allowed_sources.join("、") || tr("无", "None")}
+              {p.allowed_sources.join(tr("、", ", ")) || tr("无", "None")}
             </small>
             <small>{tr("本机回环和管理白名单优先放行；白名单电脑从公网也能连接。", "Loopback and management addresses have priority, including over the Internet.")}</small>
             <details>
               <summary>{p.mode === "rate_limit" ? tr("哪些来源免于限速？", "Which sources are exempt?") : tr("哪些来源可以连接？", "Which sources can connect?")}</summary>
-              <p>{tr("管理白名单：", "Management allowlist: ")}{p.management_sources ? p.management_sources.join("、") || tr("未配置", "Not configured") : tr("此快照未记录", "Absent from snapshot")}{tr("。按服务器实际看到的来源地址匹配。", ". Matches the source address seen by the server.")}<a className="link-btn" href="#allowlist">{tr("管理 IP 白名单 →", "Manage IP allowlist →")}</a></p>
+              <p>{tr("管理白名单：", "Management allowlist: ")}{p.management_sources ? p.management_sources.join(tr("、", ", ")) || tr("未配置", "Not configured") : tr("此快照未记录", "Absent from snapshot")}{tr("。按服务器实际看到的来源地址匹配。", ". Matches the source address seen by the server.")}<a className="link-btn" href="#allowlist">{tr("管理 IP 白名单 →", "Manage IP allowlist →")}</a></p>
               <p>{tr("这条策略只管宿主机 ", "This policy covers only host ")}{p.protocol.toUpperCase()} / {p.port}{tr("，不改变其他端口、SSH 隧道内的本机连接、Docker 转发或云安全组。规则已登记不等于已从外网复测。", ". Other ports, local SSH tunnel traffic, Docker forwarding and cloud security groups are unchanged. Registration does not confirm external enforcement.")}</p>
             </details>
           </div>
@@ -334,14 +335,14 @@ export function CorrelationEvidence({
                 {status[f.status] || f.status} · {f.installed_version}
               </p>
               <small>
-                {f.reason}{tr(" · 判断于 ", " · Assessed ")}{time(f.assessed_at)}
+                {recordText(f.reason)}{tr(" · 判断于 ", " · Assessed ")}{time(f.assessed_at)}
               </small>
             </div>
           ))}
         </>
       )}
       {c.recommendation && <p>{c.recommendation}</p>}
-      <small>{c.basis}</small>
+      <small>{recordText(c.basis)}</small>
     </section>
   );
 }

@@ -1,4 +1,5 @@
 import { tr, labelsForUI } from "./language";
+import { recordText } from "./record-text";
 import { useState } from "react";
 import {
   BellRingingIcon,
@@ -185,7 +186,7 @@ export function StoppedServices({
           <div>
             <strong className="mono">{s.unit}</strong>
             <small>
-              {s.origin === "ai" ? tr("AI 紧急停止", "AI emergency stop") : tr("人工停止", "Manual stop")} · {time(s.time)} · {s.reason}
+              {s.origin === "ai" ? tr("AI 紧急停止", "AI emergency stop") : tr("人工停止", "Manual stop")} · {time(s.time)} · {recordText(s.reason)}
             </small>
           </div>
           <button
@@ -217,7 +218,7 @@ export function Remedies({
           <div>
             <strong className="mono">{f.path}</strong>
             <small>
-              {tr("已隔离 · ", "Quarantined · ")}{time(f.time)} · {f.reason}
+              {tr("已隔离 · ", "Quarantined · ")}{time(f.time)} · {recordText(f.reason)}
             </small>
           </div>
           <button className="btn subtle" onClick={() => act({ kind: "restore_file", quarantine_id: f.id, alert_id: "" })}>
@@ -230,7 +231,7 @@ export function Remedies({
           <div>
             <strong className="mono">{u.unit}</strong>
             <small>
-              {tr("已禁用自启 · ", "Startup disabled · ")}{time(u.time)} · {u.reason}
+              {tr("已禁用自启 · ", "Startup disabled · ")}{time(u.time)} · {recordText(u.reason)}
             </small>
           </div>
           <button className="btn subtle" onClick={() => act({ kind: "enable_unit", unit: u.unit, alert_id: "" })}>

@@ -213,6 +213,7 @@ func (a *Agent) chainLocked(purpose string) []intelligence.Provider {
 		p := m.provider()
 		p.Secret = a.modelKeys[id]
 		p.Purpose = purpose
+		p.Note = a.answerNote()
 		p.Meter = a.meter
 		p.Budget = &a.providerBudget
 		out = append(out, p)

@@ -253,7 +253,7 @@ function resolvePage(hash: string) {
 }
 
 export function App() {
-  useLanguage();
+  const language = useLanguage();
   const [theme, setTheme] = useState(() =>
     localStorage.getItem("dh-theme") === "light" ? "light" : "dark",
   );
@@ -286,6 +286,11 @@ export function App() {
       }),
     [token, expire],
   );
+  // What a model writes is in no table: the agent asks for it in the language
+  // of the console last opened. An older agent does not know the address.
+  useEffect(() => {
+    if (token) void api("/api/v1/console-language", { method: "PUT", body: JSON.stringify({ language }) }).catch(() => {});
+  }, [token, api, language]);
   if (!token)
     return (
       <Login

@@ -117,7 +117,6 @@ export const matterSentences: readonly Pair[] = [
   ["是你自己装的或开的（例如 frp 内网穿透、调试用的 SSH 转发），点「是我们做的」。不认识的话，点「AI 解析」查清它是谁启动的。", "If you installed or opened it yourself (frp, or an SSH forward for debugging), choose “Our activity”. If you do not recognise it, use “AI analysis” to find out who started it."],
 
   // Matters about this host
-  ["AI 紧急停止了服务 {0}", "AI stopped the service {0} in an emergency"],
   ["这个服务出现了被攻破的迹象，并且处于严重风险中，AI 为了阻止损失扩大把它停掉了。它现在对所有人都不可用。AI 的判断：{0}", "This service showed signs of a break-in and was at severe risk, so AI stopped it to limit the damage. It is now unavailable to everyone. AI's reasoning: {0}"],
   ["先看同一时间的其他待处理事项，确认是不是真的被入侵。处理完（或确认是误判）后点「恢复服务」；恢复后 24 小时内 AI 不会再自动停止它。", "Check the other pending items from the same time to see whether it was really a break-in. When that is dealt with, or if it was a mistake, choose “Restore service”. AI will not stop it again for 24 hours after that."],
   ["AI 巡检验证漏洞时留下的记录", "Left by AI while it verified a flaw"],

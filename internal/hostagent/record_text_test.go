@@ -13,53 +13,71 @@ import (
 	"unicode"
 )
 
-// Sentences the console shows are written here in Chinese and read in English
-// through hostweb/ui/src/record-text.ts. A sentence added on one side only would
-// leave an English console half in Chinese, and nobody would be told.
-func TestEveryAlertSentenceHasAnEnglishReading(t *testing.T) {
-	var table []byte
-	for _, name := range []string{"record-text.ts", "matter-text.ts", "posture-text.ts"} {
-		part, err := os.ReadFile(filepath.Join("..", "..", "hostweb", "ui", "src", name))
-		if err != nil {
-			t.Skip("the console source is not part of this checkout")
-		}
-		table = append(table, part...)
-	}
-	var known []string
-	for _, m := range regexp.MustCompile(`\["((?:[^"\\]|\\.)*)", "`).FindAllStringSubmatch(string(table), -1) {
-		if zh, err := strconv.Unquote(`"` + m[1] + `"`); err == nil {
-			known = append(known, zh)
-		}
-	}
+// What the agent says is written here in Chinese and read in English through the
+// tables in hostweb/ui/src. A sentence added on one side only would leave an
+// English console half in Chinese, and nobody would be told.
+func TestEverythingTheAgentSaysHasAnEnglishReading(t *testing.T) {
+	known := englishReadings(t)
+	// A runtime's findings are written for PHP and renamed for the others, so
+	// their readings have a value where the text here says PHP.
 	covered := func(fragment string) bool {
 		for _, zh := range known {
-			if strings.Contains(zh, fragment) {
+			if strings.Contains(zh, fragment) || strings.Contains(zh, strings.ReplaceAll(fragment, "PHP", "\x00")) {
 				return true
 			}
 		}
 		return false
 	}
-	checked := 0
-	for _, sentence := range alertSentences(t) {
-		for _, fragment := range regexp.MustCompile(`%[a-z]|\{\}`).Split(sentence.text, -1) {
+	value, checked := regexp.MustCompile(`%[a-z]|%\.\d+f|\{\}`), 0
+	for _, sentence := range agentSentences(t) {
+		for _, fragment := range value.Split(sentence.text, -1) {
+			// The console reads text part by part, and a part ends at 。 or ；.
+			fragment = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(fragment), "；。"))
 			if !hasHan(fragment) {
 				continue
 			}
 			checked++
-			// A fragment may be two table entries joined: a sentence and its ending.
-			if whole := strings.TrimSpace(fragment); !covered(whole) && !coveredInParts(whole, covered) {
-				t.Errorf("%s: no English reading for %q in record-text.ts, matter-text.ts or posture-text.ts", sentence.at, whole)
+			if !covered(fragment) && !coveredInParts(fragment, covered) {
+				t.Errorf("%s: no English reading for %q in hostweb/ui/src/*-text.ts", sentence.at, fragment)
 			}
 		}
 	}
-	if checked < 200 {
+	if checked < 2500 {
 		t.Fatalf("only %d sentences were found; the search no longer matches the code", checked)
 	}
 }
 
+// englishReadings lists the Chinese side of every table, with \x00 for a value.
+func englishReadings(t *testing.T) (known []string) {
+	t.Helper()
+	console := filepath.Join("..", "..", "hostweb", "ui", "src")
+	tables, _ := filepath.Glob(filepath.Join(console, "*-text.ts"))
+	if len(tables) == 0 {
+		t.Skip("the console source is not part of this checkout")
+	}
+	pair, slot := regexp.MustCompile(`(?:\[|  )"((?:[^"\\]|\\.)*)"[,:] "`), regexp.MustCompile(`\{\d+\}`)
+	for _, name := range append(tables, filepath.Join(console, "readings.ts"), filepath.Join(console, "next-action.ts")) {
+		table, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range pair.FindAllStringSubmatch(string(table), -1) {
+			if zh, err := strconv.Unquote(`"` + m[1] + `"`); err == nil {
+				known = append(known, slot.ReplaceAllString(zh, "\x00"))
+			}
+		}
+	}
+	return known
+}
+
+// A fragment may be two table entries joined: a sentence and its ending.
 func coveredInParts(text string, covered func(string) bool) bool {
 	for i, r := range text {
-		if i > 0 && strings.ContainsRune("；，：", r) && covered(text[:i]) && covered(text[i:]) {
+		if i == 0 || !strings.ContainsRune("；，：。", r) || !covered(text[:i]) {
+			continue
+		}
+		rest := strings.TrimLeft(text[i:], "；。")
+		if rest == "" || covered(rest) || coveredInParts(rest, covered) {
 			return true
 		}
 	}
@@ -70,103 +88,100 @@ func hasHan(s string) bool {
 	return strings.IndexFunc(s, func(r rune) bool { return unicode.Is(unicode.Han, r) }) >= 0
 }
 
-type alertSentence struct{ at, text string }
+// notForTheOwner names what never reaches a console: prompts and evidence for the
+// AI, and the errors of stores that end up in the service log. A whole file, or
+// one declaration in it.
+var notForTheOwner = map[string]bool{
+	// Stores whose errors go to the service log
+	"autonomy_cursor.go":         true,
+	"autonomy_delta.go":          true,
+	"state_delta.go":             true,
+	"state_persist.go":           true,
+	"../vuln/evidence_files.go":  true,
+	"../vuln/evidence_groups.go": true,
+	"../vuln/evidence_store.go":  true,
+	"../vuln/evidence_view.go":   true,
+	// Service log and command line
+	"vulnerabilities.go shadowPublishVulnerabilityEvidence": true,
+	"../vuln/engine.go load":                                true,
+	"../vuln/snapshot_load.go CheckHistory":                 true,
+	"../vuln/snapshot_stage_linux.go discardOwnStage":       true,
+	// Prompts, tool descriptions and evidence for the AI
+	"../inventory/profile.go profileInstructions":     true,
+	"autonomy.go autonomyModelContext":                true,
+	"autonomy.go reviseAutonomyPlan":                  true,
+	"autonomy.go startAutonomyConversation":           true,
+	"autonomy_tasks.go hostAutonomyInstructions":      true,
+	"autonomy_tasks.go hostAutonomyModelContext":      true,
+	"autonomy_tasks.go reconcileAutonomyTasksLocked":  true,
+	"autonomy_tasks.go startHostAutonomyConversation": true,
+	"chat.go chatContextLocked":                       true,
+	"chat.go hostOverviewLocked":                      true,
+	"chat.go workMeaning":                             true,
+	"chat_api.go askModel":                            true,
+	"chat_network.go networkActionOffers":             true,
+	"explore.go runAssessment":                        true,
+	"explore.go unverifiedRuntimes":                   true,
+	"investigate.go checkTools":                       true,
+	"investigate.go maskSecrets":                      true,
+	"investigate.go masked":                           true,
+	"remedy.go remedyOffers":                          true,
+	"request_facts.go queryFacts":                     true,
+	// Messages to a chat robot
+	"notify.go notifyText":  true,
+	"notify.go serveNotify": true,
+	// Compared, never shown
+	"strategy_catalog.go containsModuleBlock": true,
+}
 
-// alertSentences collects what is assigned to the fields the console prints.
-func alertSentences(t *testing.T) (out []alertSentence) {
+type agentSentence struct{ at, text string }
+
+// agentSentences collects the Chinese text of the packages behind the console.
+func agentSentences(t *testing.T) (out []agentSentence) {
 	t.Helper()
-	fields := map[string]bool{"Summary": true, "ActionDetail": true}
-	makers := map[string]bool{"reconSummary": true, "webErrorSummary": true, "describeProcessEvent": true, "bindScopeLabel": true, "serviceLabel": true}
-	files, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
 	set := token.NewFileSet()
-	for _, name := range files {
-		// Investigation results are read by the AI, not shown as records.
-		if strings.HasSuffix(name, "_test.go") || strings.HasPrefix(name, "investigat") {
-			continue
-		}
-		file, err := parser.ParseFile(set, name, nil, 0)
+	for _, dir := range []string{"", "../vuln/", "../inventory/", "../workload/"} {
+		files, err := filepath.Glob(dir + "*.go")
 		if err != nil {
 			t.Fatal(err)
 		}
-		add := func(e ast.Expr) {
-			if text := sentenceText(e); hasHan(text) {
-				at := set.Position(e.Pos())
-				out = append(out, alertSentence{at.Filename + ":" + strconv.Itoa(at.Line), text})
-			}
-		}
-		for _, decl := range file.Decls {
-			if pageText(name, decl) {
-				everySentence(decl, add)
-			}
-			f, ok := decl.(*ast.FuncDecl)
-			if !ok || f.Body == nil {
+		for _, name := range files {
+			name = filepath.ToSlash(name)
+			if strings.HasSuffix(name, "_test.go") || notForTheOwner[name] {
 				continue
 			}
-			// A sentence is often built in a variable first.
-			built := map[string]bool{}
-			use := func(value ast.Expr) {
-				if name, ok := value.(*ast.Ident); ok {
-					built[name.Name] = true
-				}
-				add(value)
+			file, err := parser.ParseFile(set, name, nil, 0)
+			if err != nil {
+				t.Fatal(err)
 			}
-			ast.Inspect(f.Body, func(n ast.Node) bool {
-				switch v := n.(type) {
-				case *ast.KeyValueExpr:
-					if key, ok := v.Key.(*ast.Ident); ok && fields[key.Name] {
-						use(v.Value)
-					}
-				case *ast.AssignStmt:
-					for i, left := range v.Lhs {
-						if target, ok := left.(*ast.SelectorExpr); ok && fields[target.Sel.Name] && len(v.Lhs) == len(v.Rhs) {
-							use(v.Rhs[i])
-						}
-					}
+			for _, decl := range file.Decls {
+				if notForTheOwner[name+" "+declName(decl)] {
+					continue
 				}
-				return true
-			})
-			ast.Inspect(f.Body, func(n ast.Node) bool {
-				switch v := n.(type) {
-				case *ast.ReturnStmt:
-					for _, result := range v.Results {
-						if makers[f.Name.Name] {
-							add(result)
-						}
+				everySentence(decl, func(e ast.Expr) {
+					// Text over several lines is a prompt.
+					if text := sentenceText(e); hasHan(text) && !strings.Contains(strings.TrimSpace(text), "\n") {
+						out = append(out, agentSentence{set.Position(e.Pos()).String() + " " + declName(decl), text})
 					}
-				case *ast.AssignStmt:
-					for i, left := range v.Lhs {
-						if name, ok := left.(*ast.Ident); ok && len(v.Lhs) == len(v.Rhs) && (built[name.Name] || makers[f.Name.Name]) {
-							add(v.Rhs[i])
-						}
-					}
-				}
-				return true
-			})
+				})
+			}
 		}
 	}
 	return out
 }
 
-// pageText tells where everything the pending list and the security check say is
-// written. What chatPlaces writes is read by the AI.
-func pageText(file string, decl ast.Decl) bool {
-	if strings.HasPrefix(file, "posture") {
-		return true
-	}
+func declName(decl ast.Decl) string {
 	switch d := decl.(type) {
 	case *ast.FuncDecl:
-		return file == "inbox.go" || file == "web_egress.go" || file == "alert_places.go" && d.Name.Name != "chatPlaces"
+		return d.Name.Name
 	case *ast.GenDecl:
 		for _, spec := range d.Specs {
-			if v, ok := spec.(*ast.ValueSpec); ok && (file == "inbox.go" || v.Names[0].Name == "kindLabels") {
-				return true
+			if v, ok := spec.(*ast.ValueSpec); ok {
+				return v.Names[0].Name
 			}
 		}
 	}
-	return false
+	return ""
 }
 
 // everySentence passes on each piece of text below n, joined ones as a whole.

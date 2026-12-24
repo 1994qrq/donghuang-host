@@ -1,6 +1,7 @@
 import { tr } from "./language";
 import type { Summary } from "./types";
 import { time } from "./components";
+import { recordText } from "./record-text";
 
 // How far the defence got, as one line: attacks seen, sources blocked, and the
 // packets the kernel dropped from them afterwards. The last figure is counted
@@ -30,9 +31,9 @@ export function OutcomeStrip({ data, snapshotAt }: { data: Summary; snapshotAt?:
           </li>
         ))}
       </ol>
-      <p title={out?.verification_detail}>
+      <p title={recordText(out?.verification_detail)}>
         {snapshotAt && `${snapshotAt === "unknown" ? tr("快照时间未知", "Unknown snapshot time") : tr("截至 {0}", "As of {0}", time(snapshotAt))} · `}
-        {out?.dropped_packets === null ? out.verification_detail : out?.scope || (snapshotAt ? tr("按快照保留的记录统计", "From records retained in the snapshot") : tr("按当前保留的记录统计", "From currently retained records"))}
+        {out?.dropped_packets === null ? recordText(out.verification_detail) : recordText(out?.scope) || (snapshotAt ? tr("按快照保留的记录统计", "From records retained in the snapshot") : tr("按当前保留的记录统计", "From currently retained records"))}
       </p>
     </section>
   );

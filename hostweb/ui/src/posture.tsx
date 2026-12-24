@@ -353,7 +353,7 @@ function AssessCard({ api, onDone }: { api: API; onDone: () => void }) {
             <ErrorBox message={error} />
             {data && !data.ready && (
               <p className="chat-problem">
-                {data.problem}
+                {recordText(data.problem)}
                 <a href="#ai">{tr("去「AI 模型」页", "Open AI models")}</a>
               </p>
             )}
@@ -370,7 +370,7 @@ function AssessCard({ api, onDone }: { api: API; onDone: () => void }) {
             )}
             {!running && attempt && (
               <p className="assess-state warn">
-                {tr("上一次巡检没有完成：", "Last inspection incomplete: ")}{attempt.error}
+                {tr("上一次巡检没有完成：", "Last inspection incomplete: ")}{recordText(attempt.error)}
               </p>
             )}
             {!running && last && (
@@ -395,7 +395,7 @@ function AssessCard({ api, onDone }: { api: API; onDone: () => void }) {
                 )}
                 {!!last.unverified_runtime?.length && (
                   <p className="assess-summary">
-                    {tr("待逐项核对：", "Review individually: ")}{last.unverified_runtime.join("；")}
+                    {tr("待逐项核对：", "Review individually: ")}{last.unverified_runtime.map((t) => recordText(t)).join(tr("；", "; "))}
                   </p>
                 )}
                 {!!last.dropped && (
@@ -450,7 +450,7 @@ function AssessmentCoverage({
             <strong>
               {x.label} · {words[x.state] || x.state}
             </strong>
-            <p>{x.detail}</p>
+            <p>{recordText(x.detail)}</p>
           </li>
         ))}
       </ul>

@@ -1,4 +1,5 @@
 import { tr, labelsForUI, locale } from "./language";
+import { recordText } from "./record-text";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   XIcon,
@@ -150,7 +151,7 @@ export function ErrorBox({ message }: { message: string }) {
   return message ? (
     <div className="error-box" role="alert">
       <WarningCircleIcon size={20} />
-      <span>{message}</span>
+      <span>{recordText(message)}</span>
     </div>
   ) : null;
 }

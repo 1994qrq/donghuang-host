@@ -1,4 +1,5 @@
 import { tr } from "./language";
+import { recordText } from "./record-text";
 import { useEffect, useRef, useState } from "react";
 import type { API } from "./api";
 import { useResource } from "./api";
@@ -47,11 +48,11 @@ export function SourceProtectionCard({ value, stale = false, refreshing = false,
           {unknown ? tr("当前状态待核验", "Current state unverified") : value.state === "active" ? tr("来源限制生效中", "Source restriction active") : tr("无来源限制", "No source restriction")}
         </Pill>
       </header>
-      <p role="status">{stale ? tr("当前状态未核验；保留上次信息，重新核验后才能操作。", "Showing previous information. Recheck before taking action.") : expired ? tr("记录中的限制已到期，正在核对最新状态。", "Recorded restriction expired. Checking current state.") : value.detail}</p>
+      <p role="status">{stale ? tr("当前状态未核验；保留上次信息，重新核验后才能操作。", "Showing previous information. Recheck before taking action.") : expired ? tr("记录中的限制已到期，正在核对最新状态。", "Recorded restriction expired. Checking current state.") : recordText(value.detail)}</p>
       {value.rules.length > 0 && <ul className="source-rules">{value.rules.map((rule) => (
         <li key={rule.id}>
           <div><strong>{rule.origin === "manual" ? tr("人工封禁", "Manual block") : rule.origin === "autonomous" ? tr("AI 自主封禁", "AI block") : tr("自动封禁", "Automatic block")}</strong><span>{rule.permanent ? tr("永久 · 直到管理员解除", "Permanent · Until removed") : <>{tr("到期 ", "Expires ")}{time(rule.expires)} · <Countdown expires={rule.expires} now={now} /></>}</span></div>
-          {rule.receipt && <details><summary>{tr("查看当前规则回执", "View current rule receipt")}</summary><p>{rule.receipt.reason}</p><p>{rule.receipt.detail}</p><small>{time(rule.receipt.time)} · {rule.receipt.id}</small></details>}
+          {rule.receipt && <details><summary>{tr("查看当前规则回执", "View current rule receipt")}</summary><p>{recordText(rule.receipt.reason)}</p><p>{recordText(rule.receipt.detail)}</p><small>{time(rule.receipt.time)} · {rule.receipt.id}</small></details>}
         </li>
       ))}</ul>}
       {value.rules.length > 0 && <p>{tr("如果此地址属于你使用的 CDN 或共享出口，封禁可能影响正常访客。请核对后使用下方按钮解除限制或加入来源白名单；临时限制按显示时间到期。", "Blocking a CDN or shared gateway may affect legitimate visitors. Review before lifting restrictions or adding an exemption. Temporary restrictions expire as shown.")}</p>}

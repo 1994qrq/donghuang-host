@@ -1,4 +1,5 @@
 import { tr, labelsForUI } from "./language";
+import { recordText } from "./record-text";
 import { useEffect, useState } from "react";
 import {
   ArrowDownIcon,
@@ -179,7 +180,7 @@ function TestLine({ result }: { result?: TestResult }) {
         <strong>
           {result.model_responded ? tr("接口已响应，结果未通过校验", "Endpoint responded, validation failed") : tr("连接失败", "Connection failed ")}{result.kind ? ` · ${kindText[result.kind] || result.kind}` : ""}
         </strong>
-        <p>{result.error}</p>
+        <p>{recordText(result.error)}</p>
       </div>
     </div>
   );
@@ -241,7 +242,7 @@ function ModelCard({
           <dt>{tr("用途", "Task")}</dt>
           <dd>
             {m.purposes.length
-              ? m.purposes.map((p) => purposeText[p]).join("、")
+              ? m.purposes.map((p) => purposeText[p]).join(tr("、", ", "))
               : tr("未分配", "Unassigned")}
           </dd>
         </div>
@@ -1033,7 +1034,7 @@ export function AIPage({ api, revision, refresh }: { api: API; revision: number;
                   <span>{name(c.profile)}<small className="help">{tr("请求设置：", "Request settings: ")}{reasoningLabel(c.reasoning)}{c.reasoning_tokens !== undefined && tr(" · 上报推理 {0} token", " · {0} reasoning tokens reported", c.reasoning_tokens)}</small></span>
                   <span>{purposeText[c.purpose] || c.purpose}</span>
                   <span className="mono">{c.latency_ms} ms</span>
-                  <span>{c.ok ? tr("成功 · {0}", "Success · {0}", c.usage_reported === false ? tr("用量未上报", "Usage unavailable") : `${c.tokens_in + c.tokens_out} token`) : `${kindText[c.kind || ""] || tr("失败", "Failed")}：${c.error}`}{(c.attempts || 0) > 1 && tr(" · {0} 次 HTTP 尝试", " · {0} HTTP attempts", c.attempts)}</span>
+                  <span>{c.ok ? tr("成功 · {0}", "Success · {0}", c.usage_reported === false ? tr("用量未上报", "Usage unavailable") : `${c.tokens_in + c.tokens_out} token`) : `${kindText[c.kind || ""] || tr("失败", "Failed")}${tr("：", ": ")}${recordText(c.error)}`}{(c.attempts || 0) > 1 && tr(" · {0} 次 HTTP 尝试", " · {0} HTTP attempts", c.attempts)}</span>
                 </li>
               ))}
             </ol>

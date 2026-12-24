@@ -248,7 +248,7 @@ function ListenerAssetsPage({ api, revision, refresh, act }: Props) {
           <details>
             <summary>{tr("统计口径", "How counts work")}</summary>
             <p>
-              {evaluation.data.basis} · {evaluation.data.unowned_assets}{" "}
+              {recordText(evaluation.data.basis)} · {evaluation.data.unowned_assets}{" "}
               {tr("个资产尚无进程归属。", " assets without a process owner.")}
             </p>
           </details>
@@ -338,7 +338,7 @@ function ListenerAssetsPage({ api, revision, refresh, act }: Props) {
           <strong>
             {modelStates[data?.ai?.state || "not_configured"] || tr("等待分析", "Awaiting analysis")}
           </strong>
-          <p>{data?.ai?.detail || tr("资产证据采集后按配置启动 AI 画像。", "AI profiling follows asset collection when configured.")}</p>
+          <p>{recordText(data?.ai?.detail) || tr("资产证据采集后按配置启动 AI 画像。", "AI profiling follows asset collection when configured.")}</p>
         </div>
         <span className="mono">{data?.ai?.calls || 0}{tr(" 次调用", " calls")}</span>
         <a href="#settings" className="link-btn">
@@ -351,7 +351,7 @@ function ListenerAssetsPage({ api, revision, refresh, act }: Props) {
           <summary>{data.warnings.length}{tr(" 项采集提示", " collection notes")}</summary>
           <ul>
             {data.warnings.map((w) => (
-              <li key={w}>{w}</li>
+              <li key={w}>{recordText(w)}</li>
             ))}
           </ul>
         </details>
@@ -590,7 +590,7 @@ export function AssetDetail({
           {a.profile.status === "ready" ? tr("已校验证据引用", "Evidence references verified") : tr("尚未生成", "Not generated yet")}
         </h3>
         <p>
-          {a.profile.summary ||
+          {recordText(a.profile.summary) ||
             tr("配置模型并允许脱敏证据外发后，系统自动生成解释。", "Configure a model and allow redacted evidence sharing to generate an explanation.")}
         </p>
         {a.profile.status === "ready" && (
@@ -613,7 +613,7 @@ export function AssetDetail({
             {(a.profile.inference.confidence * 100).toFixed(0)}{tr("%。 这是模型推断，不是采集事实，不参与漏洞版本匹配或自动处置。", "%. Model inference only. Excluded from version matching and automatic actions.")}
           </p>
           <small className="mono">
-            {tr("引用证据 ", "Evidence references ")}{a.profile.inference.evidence_ids.join("、")}
+            {tr("引用证据 ", "Evidence references ")}{a.profile.inference.evidence_ids.join(tr("、", ", "))}
           </small>
         </div>
       )}

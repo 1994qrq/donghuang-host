@@ -233,7 +233,7 @@ func stringList(raw json.RawMessage, limit, runes int) []string {
 	}
 	out := []string{}
 	for _, item := range list {
-		if item = clipRunes(item, runes); item != "" && len(out) < limit {
+		if item = clipAnswer(item, runes); item != "" && len(out) < limit {
 			out = append(out, item)
 		}
 	}
@@ -292,13 +292,13 @@ func parseExploreReply(content string) (exploreReply, error) {
 	if err != nil {
 		return exploreReply{}, errors.New("model returned malformed JSON")
 	}
-	reply := exploreReply{Notes: clipRunes(textOrList(loose.Notes), 3000), Investigate: parseChecks(loose.Investigate), Keep: numberList(loose.Keep), Done: truthy(loose.Done), Summary: clipRunes(textOrList(loose.Summary), 600)}
+	reply := exploreReply{Notes: clipRunes(textOrList(loose.Notes), 3000), Investigate: parseChecks(loose.Investigate), Keep: numberList(loose.Keep), Done: truthy(loose.Done), Summary: clipAnswer(textOrList(loose.Summary), 600)}
 	for _, f := range loose.Findings {
 		id := strings.Trim(findingID.ReplaceAllString(strings.ToLower(strings.TrimSpace(f.ID)), "-"), "-")
 		if len(id) > 40 {
 			id = id[:40]
 		}
-		title := clipRunes(f.Title, 60)
+		title := clipAnswer(f.Title, 60)
 		if id == "" && title != "" {
 			id = sensorID("finding", title)[:12]
 		}
@@ -314,7 +314,7 @@ func parseExploreReply(content string) (exploreReply, error) {
 			severity = "medium"
 		}
 		item := exploreFinding{BasedOn: numberList(f.BasedOn), Withdraw: truthy(f.Withdraw)}
-		item.AssessFinding = AssessFinding{ID: id, Severity: severity, Title: title, Seen: clipRunes(textOrList(f.Seen), 600), Why: clipRunes(textOrList(f.Why), 600), Steps: stringList(f.Steps, 8, 400), Commands: commandList(f.Commands)}
+		item.AssessFinding = AssessFinding{ID: id, Severity: severity, Title: title, Seen: clipAnswer(textOrList(f.Seen), 600), Why: clipAnswer(textOrList(f.Why), 600), Steps: stringList(f.Steps, 8, 400), Commands: commandList(f.Commands)}
 		reply.Findings = append(reply.Findings, item)
 	}
 	return reply, nil

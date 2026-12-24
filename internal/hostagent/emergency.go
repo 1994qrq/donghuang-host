@@ -295,7 +295,7 @@ func (a *Agent) emergencyTick(ctx context.Context, now time.Time) {
 		settle()
 		a.mu.Unlock()
 	}
-	reason := clipRunes(z.reveal(verdict.Reason), 200)
+	reason := clipAnswer(z.reveal(verdict.Reason), 200)
 	switch {
 	case verdict.Decision != "stop" || verdict.Confidence < emergencyConfidence:
 		a.recordEmergency(c, "hold", "AI 判断暂不停止："+reason)

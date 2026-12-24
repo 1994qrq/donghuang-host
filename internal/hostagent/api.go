@@ -548,6 +548,8 @@ func (a *Agent) serveV1(w http.ResponseWriter, r *http.Request, runner CommandRu
 		return
 	}
 	switch {
+	case path == "console-language" && r.Method == http.MethodPut:
+		a.serveConsoleLanguage(w, r)
 	case path == "sensors/audit-status" && r.Method == http.MethodGet:
 		if err := a.mu.LockContext(r.Context(), time.Second); err != nil {
 			apiError(w, err)

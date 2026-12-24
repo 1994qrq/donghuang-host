@@ -1,4 +1,5 @@
 import { tr, labelsForUI } from "./language";
+import { recordText } from "./record-text";
 import { useState } from "react";
 import {
   ArrowRightIcon,
@@ -84,7 +85,7 @@ export function StrategiesPage({
       (s) =>
         (filter !== "available" || s.available) &&
         (filter !== "planned" || !s.available) &&
-        `${s.name}${s.purpose}`.includes(q),
+        `${s.name}${s.purpose}${recordText(s.name)} ${recordText(s.purpose)}`.toLowerCase().includes(q.toLowerCase()),
     ) || [];
   const toggle = async (enable: boolean) => {
     setBusy(true);
@@ -167,9 +168,9 @@ export function StrategiesPage({
                 {modeNames[s.mode]}
               </Pill>
             </div>
-            <h2>{s.name}</h2>
-            <p className="arsenal-purpose">{s.purpose}</p>
-            <small>{s.scope}</small>
+            <h2>{recordText(s.name)}</h2>
+            <p className="arsenal-purpose">{recordText(s.purpose)}</p>
+            <small>{recordText(s.scope)}</small>
             {s.available ? (
               <>
                 <div className="arsenal-stats">
@@ -233,14 +234,14 @@ export function StrategiesPage({
         <Empty title={tr("没有匹配计策", "No matching strategies")} detail={tr("调整搜索或范围。", "Change search or scope.")} />
       )}
       <p className="chart-note">
-        {data?.retention}{tr("。执行成功与复测确认有效分别记录。", ". Execution success and verified effectiveness are separate.")}
+        {recordText(data?.retention)}{tr("。执行成功与复测确认有效分别记录。", ". Execution success and verified effectiveness are separate.")}
       </p>
       <Modal
         open={!!capability}
         onOpenChange={(v) => {
           if (!v) setSelected(undefined);
         }}
-        title={capability ? tr("{0} · 能力详情", "{0} · Capability", capability.name) : tr("能力详情", "Capability details")}
+        title={capability ? tr("{0} · 能力详情", "{0} · Capability", recordText(capability.name)) : tr("能力详情", "Capability details")}
         description={tr("作用范围、授权前提与最近保留回执。", "Scope, authorisation and recent receipts.")}
         drawer
       >
@@ -249,22 +250,22 @@ export function StrategiesPage({
             <Pill level={capability.available ? "success" : "info"}>
               {modeNames[capability.mode]}
             </Pill>
-            <h3>{capability.purpose}</h3>
+            <h3>{recordText(capability.purpose)}</h3>
             <Panel title={tr("作用范围", "Scope")}>
-              <p className="panel-body">{capability.scope}</p>
+              <p className="panel-body">{recordText(capability.scope)}</p>
             </Panel>
             <Panel title={tr("恢复边界", "Recovery limits")}>
-              <p className="panel-body">{capability.recovery}</p>
+              <p className="panel-body">{recordText(capability.recovery)}</p>
             </Panel>
             <Panel title={tr("授权与前提", "Prerequisites")}>
               <ul>
                 {capability.prerequisites.map((p) => (
-                  <li key={p}>{p}</li>
+                  <li key={p}>{recordText(p)}</li>
                 ))}
               </ul>
             </Panel>
             <Panel title={tr("保留证据", "Retained evidence")}>
-              <p className="panel-body">{capability.evidence}</p>
+              <p className="panel-body">{recordText(capability.evidence)}</p>
             </Panel>
             {capability.last_receipt ? (
               <Panel title={tr("最近操作回执", "Latest receipts")}>
@@ -273,7 +274,7 @@ export function StrategiesPage({
                     {actionNames[capability.last_receipt.kind]} ·{" "}
                     {capability.last_receipt.status}
                   </strong>
-                  <p>{capability.last_receipt.detail}</p>
+                  <p>{recordText(capability.last_receipt.detail)}</p>
                   <small>{time(capability.last_receipt.time)}</small>
                   <code>{capability.last_receipt.id}</code>
                 </div>
@@ -350,9 +351,9 @@ export function StrategyContext({
   return s ? (
     <div className="strategy-context">
       <strong>
-        {s.name} · {s.purpose}
+        {recordText(s.name)} · {recordText(s.purpose)}
       </strong>
-      <small>{s.recovery}</small>
+      <small>{recordText(s.recovery)}</small>
     </div>
   ) : null;
 }

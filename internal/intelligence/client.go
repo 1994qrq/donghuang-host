@@ -41,6 +41,8 @@ type Provider struct {
 	Profile string `json:"-"`
 	Purpose string `json:"-"`
 	Meter   *Meter `json:"-"`
+	// Note follows the instructions of every call, such as the language to answer in.
+	Note string `json:"-"`
 	// Fallback is the next model of the purpose's chain. A call that this model
 	// fails or declines is offered to it, within its own per-minute Budget.
 	Fallback *Provider `json:"-"`
@@ -331,7 +333,7 @@ func errorText(err error) string {
 }
 
 func chatContent(ctx context.Context, client *http.Client, p Provider, instructions string, evidence any, maxTokens int) (string, tokenUsage, error) {
-	return modelContent(ctx, client, p, instructions, evidence, maxTokens)
+	return modelContent(ctx, client, p, instructions+p.Note, evidence, maxTokens)
 }
 
 var errTrailing = errors.New("model returned trailing content")

@@ -1,4 +1,5 @@
 import { tr, labelsForUI } from "./language";
+import { recordText } from "./record-text";
 import { useState } from "react";
 import { useResource } from "./api";
 import {
@@ -251,7 +252,7 @@ export function ChangesPage({
                   </p>
                 )
               )}
-              {item.detail && <p>{item.detail}</p>}
+              {item.detail && <p>{recordText(item.detail)}</p>}
               <details>
                 <summary>{tr("查看依据与回执", "View evidence and receipt")}</summary>
                 <dl>
@@ -262,7 +263,7 @@ export function ChangesPage({
                   {item.receipt?.reason && (
                     <>
                       <dt>{tr("处置原因", "Reason")}</dt>
-                      <dd>{item.receipt.reason}</dd>
+                      <dd>{recordText(item.receipt.reason)}</dd>
                     </>
                   )}
                   {item.related_receipt && (

@@ -19,7 +19,7 @@ func (a *Agent) publishInboxChatsLocked() {
 		view := InboxChat{ID: c.ID, Title: z.reveal(c.Title), Updated: c.Updated, Pending: c.Pending}
 		for i := len(c.Messages) - 1; i >= 0; i-- {
 			if m := c.Messages[i]; m.Role == "assistant" && m.Text != "" {
-				view.Answer = clipRunes(z.reveal(m.Text), 400)
+				view.Answer = clipAnswer(z.reveal(m.Text), 400)
 				break
 			}
 		}

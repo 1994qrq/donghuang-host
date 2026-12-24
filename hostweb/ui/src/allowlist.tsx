@@ -311,7 +311,7 @@ export function AllowlistPage({
             </p>
             <p>
               {tr("将撤销的现有来源封禁：", "Existing blocks to remove: ")}
-              {edit.preview.withdrawn_sources.join("、") || tr("无", "None")}
+              {edit.preview.withdrawn_sources.join(tr("、", ", ")) || tr("无", "None")}
             </p>
             <details>
               <summary>
@@ -319,7 +319,7 @@ export function AllowlistPage({
                 {tr("项）", " entries)")}
               </summary>
               <p className="mono">
-                {edit.preview.next.management_allowlist.join("、") ||
+                {edit.preview.next.management_allowlist.join(tr("、", ", ")) ||
                   tr("无自定义管理来源", "No custom management sources")}
               </p>
             </details>

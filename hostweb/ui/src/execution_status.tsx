@@ -1,4 +1,5 @@
 import { tr } from "./language";
+import { recordText } from "./record-text";
 import { useEffect, useState } from "react";
 import { useResource, type API } from "./api";
 import { time } from "./components";
@@ -15,7 +16,7 @@ export function ExecutionBudgetNotice({ value }: { value?: ExecutionBudget }) {
   if (!value || value.allowed) return null;
   return <div className="notice" role="status" aria-label={tr("自主执行受限", "Autonomous execution limited")}>
     <strong>{tr("已授权，但新的 AI 自主处置暂缓", "Authorised, new AI actions paused")}</strong>
-    <p>{value.detail}</p>
+    <p>{recordText(value.detail)}</p>
     <p>{tr("小时额度 ", "Hourly quota ")}{value.hour_used}/{value.max_per_hour}{tr(" · 日额度 ", " · Daily quota ")}{value.day_used}/{value.max_per_day}{tr(" · 执行失败或影响未知 ", " · Failed or impact unknown ")}{value.failures}/{value.max_failures}</p>
     <small>{value.retry_at ? tr("按当前记录最早 {0} 重新检查额度；仍须通过执行器预检。", "Next quota check no earlier than {0}. Executor preflight still required.", time(value.retry_at)) : tr("恢复时间尚不能确定，请在修复与备份中核对阻断原因。", "Recovery time unknown. Check blockers in Repairs & backups.")}</small>
   </div>;

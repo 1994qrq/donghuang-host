@@ -239,7 +239,7 @@ export function SettingsPage({ api, revision, refresh, summary, summarySnapshotA
               <p>
                 {tr("将撤销的来源限制：", "Source restrictions to remove:")}
                 {preview?.withdrawn_sources.length
-                  ? preview.withdrawn_sources.join("、")
+                  ? preview.withdrawn_sources.join(tr("、", ", "))
                   : tr("无", "None")}
               </p>
               <p className="help">

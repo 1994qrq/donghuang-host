@@ -467,7 +467,7 @@ function AlertDetail({
         <h3>{tr("后续已触发自动处置", "Automatic response triggered later")}</h3>
         {data.automatic_followups.map(r => <div className="receipt" key={r.id}>
           <strong>{r.status === "applied" ? tr("同一来源已被自动封禁", "Same source automatically blocked") : tr("同一来源自动封禁未成功", "Automatic block failed for this source")}</strong>
-          <p>{r.detail}</p>
+          <p>{recordText(r.detail)}</p>
           <small>{time(r.time)} · {r.expires && !r.expires.startsWith("0001") ? tr("原定到期 {0}{1}", "Scheduled expiry {0}{1}", time(r.expires), Date.parse(r.expires) <= checkedAt ? tr("（已到期）", " (expired)") : "") : tr("期限见原处置记录", "See original action for expiry")}</small>
           <p className="muted">{tr("本条探测之后，同一来源的扫描触发了这次处理。当前是否仍受限，以下方来源防护状态为准。", "A subsequent scan from the same source triggered this action. Check source protection below for current status.")}</p>
         </div>)}
@@ -505,7 +505,7 @@ function AlertDetail({
       {ports.length > 0 && (
         <div className="evidence-summary">
           <strong>{tr("观察到 ", "Observed ")}{data.port_count}{tr(" 个不同目标端口", " distinct destination ports")}</strong>
-          <p>{ports.join("、")}</p>
+          <p>{ports.join(tr("、", ", "))}</p>
           <small>{tr("根据保留的实际日志与监听资产映射。", "Based on retained logs and listener inventory.")}</small>
         </div>
       )}
@@ -516,9 +516,9 @@ function AlertDetail({
           {data.strategy_suggestions.map((s) => (
             <div key={s.id}>
               <strong>
-                {s.name} · {s.purpose}
+                {recordText(s.name)} · {recordText(s.purpose)}
               </strong>
-              <small>{s.recovery}</small>
+              <small>{recordText(s.recovery)}</small>
             </div>
           ))}
         </div>
@@ -631,7 +631,7 @@ function AlertDetail({
                   ? tr("等待执行", "Awaiting execution")
                   : tr("需核对", "Check required")}
             </strong>
-            <p>{action.reason}</p>
+            <p>{recordText(action.reason)}</p>
             <small>{time(action.time)}</small>
           </div>
         ))
@@ -934,12 +934,12 @@ function ActionForm({
         <div className={`impact-preview ${preview.allowed || preview.outcome === "already_active" || preview.outcome === "changed" ? "" : "denied"}`}>
           <h3>{preview.allowed ? tr("影响预览", "Impact preview") : preview.outcome === "already_active" ? tr("已有防护，无需重复执行", "Existing protection covers this action") : preview.outcome === "changed" ? tr("状态已更新，请选择下一步", "State refreshed. Choose the next step.") : tr("暂不能执行", "Currently unavailable")}</h3>
           {!preview.allowed ? (
-            <p>{preview.reason}</p>
+            <p>{recordText(preview.reason)}</p>
           ) : (
             <>
               <p>
                 <strong>{tr("范围：", "Scope: ")}</strong>
-                {preview.scope}
+                {recordText(preview.scope)}
               </p>
               {preview.source && (
                 <p>
@@ -951,7 +951,7 @@ function ActionForm({
               )}
               {preview.details?.map((d) => (
                 <p key={d} className="preview-detail">
-                  {d}
+                  {recordText(d)}
                 </p>
               ))}
               {form.link_related && (
@@ -965,7 +965,7 @@ function ActionForm({
                   {form.kind === "stop_service"
                     ? tr("它正在监听的端口：", "Listening ports: ")
                     : tr("近期目标端口：", "Recent destination ports: ")}
-                  {preview.observed_ports.join("、")}
+                  {preview.observed_ports.join(tr("、", ", "))}
                 </p>
               )}
               {["restrict_port", "release_port", "limit_rate"].includes(
@@ -974,7 +974,7 @@ function ActionForm({
               {preview.warnings.map((w) => (
                 <p key={w}>
                   <WarningCircleIcon size={16} />
-                  {w}
+                  {recordText(w)}
                 </p>
               ))}
             </>
@@ -1251,8 +1251,8 @@ export function ActionsPage({ api, revision, act, now, summary, summarySnapshotA
                     </Pill>
                   </td>
                   <td>
-                    <strong>{a.reason}</strong>
-                    <small>{a.detail}</small>
+                    <strong>{recordText(a.reason)}</strong>
+                    <small>{recordText(a.detail)}</small>
                   </td>
                 </tr>
               ))}

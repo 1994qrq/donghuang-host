@@ -1,4 +1,5 @@
 import { tr, labelsForUI } from "./language";
+import { recordText } from "./record-text";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowClockwiseIcon,
@@ -195,7 +196,7 @@ function StartDialog({
                     className="link-btn"
                     onClick={() => go(c.id)}
                   >
-                    {tr("继续「", "Continue “")}{c.title}」 · {time(c.updated)}
+                    {tr("继续「", "Continue “")}{recordText(c.title)}{tr("」", "”")} · {time(c.updated)}
                   </button>
                 ))}
               </div>
@@ -206,7 +207,7 @@ function StartDialog({
                 {preview.refs.map((r) => (
                   <li key={r.kind + r.id}>
                     <span>{r.handle}</span>
-                    {r.label}
+                    {recordText(r.label)}
                   </li>
                 ))}
               </ul>
@@ -220,7 +221,7 @@ function StartDialog({
             </details>
             {!preview.ready && (
               <p className="chat-problem">
-                {preview.problem}
+                {recordText(preview.problem)}
                 <a href="#ai" onClick={close}>
                   {tr("去「AI 模型」页", "Open AI models")}
                 </a>
@@ -391,8 +392,8 @@ function Checks({ items, live }: { items: ChatCheck[]; live?: boolean }) {
         {items.map((c, i) => (
           <li key={i} className={c.failed ? "failed" : ""}>
             <b>{c.origin==="inventory_prefetch"?tr("系统预先读取 · ", "Preloaded · "):tr("AI 请求 · ", "Requested by AI · ")}{checkNames[c.tool] || c.tool}</b>
-            {c.target && <code>{c.target}</code>}
-            <span>{c.result}</span>
+            {c.target && <code>{recordText(c.target)}</code>}
+            <span>{recordText(c.result)}</span>
           </li>
         ))}
       </ul>
@@ -435,8 +436,8 @@ function Suggestion({
   return (
     <li className={`chat-suggestion ${s.status}`}>
       <div>
-        <strong>{s.title}</strong>
-        {s.detail && <p>{s.detail}</p>}
+        <strong>{recordText(s.title)}</strong>
+        {s.detail && s.detail.split("\n").map((line, i) => <p key={i}>{recordText(line)}</p>)}
         {!!s.commands?.length && <Commands lines={s.commands} />}
         {plainAdvice && <p className="muted" role="status">{tr("这是文字建议，尚无可执行方案；记录建议不会更改服务器。", "Text suggestion only. Recording it does not change the host.")}</p>}
         {!actionSupported && <p className="muted" role="status">{tr("该动作类型尚未接入执行入口，未转换或执行其他动作。请让 AI 重新生成受支持的方案。", "Unsupported action. No substitute was executed. Ask AI for a supported plan.")}</p>}
@@ -448,10 +449,10 @@ function Suggestion({
         )}
         {s.action?.network_scope === "private" && <small className="muted">{tr("来源范围：私有/共享及链路本地来源。预览中会列出具体 IP/CIDR，确认前可以调整。", "Sources: private, shared and link-local. Adjust the IPs and CIDRs in the preview before confirming.")}</small>}
         {s.note && s.status !== "open" && (
-          <small className="muted">{s.note}</small>
+          <small className="muted">{recordText(s.note)}</small>
         )}
-        {execution && <p role="status">{execution.detail}</p>}
-        {execution?.receipt && <details><summary>{tr("查看执行回执", "View receipt")}</summary><p>{execution.receipt.detail}</p><small>{execution.receipt.time} · {execution.receipt.id}</small>{!!execution.receipt.related_alert_ids?.length && <p>{tr("已关联处理 ", "Related records resolved: ")}{execution.receipt.related_alert_ids.length}{tr(" 条记录", " records")}</p>}</details>}
+        {execution && <p role="status">{recordText(execution.detail)}</p>}
+        {execution?.receipt && <details><summary>{tr("查看执行回执", "View receipt")}</summary><p>{recordText(execution.receipt.detail)}</p><small>{execution.receipt.time} · {execution.receipt.id}</small>{!!execution.receipt.related_alert_ids?.length && <p>{tr("已关联处理 ", "Related records resolved: ")}{execution.receipt.related_alert_ids.length}{tr(" 条记录", " records")}</p>}</details>}
         {protection && <SourceProtectionCard value={protection} stale={stale} refreshing={refreshing} retry={changed} choose={(req) => {
           if (req.kind === s.action?.kind && executable) recover({...req, conversation_id: conversationID, suggestion_id: s.id});
           else recover(req);
@@ -581,7 +582,7 @@ function ReplyFailure({ message, autonomous }: { message: ChatMessage; autonomou
   const correction = attempts.find(a => a.recovery);
   const legacy = autonomous && message.failure_code === "model_output" && !message.model && !attempts.length;
   return <>
-    <p>{legacy ? tr("旧版记录未包含模型调用，无法确认这次失败的具体原因。", "This older record has no model history. The cause of failure is unknown.") : autonomous ? message.error?.replace(/，?请(?:点「重试」|重试).*$/, "。") : message.error}</p>
+    <p>{legacy ? tr("旧版记录未包含模型调用，无法确认这次失败的具体原因。", "This older record has no model history. The cause of failure is unknown.") : autonomous ? recordText(message.error?.replace(/，?请(?:点「重试」|重试).*$/, "。")) : recordText(message.error)}</p>
     {!!message.checks?.length && <p>{tr("已保留 ", "Retained ")}{message.checks.filter(c => !c.failed).length}{tr(" 项核查结果，", " checks, ")}{message.checks.filter(c => c.failed).length}{tr(" 项核查失败。本条没有生成处置结论。", " checks failed. No action conclusion was produced.")}</p>}
     {last && <details><summary>{tr("第 ", "Round ")}{last.round}{tr(" 轮 · ", " · ")}{attempts.length}{tr(" 次调用", " calls ")}{correction ? tr(" · 第 {0} 轮已自动纠正{1}", " · Round {0} corrected automatically{1}", correction.round, correction.failure_code ? tr("（失败）", " (failed)") : tr("（成功）", " (succeeded)")) : ""}</summary>
       <ol>{attempts.map((a, i) => <li key={i}>{tr("第 ", "Round ")}{a.round}{tr(" 轮 · ", " · ")}{a.model} · {a.recovery ? tr("自动纠正", "Automatic correction") : tr("回答", "Response")}{tr("：", ": ")}{a.failure_code || tr("通过校验", "Validated")}</li>)}</ol>
@@ -688,12 +689,12 @@ function Thread({
           {renaming === null ? (
             <>
               <div>
-                <h2>{data.title}</h2>
+                <h2>{recordText(data.title)}</h2>
                 <small>
                   {refKinds[data.subject.kind]}
                   {data.subject.kind === "host"
                     ? ""
-                    : ` · ${data.subject.label}`}{" "}
+                    : ` · ${recordText(data.subject.label)}`}{" "}
                   {data.autonomy_task && data.subject.kind === "alert"
                     ? <>{tr(" · 原事件 ", " · Original event ")}{data.observed_at ? time(data.observed_at) : tr("时间未保留", "Time not retained")}{tr(" · 调查开始 ", " · Investigation started ")}{time(data.created)}</>
                     : <>{tr(" · 开始于 ", " · Started ")}{time(data.created)}</>}
@@ -748,7 +749,7 @@ function Thread({
         </header>
         {data.outcome && <div className="investigation-outcome" role="status"><strong>{tr("调查结果 · ", "Findings · ")}{outcomeNames[data.outcome.state] || data.outcome.state}</strong>
           {data.outcome.component_scope && <small>{tr("共 ", "Total ")}{data.outcome.component_scope.total}{tr(" 条漏洞记录，本轮选取 ", " vulnerability records. Selected this round: ")}{data.outcome.component_scope.selected}{tr(" 条；选取不等于已核实。", ". Selection does not imply verification. ")}{data.outcome.component_scope.source_gaps ? tr(" {0} 条的公告来源不完整。", " {0} records lack complete advisory sources.", data.outcome.component_scope.source_gaps) : ""}</small>}
-          <p>{data.outcome.next}</p><details><summary>{tr("案件记录与依据", "Case records and evidence")}</summary><p>{data.outcome.detail}</p>{data.outcome.verified && <small>{tr("已有执行器核验回执；漏洞是否修复以复测为准。", "Executor receipt verified. Retest to confirm remediation.")}</small>}</details>
+          <p>{recordText(data.outcome.next)}</p><details><summary>{tr("案件记录与依据", "Case records and evidence")}</summary><p>{recordText(data.outcome.detail)}</p>{data.outcome.verified && <small>{tr("已有执行器核验回执；漏洞是否修复以复测为准。", "Executor receipt verified. Retest to confirm remediation.")}</small>}</details>
           {data.outcome.job_id && <div><small>{tr("作业 ", "Job ")}{data.outcome.job_id}</small> · <a href={data.outcome.operation_kind==="action"?"#changes":`#repairs/${encodeURIComponent(data.outcome.job_id)}`}>{tr("查看执行回执", "View receipt")}</a></div>}
         </div>}
         {data.parent_investigation && <p className="investigation-origin">{tr("这条追问只读取证据，不能发起处置。 ", "This follow-up is read only. It cannot initiate actions. ")}<a href={`#chat/${data.parent_investigation}`}>{tr("返回原调查与回执", "Back to original investigation and receipts")}</a></p>}
@@ -756,7 +757,7 @@ function Thread({
           {data.messages.map((m) =>
             m.role === "user" ? (
               <div key={m.id} className="chat-bubble user">
-                <p>{m.text}</p>
+                <p>{recordText(m.text)}</p>
                 <small>{time(m.time)}</small>
               </div>
             ) : m.error ? (
@@ -782,7 +783,7 @@ function Thread({
                     <h4>{tr("建议", "Suggestions")}</h4>
                     <ol className="chat-suggestions">
                       {m.suggestions.map((s) => autonomous ? (
-                        <li key={s.id}><strong>{s.title}</strong><p>{s.detail}</p><small>{tr("调查时的建议，执行情况见上方案件记录。", "Suggestions from this investigation. Check execution in the case above.")}</small></li>
+                        <li key={s.id}><strong>{recordText(s.title)}</strong><p>{recordText(s.detail)}</p><small>{tr("调查时的建议，执行情况见上方案件记录。", "Suggestions from this investigation. Check execution in the case above.")}</small></li>
                       ) : (
                         <Suggestion
                           conversationID={id}
@@ -912,7 +913,7 @@ function Thread({
                     }
                   >
                     <b>{r.handle}</b>
-                    <span>{r.label}</span>
+                    <span>{recordText(r.label)}</span>
                   </button>
                 ))}
               </div>
@@ -1090,7 +1091,7 @@ export function ChatPage({
                   {c.pending && (
                     <i className="chat-live" aria-label={tr("AI 回复中", "AI is responding")} />
                   )}
-                  {c.title}
+                  {recordText(c.title)}
                 </span>
                 <small>
                   {refKinds[c.subject.kind]} · {c.autonomous ? tr("调查更新 ", "Investigation updates ") : ""}{time(c.updated)}

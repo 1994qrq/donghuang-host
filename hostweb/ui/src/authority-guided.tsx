@@ -1,4 +1,5 @@
 import { tr, labelsForUI } from "./language";
+import { recordText } from "./record-text";
 import { useEffect } from "react";
 import { useResource, type API } from "./api";
 import { ErrorBox, time } from "./components";
@@ -147,7 +148,7 @@ export function GuidedAuthority({
             {candidates.data.detail && (
               <details className="authority-discovery-note">
                 <summary>{tr("发现范围与限制", "Discovery limits")}</summary>
-                <p>{candidates.data.detail}</p>
+                <p>{recordText(candidates.data.detail)}</p>
               </details>
             )}
             {!candidates.data.items?.some((item) => item.available) && (
@@ -186,7 +187,7 @@ export function GuidedAuthority({
               {data.detail && (
                 <details className="authority-discovery-note">
                   <summary>{tr("可选文件范围与检查含义", "Eligible files and check details")}</summary>
-                  <p>{data.detail}</p>
+                  <p>{recordText(data.detail)}</p>
                 </details>
               )}
               {selection.paths.length !== selected.length && (
@@ -294,7 +295,7 @@ export function GuidedAuthority({
                           (check) =>
                             `${check.address || "127.0.0.1"}:${check.port}`,
                         )
-                        .join("、") || tr("暂无可用检查", "No checks available")}
+                        .join(tr("、", ", ")) || tr("暂无可用检查", "No checks available")}
                       {tr("。", ".")}
                     </li>
                   </ul>

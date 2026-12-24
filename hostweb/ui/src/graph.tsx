@@ -1,4 +1,5 @@
-import { tr, labelsForUI } from "./language";
+import { tr, labelsForUI, useLanguage } from "./language";
+import { recordText } from "./record-text";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowsOutIcon,
@@ -27,6 +28,8 @@ type Node = {
   entity_id?: string;
   evidence_ids: string[];
   facts: Record<string, unknown>;
+  // The first statement of the title, for the one-line account of an event.
+  lead?: string;
   // How many identical nodes were folded into this one for display.
   count?: number;
 };
@@ -92,6 +95,23 @@ const rank = (s?: string) => {
   return i < 0 ? severityOrder.length : i;
 };
 
+// The host writes titles and reasons in Chinese. They are put into the language
+// of the console before anything is folded or drawn.
+const written = (graph: Graph): Graph => ({
+  ...graph,
+  nodes: graph.nodes.map((n) => ({
+    ...n,
+    title: recordText(n.title),
+    subtitle: recordText(n.subtitle),
+    lead: recordText(n.title.split("；")[0]),
+  })),
+  edges: graph.edges.map((e) => ({
+    ...e,
+    relation: recordText(e.relation),
+    basis: recordText(e.basis),
+  })),
+});
+
 // The server draws one node per alert, so a busy host repeats the same source,
 // asset or event many times. Folding identical ones (and grouping a long list of
 // version risks) keeps the picture readable without dropping any evidence:
@@ -134,7 +154,7 @@ function compact(graph: Graph): Graph {
       subtitle: tr("{0} 等", "{0} and others", risks
         .slice(0, 2)
         .map((r) => r.title)
-        .join("、")),
+        .join(tr("、", ", "))),
       count: risks.length,
       evidence_ids: evidence,
       facts: {
@@ -188,7 +208,7 @@ function Story({ graph }: { graph: Graph }) {
   return (
     <p className="story">
       <b className="who">{source.title}</b>
-      {event.title.split("；")[0]}
+      {tr("", ": ")}{event.lead}
       {asset && (
         <>
           {tr("，碰到了服务 ", " reached service ")}<b className="svc">{asset.title}</b>{tr("（", " (")}
@@ -207,7 +227,7 @@ function Story({ graph }: { graph: Graph }) {
       )}
       {plans.length > 0 && (
         <>
-          {tr("，建议 ", ". Recommendation: ")}{plans.map((p) => p.title).join("、")}
+          {tr("，建议 ", ". Recommendation: ")}{plans.map((p) => p.title).join(tr("、", ", "))}
         </>
       )}
       {tr("。", ".")}{done ? tr("已执行 {0} 项处置。", "{0} actions taken.", done) : tr("尚未执行处置。", "No actions taken yet.")}
@@ -259,7 +279,8 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
     `/api/v1/graph?q=${encodeURIComponent(query)}&alert_id=${encodeURIComponent(focus)}&status=${focus ? "" : reviewStatus}`,
     revision,
   );
-  const data = useMemo(() => (raw ? compact(raw) : undefined), [raw]);
+  const language = useLanguage();
+  const data = useMemo(() => (raw ? compact(written(raw)) : undefined), [raw, language]);
   const catalog = useCatalog(api, revision);
   const story = useResource<{ available: boolean; alert_id?: string }>(
     api,
@@ -609,7 +630,7 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
                     className={`graph-edge ${e.state} ${edgeId === e.id ? "selected" : ""} ${onPath ? "lit" : ""}`}
                     role="button"
                     tabIndex={0}
-                    aria-label={`${e.relation}：${e.basis}`}
+                    aria-label={`${e.relation}${tr("：", ": ")}${e.basis}`}
                     onClick={() => {
                       setEdgeId(e.id);
                       setPicked("");
@@ -792,11 +813,11 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
                 )}
                 {node.kind === "strategy" && (
                   <p>
-                    {
+                    {recordText(
                       catalog.data?.items.find(
                         (s) => String(s.id) === node.entity_id,
-                      )?.recovery
-                    }
+                      )?.recovery,
+                    )}
                   </p>
                 )}
                 {folded && (

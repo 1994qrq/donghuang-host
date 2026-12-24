@@ -613,7 +613,7 @@ export function Home({
                     <span className="fs-gap-ico">!</span>
                     <div className="fs-body">
                       <p>{gap.what}</p>
-                      <small>{gap.why}</small>
+                      <small>{recordText(gap.why)}</small>
                     </div>
                     {gap.go && (
                       <button className="btn ghost sm" onClick={() => go(gap.go!)}>
@@ -635,7 +635,7 @@ export function Home({
               {planes.map((p) => (
                 <li key={p.key}>
                   <span className="fs-plane-k">{p.label}</span>
-                  <span className="fs-plane-detail">{p.detail}</span>
+                  <span className="fs-plane-detail">{recordText(p.detail)}</span>
                   <span className={`fs-plane-v tone-${planeTone[p.state]}`}>{planeText[p.state]}</span>
                 </li>
               ))}
@@ -833,14 +833,14 @@ export function Home({
                       {f.state === "missing" && <span className="fs-tag tone-warn">{tr("这台机器上没有", "Absent on host")}</span>}
                       {f.state === "unwatched" && <span className="fs-tag tone-bad">{tr("没看上", "Not monitored")}</span>}
                     </div>
-                    <small>{f.why}</small>
+                    <small>{recordText(f.why)}</small>
                   </li>
                 ))}
               </ul>
             </>
           )}
           {fimUncovered.length > 0 && (
-            <p className="fs-foot-note">{tr("这些原本要看，但没看上：", "Expected but unmonitored: ")}{fimUncovered.join("、")}</p>
+            <p className="fs-foot-note">{tr("这些原本要看，但没看上：", "Expected but unmonitored: ")}{fimUncovered.join(tr("、", ", "))}</p>
           )}
         </div>
       </Modal>

@@ -1,4 +1,5 @@
 import { tr, labelsForUI } from "./language";
+import { recordText } from "./record-text";
 import { useEffect, useState } from "react";
 import type { API } from "./api";
 import { useResource } from "./api";
@@ -275,10 +276,10 @@ export function AutonomyPanel({
       <ErrorBox message={problem || error || data?.error || ""} />
       {data?.control.enabled && <ExecutionBudgetNotice value={data.execution_budget} />}
       {data?.authorization.warning && (
-        <p role="status">{data.authorization.warning}</p>
+        <p role="status">{recordText(data.authorization.warning)}</p>
       )}
       <p role="status" aria-live="polite">
-        {error ? tr("自主状态读取失败，请重新读取。", "Cannot read autonomy status. Retry.") : data ? data.status || tr("尚无调度记录", "No scheduling history") : tr("读取自主运行状态…", "Reading autonomy status…")}
+        {error ? tr("自主状态读取失败，请重新读取。", "Cannot read autonomy status. Retry.") : data ? recordText(data.status) || tr("尚无调度记录", "No scheduling history") : tr("读取自主运行状态…", "Reading autonomy status…")}
       </p>
       {typeof data?.unknown_observation_count === "number" &&
         data.unknown_observation_count > 0 && (
@@ -318,7 +319,7 @@ export function AutonomyPanel({
       )}
       {!data ? null : !data.authorization.available ? (
         <p>
-          {data?.authorization.error}
+          {recordText(data?.authorization.error)}
           {" "}{tr("请先设置并核对授权。整机授权或包含 root 命令的授权只能由服务器管理员在可信终端安装。", "Check grants first. Host-wide grants and grants with root commands require a server administrator at a trusted terminal.")}
         </p>
       ) : (
@@ -377,8 +378,8 @@ export function AutonomyPanel({
                     </span>
                   </label>
                   <p>
-                    {tr("文件：", "Files: ")}{scope.edit_paths?.join("、") || tr("未授权文件修改", "File edits not granted")}
-                    {tr("；重启：", ". Restart: ")}{scope.restart_units?.join("、") || tr("无", "None")}
+                    {tr("文件：", "Files: ")}{scope.edit_paths?.join(tr("、", ", ")) || tr("未授权文件修改", "File edits not granted")}
+                    {tr("；重启：", ". Restart: ")}{scope.restart_units?.join(tr("、", ", ")) || tr("无", "None")}
                     {tr("；容器停止：", ". Stop containers: ")}
                     {scope.containers?.length || 0}{tr(" 个", " items")}
                   </p>
@@ -481,7 +482,7 @@ export function AutonomyPanel({
                     <td>
                       {time(c.created)}
                       <br />
-                      {c.target?.label || c.scope_id}
+                      {recordText(c.target?.label) || c.scope_id}
                       {c.target && (
                         <small>
                           {c.target.kind} ·{" "}
@@ -491,7 +492,7 @@ export function AutonomyPanel({
                     </td>
                     <td>
                       <strong>{labels[c.state] || c.state}</strong>
-                      <p className="wrap-anywhere">{c.detail}</p>
+                      <p className="wrap-anywhere">{recordText(c.detail)}</p>
                       <LateReceipt record={c} />
                     </td>
                     <td>
@@ -570,7 +571,7 @@ export function AutonomyPanel({
               </strong>{" "}
               · {labels[unknownCase.state] || unknownCase.state}
             </p>
-            <p>{unknownCase.detail}</p>
+            <p>{recordText(unknownCase.detail)}</p>
             {unknownCase.job_id && <small>{tr("原作业 ", "Original job ")}{unknownCase.job_id}</small>}
             <p>
               {tr("系统会使这条记录的旧执行请求失效，并保留原作业、回执和备份。此操作不会重试或撤销动作，也不代表已恢复业务。", "The old request expires. The job, receipt and backups remain. No retry or reversal occurs. Recovery is unconfirmed.")}
@@ -631,7 +632,7 @@ export function AutonomyPanel({
         >
           <div className="dialog-body form-stack">
             <p>
-              {tr("开启范围：", "Enable for: ")}<strong>{hostMode ? tr("整机及新发现的调查目标", "Entire host and newly discovered targets") : scopes.join("、")}</strong>{tr(" · 巡查间隔 ", " · Interval ")}{interval}{tr(" 分钟", " minutes")}
+              {tr("开启范围：", "Enable for: ")}<strong>{hostMode ? tr("整机及新发现的调查目标", "Entire host and newly discovered targets") : scopes.join(tr("、", ", "))}</strong>{tr(" · 巡查间隔 ", " · Interval ")}{interval}{tr(" 分钟", " minutes")}
             </p>
             {hostMode ? <>
               <p>{tr("授权版本 ", "Grant revision ")}{policy?.revision}{tr("。仅可依据证据临时封禁来源、维护已安装的软件包。服务重启和容器处置须单独确认。升级脚本仍可能中断业务，不保证降级。", ". Temporary source blocks and installed package upgrades only. Service restarts and container actions require separate approval. Package scripts may interrupt service. Downgrades are not guaranteed.")}</p>
@@ -740,10 +741,10 @@ function AutonomyHistory({
         {data?.items.map((c) => (
           <section key={c.id} className="section-card">
             <h3>
-              {c.target?.label || c.scope_id} · {labels[c.state] || c.state}
+              {recordText(c.target?.label) || c.scope_id} · {labels[c.state] || c.state}
             </h3>
             <small>{time(c.created)}</small>
-            <p>{c.detail}</p>
+            <p>{recordText(c.detail)}</p>
             <LateReceipt record={c} />
             {c.job_id && (
               <button

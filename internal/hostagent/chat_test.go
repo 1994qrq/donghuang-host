@@ -18,6 +18,7 @@ import (
 type chatModel struct {
 	mu     sync.Mutex
 	inputs []string
+	system string // the instructions of the last call
 	reply  string
 	// script, when set, is answered in order before reply takes over.
 	script        []string
@@ -41,6 +42,7 @@ func fakeChatModel(t *testing.T, reply map[string]any) (*httptest.Server, *chatM
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		m.mu.Lock()
 		m.inputs = append(m.inputs, req.Messages[len(req.Messages)-1].Content)
+		m.system = req.Messages[0].Content
 		m.budgets = append(m.budgets, req.MaxTokens)
 		content := m.reply
 		if len(m.script) > 0 {

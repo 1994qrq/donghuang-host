@@ -208,6 +208,7 @@ func (a *Agent) testProvider(req aiTestRequest) (intelligence.Provider, error) {
 		return intelligence.Provider{}, err
 	}
 	p := m.provider()
+	p.Note = a.answerNote()
 	p.Compatibility = a.meter
 	p.Retry = &intelligence.RetryBudget{Reserve: func() bool { return a.providerBudget.Reserve("llm-test", maxTestsPerMinute) }}
 	p.Secret = strings.TrimSpace(req.Key)
