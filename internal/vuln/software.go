@@ -275,16 +275,20 @@ func (b *softwareBuild) add(f *Finding, subject softwareSubject, pathOf map[stri
 }
 
 // joinCommand merges upgrade commands of one package. They differ only in the
-// binary packages they name.
+// binary packages they name, and in whether the architecture stands behind it.
 func joinCommand(have, next string) string {
-	if have == "" {
-		return next
-	}
 	words := strings.Fields(have)
 	for _, word := range strings.Fields(next) {
 		words = appendUnique(words, word)
 	}
-	return strings.Join(words, " ")
+	return strings.Join(slices.DeleteFunc(words, func(word string) bool {
+		for _, arch := range []string{".x86_64", ".aarch64", ".noarch"} {
+			if name, ok := strings.CutSuffix(word, arch); ok {
+				return slices.Contains(words, name)
+			}
+		}
+		return false
+	}), " ")
 }
 
 // components are the runtime components that run this version.

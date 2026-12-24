@@ -505,6 +505,37 @@ func TestPriorityPutsInstallableFixesFirst(t *testing.T) {
 	}
 }
 
+// A kernel is no service: the fix takes hold at the next boot, and a kernel
+// already installed only waits for it.
+func TestAKernelUpgradeAsksForAReboot(t *testing.T) {
+	kernel := Finding{ID: "a", Vulnerability: "CVE-2026-1", Component: "kernel-core", SourcePackage: "kernel", Path: "alinux", Installed: "0:5.10.134-20.3.al8", Fixed: "0:5.10.134-20.4.al8", Status: "affected", ReasonCode: "distro_affected", Severity: "high"}
+	kernel.Packages = []PackageAssessment{{Name: "kernel-core", Installed: kernel.Installed, Fixed: kernel.Fixed, Status: "affected"}, {Name: "perf", Installed: kernel.Installed, Fixed: kernel.Fixed, Status: "affected"}}
+	running := kernel
+	running.ID, running.Path, running.SubjectKind, running.Command, running.Packages = "b", "alinux_kernel", "running_kernel", "sudo dnf upgrade --security kernel-core.x86_64", nil
+	waiting := running
+	waiting.PendingKernelVersion = kernel.Fixed
+	settled := running
+	settled.Status, settled.ReasonCode = "not_affected", "distro_confirmed"
+	for name, tc := range map[string]struct {
+		finding Finding
+		command bool
+		says    string
+	}{
+		"installed package": {kernel, true, "重启主机"},
+		"running kernel":    {running, true, "重启主机"},
+		"fix installed":     {waiting, false, "整机重启"},
+		"not affected":      {settled, false, ""},
+	} {
+		groups := GroupFindings([]Finding{tc.finding}, inventory.Snapshot{})
+		if len(groups) != 1 {
+			t.Fatalf("%s: %d groups", name, len(groups))
+		}
+		if g := groups[0]; (g.Command != "") != tc.command || !strings.Contains(g.NextAction, tc.says) || strings.Contains(g.NextAction, "重启服务") {
+			t.Errorf("%s: command %q, next action %q", name, g.Command, g.NextAction)
+		}
+	}
+}
+
 // A command that changes nothing teaches an owner to ignore the list, so only
 // a fix that can be installed comes with one.
 func TestOnlyAnInstallableFixComesWithACommand(t *testing.T) {

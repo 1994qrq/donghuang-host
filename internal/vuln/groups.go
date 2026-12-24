@@ -299,7 +299,7 @@ func finishDisplayGroup(g *Finding, raw []Finding, refs []groupMemberRef, assets
 	// Only an available fix is worth a command. An upgrade changes nothing when
 	// the fix is already installed or the distribution has not published one.
 	upgradable := g.Fixed != "" && workClass(g) != WorkSettled && !fixInstalled(g)
-	if DistroPath(g.Path) && !upgradable {
+	if DistroPath(g.Path) && !upgradable || g.Path == "alinux_kernel" && (!upgradable || g.PendingKernelVersion != "") {
 		g.Command = ""
 	}
 	if upgradable && g.SourcePackage != "" && (g.Path == "ubuntu" || g.Path == "debian") {
@@ -388,9 +388,12 @@ func finishDisplayGroup(g *Finding, raw []Finding, refs []groupMemberRef, assets
 	case fixInstalled(g):
 		g.NextAction = "安装的版本已包含修复，无需升级；补齐运行进程核对后复扫"
 	case g.Fixed != "":
-		if g.Path == "upstream_runtime" {
+		switch {
+		case g.Path == "upstream_runtime":
 			g.NextAction = "核对每个安装的上游安全版本，更新并重启对应实例后复扫"
-		} else {
+		case bootsKernel(g.Packages):
+			g.NextAction = "在维护窗口升级内核并重启主机，然后复扫"
+		default:
 			g.NextAction = "升级到发行版修复版本，重启服务并复扫"
 		}
 	case exposed && NeedsAction(*g):

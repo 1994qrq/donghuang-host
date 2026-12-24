@@ -83,19 +83,33 @@ func TestRuntimeWorkNamesTheReleaseThatSettlesIt(t *testing.T) {
 	}
 }
 
+// Two versions of one language are two packages, an architecture is not.
+func TestAMergedCommandNamesEachPackageOnce(t *testing.T) {
+	const dnf = "sudo dnf upgrade --security "
+	for _, tc := range [][3]string{
+		{"", dnf + "openssl.x86_64", dnf + "openssl.x86_64"},
+		{dnf + "kernel kernel-core", dnf + "kernel-core.x86_64", dnf + "kernel kernel-core"},
+		{dnf + "python3.noarch", dnf + "python3 python3.11", dnf + "python3 python3.11"},
+	} {
+		if got := joinCommand(tc[0], tc[1]); got != tc[2] {
+			t.Errorf("%q + %q = %q", tc[0], tc[1], got)
+		}
+	}
+}
+
 // The installed kernel and the running one are settled by the same upgrade.
 func TestPackageWorkMergesVersionsAndCommands(t *testing.T) {
 	kernel := Finding{ID: "a", Vulnerability: "CVE-2099-1", Component: "kernel", Ecosystem: "alinux", Path: "alinux", Installed: "0:5.10.134-20.3.al8", Fixed: "0:5.10.134-20.9.al8", Status: "affected", Severity: "high", Priority: 40, Command: "sudo dnf upgrade --security kernel.x86_64"}
 	running := kernel
 	running.ID, running.Path, running.Command = "b", "alinux_kernel", ""
 	later := kernel
-	later.ID, later.Fixed, later.Command = "c", "0:5.10.134-20.10.al8", "sudo dnf upgrade --security kernel.x86_64 kernel-core.x86_64"
+	later.ID, later.Fixed, later.Command = "c", "0:5.10.134-20.10.al8", "sudo dnf upgrade --security kernel kernel-core.x86_64"
 	got := softwareOf(kernel, running, later)
 	if len(got) != 1 {
 		t.Fatalf("%+v", got)
 	}
 	w := got[0]
-	if w.Kind != SoftwarePackage || w.Target != "0:5.10.134-20.10.al8" || w.Covers != 3 || w.Command != "sudo dnf upgrade --security kernel.x86_64 kernel-core.x86_64" || len(w.Versions) != 1 {
+	if w.Kind != SoftwarePackage || w.Target != "0:5.10.134-20.10.al8" || w.Covers != 3 || w.Command != "sudo dnf upgrade --security kernel kernel-core.x86_64" || len(w.Versions) != 1 {
 		t.Fatalf("%+v", w)
 	}
 }

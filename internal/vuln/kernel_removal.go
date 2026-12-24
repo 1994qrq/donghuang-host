@@ -2,6 +2,7 @@ package vuln
 
 import (
 	"donghuang/internal/inventory"
+	"slices"
 	"strings"
 	"time"
 )
@@ -24,6 +25,13 @@ func bootKernelComponent(name string) bool {
 		return true
 	}
 	return false
+}
+
+// bootsKernel reports whether an upgrade of these packages takes a reboot.
+func bootsKernel(packages []PackageAssessment) bool {
+	return slices.ContainsFunc(packages, func(p PackageAssessment) bool {
+		return bootKernelComponent(p.Name) || strings.HasPrefix(p.Name, "linux-image-")
+	})
 }
 
 func kernelFindingRelease(f Finding) string {

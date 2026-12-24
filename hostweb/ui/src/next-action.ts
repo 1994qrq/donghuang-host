@@ -19,6 +19,7 @@ const english: Record<string, string> = {
   "在维护窗口重启关联服务，然后复扫": "Restart the related services in a maintenance window, then rescan.",
   "安装的版本已包含修复，无需升级；补齐运行进程核对后复扫": "The installed version contains the fix. No upgrade needed. Complete the process check, then rescan.",
   "核对每个安装的上游安全版本，更新并重启对应实例后复扫": "Check the upstream fixed version for each installation. Update and restart it, then rescan.",
+  "在维护窗口升级内核并重启主机，然后复扫": "Upgrade the kernel and reboot in a maintenance window, then rescan.",
   "升级到发行版修复版本，重启服务并复扫": "Upgrade to the fixed distribution version, restart the service, then rescan.",
   "发行版还没有发布修复；确认影响后，可先限制能访问该端口的来源": "No distribution fix yet. If affected, limit which sources can reach the port.",
   "升级到受支持版本；核对可停用的受影响模块（人工变更）": "Move to a supported release. Check whether the affected module can be disabled (manual change).",
