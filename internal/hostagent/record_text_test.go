@@ -18,7 +18,7 @@ import (
 // leave an English console half in Chinese, and nobody would be told.
 func TestEveryAlertSentenceHasAnEnglishReading(t *testing.T) {
 	var table []byte
-	for _, name := range []string{"record-text.ts", "matter-text.ts"} {
+	for _, name := range []string{"record-text.ts", "matter-text.ts", "posture-text.ts"} {
 		part, err := os.ReadFile(filepath.Join("..", "..", "hostweb", "ui", "src", name))
 		if err != nil {
 			t.Skip("the console source is not part of this checkout")
@@ -27,7 +27,9 @@ func TestEveryAlertSentenceHasAnEnglishReading(t *testing.T) {
 	}
 	var known []string
 	for _, m := range regexp.MustCompile(`\["((?:[^"\\]|\\.)*)", "`).FindAllStringSubmatch(string(table), -1) {
-		known = append(known, m[1])
+		if zh, err := strconv.Unquote(`"` + m[1] + `"`); err == nil {
+			known = append(known, zh)
+		}
 	}
 	covered := func(fragment string) bool {
 		for _, zh := range known {
@@ -46,7 +48,7 @@ func TestEveryAlertSentenceHasAnEnglishReading(t *testing.T) {
 			checked++
 			// A fragment may be two table entries joined: a sentence and its ending.
 			if whole := strings.TrimSpace(fragment); !covered(whole) && !coveredInParts(whole, covered) {
-				t.Errorf("%s: no English reading for %q in record-text.ts or matter-text.ts", sentence.at, whole)
+				t.Errorf("%s: no English reading for %q in record-text.ts, matter-text.ts or posture-text.ts", sentence.at, whole)
 			}
 		}
 	}
@@ -96,7 +98,7 @@ func alertSentences(t *testing.T) (out []alertSentence) {
 			}
 		}
 		for _, decl := range file.Decls {
-			if pendingListText(name, decl) {
+			if pageText(name, decl) {
 				everySentence(decl, add)
 			}
 			f, ok := decl.(*ast.FuncDecl)
@@ -148,9 +150,12 @@ func alertSentences(t *testing.T) (out []alertSentence) {
 	return out
 }
 
-// pendingListText tells where everything the pending list says is written. What
-// chatPlaces writes is read by the AI.
-func pendingListText(file string, decl ast.Decl) bool {
+// pageText tells where everything the pending list and the security check say is
+// written. What chatPlaces writes is read by the AI.
+func pageText(file string, decl ast.Decl) bool {
+	if strings.HasPrefix(file, "posture") {
+		return true
+	}
 	switch d := decl.(type) {
 	case *ast.FuncDecl:
 		return file == "inbox.go" || file == "web_egress.go" || file == "alert_places.go" && d.Name.Name != "chatPlaces"

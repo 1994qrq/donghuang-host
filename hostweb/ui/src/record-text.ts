@@ -1,5 +1,6 @@
 import { locale } from "./language";
 import { kindReadings, matterEndings, matterSentences } from "./matter-text";
+import { postureSentences } from "./posture-text";
 
 // Alerts and events are stored in Chinese, as they were written. This table is
 // how the English console reads them. {0}, {1}… stand for values taken from the
@@ -189,17 +190,22 @@ function rule([zh, en]: Pair, ending = false): Rule {
 }
 const kindRules = kindReadings.flatMap(([zh, en]) => [rule([zh, en]), rule([`${zh}：{0}`, `${en}: {0}`])]);
 const sentenceRules = [...[...sentences, ...matterSentences].map((pair) => rule(pair)), ...kindRules];
+// Most specific first: some of these are little more than two values and a comma.
+const literal = ([zh]: Pair) => zh.replace(slot, "").length;
+sentenceRules.push(...[...postureSentences].sort((a, b) => literal(b) - literal(a)).map((pair) => rule(pair)));
 const endingRules = [...endings, ...matterEndings].map((pair) => rule(pair, true));
 const wordRules = words.map((pair) => rule(pair));
 
 const chinese = /\p{Script=Han}/u;
+// A list of names or paths holds no Chinese word, only its punctuation.
+const listed = (text: string) => text.replaceAll("、", ", ").replaceAll("：", ": ");
 
 function fill(found: Rule, values: string[]): string {
   return found.en.replace(slot, (_, i) => inside(values[found.order.indexOf(Number(i))] ?? ""));
 }
 
 function inside(value: string): string {
-  if (!chinese.test(value)) return value;
+  if (!chinese.test(value)) return listed(value);
   for (const word of wordRules) {
     const m = value.match(word.match);
     if (m) return fill(word, m.slice(1));
@@ -225,6 +231,16 @@ function english(text: string): string | null {
     const m = text.match(sentence.match);
     if (m) return fill(sentence, m.slice(1));
   }
+  return paragraph(text);
+}
+
+// Several sentences written one after another: each needs a reading of its own.
+function paragraph(text: string): string | null {
+  for (let cut = text.indexOf("。") + 1; cut > 0 && cut < text.length; cut = text.indexOf("。", cut) + 1) {
+    const first = english(text.slice(0, cut));
+    const rest = first === null ? null : english(text.slice(cut));
+    if (rest !== null) return `${first} ${rest}`;
+  }
   return null;
 }
 
@@ -232,7 +248,8 @@ const readings = new Map<string, string>();
 
 /** The text of a stored alert or event, in the language of the console. */
 export function recordText(text: string | undefined): string {
-  if (!text || locale() !== "en" || !chinese.test(text)) return text || "";
+  if (!text || locale() !== "en") return text || "";
+  if (!chinese.test(text)) return listed(text);
   let reading = readings.get(text);
   if (reading === undefined) {
     reading = english(text.trim()) ?? text;

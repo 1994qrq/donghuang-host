@@ -13,6 +13,7 @@ import {
 import type { API } from "./api";
 import { useResource } from "./api";
 import { AskButton, checkNames } from "./chat";
+import { recordText } from "./record-text";
 import { SuggestedCommands } from "./suggested_commands";
 import { ErrorBox, Modal, PageTitle, Pill, time } from "./components";
 import type {
@@ -86,10 +87,12 @@ function Finding({
   accept: (decision?: string) => void;
   reopen: () => void;
 }) {
+  // What the AI wrote stays in its own words.
+  const read = f.check === "ai_assessment" ? (text: string) => text : recordText;
   if (f.accepted)
     return (
       <div className="posture-finding settled">
-        <h4>{f.title}</h4>
+        <h4>{read(f.title)}</h4>
         <p>
           {time(f.accepted)}{" "}
           {f.review_decision === "resolved"
@@ -109,10 +112,10 @@ function Finding({
       <h4>
         {f.evidence_level === "inferred" && <small>{tr("AI 推断 · 待验证", "AI inference · Unverified")}</small>}
         {f.lifecycle === "unreviewed" && <small>{tr("本轮未复核", "Not rechecked this round")}</small>}
-        {f.title}
+        {read(f.title)}
         <Pill level={f.severity} />
       </h4>
-      <p>{f.explain}</p>
+      <p>{read(f.explain)}</p>
       {f.covered && (
         <p className="posture-covered">
           <ShieldCheckIcon size={17} />
@@ -122,11 +125,11 @@ function Finding({
       <dl>
         <dt>{tr("依据", "Evidence")}</dt>
         <dd className="mono">
-          {f.evidence}
+          {read(f.evidence)}
           {!!f.items?.length && (
             <ul className="posture-items">
               {f.items.map((item) => (
-                <li key={item}>{item}</li>
+                <li key={item}>{read(item)}</li>
               ))}
             </ul>
           )}
@@ -137,10 +140,10 @@ function Finding({
       <h5>{tr("怎么改", "How to fix")}</h5>
       <ol>
         {f.steps.map((s) => (
-          <li key={s}>{s}</li>
+          <li key={s}>{read(s)}</li>
         ))}
       </ol>
-      {!!f.commands?.length && (f.check === "ai_assessment" || f.evidence_level === "inferred" ? <SuggestedCommands lines={f.commands}/> : <Commands lines={f.commands} />)}
+      {!!f.commands?.length && (f.check === "ai_assessment" || f.evidence_level === "inferred" ? <SuggestedCommands lines={f.commands}/> : <Commands lines={f.commands.map(read)} />)}
       <div className="posture-acts">
         {f.restrictable && !f.covered && (
           <button
@@ -154,14 +157,14 @@ function Finding({
               })
             }
           >
-            {tr("临时只允许指定地址", "Temporarily allow selected addresses")}
+            {tr("临时只允许指定地址", "Limit to chosen addresses for now")}
           </button>
         )}
         <AskButton
           api={api}
           className="btn subtle"
           label={tr("让 AI 带我改", "Guide me with AI")}
-          question={tr("体检发现「{0}」。请一步一步带我改掉，并告诉我每一步怎么确认做对了。", "Security check found “{0}”. Walk me through fixing it and verifying each step.", f.title)}
+          question={tr("体检发现「{0}」。请一步一步带我改掉，并告诉我每一步怎么确认做对了。", "Security check found “{0}”. Walk me through fixing it and verifying each step.", read(f.title))}
         />
         {f.check === "ai_assessment" && (
           <>
@@ -219,14 +222,14 @@ function Check({
           </span>
           <div className="matter-text">
             <h3>
-              {c.title}
+              {recordText(c.title)}
               <small>
                 {c.id === "ai_assessment" && c.state === "accepted"
                   ? tr("已人工审核", "Manually reviewed")
                   : stateWord[c.state]}
               </small>
             </h3>
-            <p>{c.detail}</p>
+            <p>{recordText(c.detail)}</p>
           </div>
           {!!c.findings.length && (
             <button
@@ -594,7 +597,7 @@ export function PosturePage({ api, revision, refresh, act }: Props) {
       >
         <div className="dialog-body form-stack">
           <p>
-            <strong>{accepting?.title}</strong>
+            <strong>{recordText(accepting?.title)}</strong>
           </p>
           <label>
             {decision === "intentional"
