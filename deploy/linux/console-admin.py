@@ -187,6 +187,9 @@ def rotate(custom=False):
 def check_port(port):
     update.port_config(port)
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        # As the service itself binds: closed connections of a removed install
+        # hold the address for a minute, a program that listens does not share it.
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try: probe.bind(('127.0.0.1', port))
         except OSError: raise ValueError('端口 %d 已被占用或不可绑定，未修改。可用 sudo ss -ltnp 查看占用者。' % port) from None
 

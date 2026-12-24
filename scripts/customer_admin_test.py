@@ -4,6 +4,8 @@ import io
 import json
 import os
 from pathlib import Path
+import socket
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -176,6 +178,20 @@ class AdminTests(unittest.TestCase):
                 with self.assertRaises((UnicodeError,ValueError)):u.console_port()
             u.PORT_FILE.write_bytes((u.port_config(28182)+'[Service]\nEnvironment=EXTRA=1\n').encode())
             with self.assertRaises(ValueError):u.console_port()
+
+    @unittest.skipUnless(sys.platform=='linux','the kernel decides who may share an address')
+    def test_a_port_is_free_right_after_its_service_is_gone(self):
+        m=load('console-admin.py')
+        with socket.socket() as listener:
+            listener.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+            listener.bind(('127.0.0.1',0)); listener.listen(); port=listener.getsockname()[1]
+            with patch.object(m.update,'port_config'):
+                with self.assertRaisesRegex(ValueError,str(port)): m.check_port(port)
+            with socket.create_connection(('127.0.0.1',port)) as client:
+                listener.accept()[0].close(); self.assertEqual(client.recv(1),b'')
+        with socket.socket() as plain:
+            with self.assertRaises(OSError): plain.bind(('127.0.0.1',port))
+        with patch.object(m.update,'port_config'): m.check_port(port)
 
     def test_no_credential_on_unverified_peer_or_redirected_output(self):
         menu=load('console-admin.py')
