@@ -212,7 +212,7 @@ func TestStoresWithoutAPasswordAreFindingsAndAreNotAskedTooOften(t *testing.T) {
 	redis, redisAsked := serve(t, fakeRedis("+PONG\r\n"))
 	mysql, mysqlAsked := serve(t, fakeMySQL("empty"))
 	postgres, _ := serve(t, fakePostgres(10))
-	a := postureAgent(t, map[string]string{"etc/ssh/sshd_config": sshdMain},
+	a := postureAgent(t, map[string]string{"etc/ssh/sshd_config": sshdMain, "etc/redis/redis.conf": "", "etc/init.d/redis-server": ""},
 		store("redis", "/usr/bin/redis-server", redis, "loopback", "100"), store("mysql", "/usr/sbin/mysqld", mysql, "all_interfaces", "200"), store("pg", "/usr/lib/postgresql/16/bin/postgres", postgres, "loopback", "300"),
 		store("cache", "/usr/bin/memcached", 11211, "loopback", "400"))
 	if check := postureOf(a, "store_auth"); check.State != "unknown" || !strings.Contains(check.Detail, "当前没有进行") || redisAsked.Load() != 0 {

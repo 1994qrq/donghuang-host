@@ -426,28 +426,14 @@ func probeElastic(address string, port uint16) string {
 	return "unknown"
 }
 
-type storeCopy struct {
-	open    string
-	risk    string
-	steps   []string
-	command []string
-}
+type storeCopy struct{ open, risk string }
 
 var storeAuthCopy = map[string]storeCopy{
-	"redis": {"Redis 不需要密码就能读写", "连得上它的程序都可以读写全部数据，还能借它往服务器上写文件、进而拿到控制权。",
-		[]string{"先想好：设了密码以后，用 Redis 的程序（通常是网站）也要填上同一个密码，否则它会连不上。", "运行第一条命令：生成一个又长又乱的密码，写在 /etc/redis/redis.conf 的最后一行。第二条命令重启 Redis 让它生效。", "查看刚才生成的密码：sudo tail -n 1 /etc/redis/redis.conf，把它填进网站配置里 Redis 密码那一项。", "点「重新检查」。"},
-		[]string{`echo "requirepass $(openssl rand -hex 24)" | sudo tee -a /etc/redis/redis.conf > /dev/null`, "sudo systemctl restart redis-server"}},
-	"mysql": {"MySQL 的 root 账号没有密码", "任何连得上它的程序都能以最高权限进入数据库，读走、改掉或删掉全部数据。这是老版本安装后的默认状态，也是攻击程序最先试的一组账号密码。",
-		[]string{"运行第一条命令给 root 设密码，把「换成你的新密码」换成一个又长又乱的密码。", "第二条命令会列出其他没有密码的数据库账号，逐个照第一条的写法设上密码，或者删掉不用的。", "网站如果是用 root 连数据库的，把新密码填进网站的配置。", "点「重新检查」。"},
-		[]string{`sudo mysql -e "ALTER USER 'root'@'localhost' IDENTIFIED BY '换成你的新密码'; FLUSH PRIVILEGES;"`, `sudo mysql -e "SELECT user, host FROM mysql.user WHERE authentication_string = '' AND plugin NOT IN ('auth_socket', 'unix_socket');"`}},
-	"postgresql": {"PostgreSQL 不验证密码就让 postgres 账号登录", "postgres 是数据库里权限最高的账号。现在从本机连接它不需要任何密码（pg_hba.conf 里的 trust）：服务器上任何一个程序都能读走、改掉或删掉全部数据，还能借数据库在服务器上执行命令。",
-		[]string{"运行第一条命令给 postgres 设一个密码。", "第二条命令把 pg_hba.conf 里网络连接的 trust 改成 scram-sha-256（要求密码），第三条让它生效。", "用到数据库的程序如果没有填密码，现在要填上。", "点「重新检查」。"},
-		[]string{`sudo -u postgres psql -c "ALTER USER postgres PASSWORD '换成你的新密码';"`, `sudo sed -i -E 's/^(host[[:space:]].*[[:space:]])trust[[:space:]]*$/\1scram-sha-256/' /etc/postgresql/*/main/pg_hba.conf`, "sudo systemctl reload postgresql"}},
-	"mongodb": {"MongoDB 没有开启认证", "不用账号密码就能列出并读写全部数据库。没开认证的 MongoDB 被整库删除再勒索，是最常见的一类事故。",
-		[]string{"运行第一条命令创建一个管理员账号，按提示输入密码。", "在 /etc/mongod.conf 里加上两行：第一行 security:，第二行前面空两格写 authorization: enabled。", "运行第二条命令重启 MongoDB，然后把账号密码填进用到它的程序。", "点「重新检查」。"},
-		[]string{`mongosh admin --eval 'db.createUser({user: "admin", pwd: passwordPrompt(), roles: ["root"]})'`, "sudo systemctl restart mongod"}},
-	"elasticsearch": {"Elasticsearch 没有开启认证", "不用账号密码就能读走或删掉全部索引。",
-		[]string{"在 elasticsearch.yml 里把 xpack.security.enabled 设为 true，重启 Elasticsearch。", "运行 elasticsearch-reset-password -u elastic 得到管理员密码，填进用到它的程序。", "点「重新检查」。"}, nil},
+	"redis":         {"Redis 不需要密码就能读写", "连得上它的程序都可以读写全部数据，还能借它往服务器上写文件、进而拿到控制权。"},
+	"mysql":         {"MySQL 的 root 账号没有密码", "任何连得上它的程序都能以最高权限进入数据库，读走、改掉或删掉全部数据。这是老版本安装后的默认状态，也是攻击程序最先试的一组账号密码。"},
+	"postgresql":    {"PostgreSQL 不验证密码就让 postgres 账号登录", "postgres 是数据库里权限最高的账号。现在从本机连接它不需要任何密码（pg_hba.conf 里的 trust）：服务器上任何一个程序都能读走、改掉或删掉全部数据，还能借数据库在服务器上执行命令。"},
+	"mongodb":       {"MongoDB 没有开启认证", "不用账号密码就能列出并读写全部数据库。没开认证的 MongoDB 被整库删除再勒索，是最常见的一类事故。"},
+	"elasticsearch": {"Elasticsearch 没有开启认证", "不用账号密码就能读走或删掉全部索引。"},
 }
 
 func (a *Agent) storeAuthLocked() PostureCheck {
@@ -480,8 +466,9 @@ func (a *Agent) storeAuthLocked() PostureCheck {
 			copy = storeAuthCopy["mysql"]
 			copy.open = "MariaDB 的 root 账号没有密码"
 		}
+		steps, commands := storeAuthAdvice(t.kind, a.storeHomeLocked(t))
 		f := PostureFinding{Key: "store_auth:" + t.kind + ":" + port, Check: check.ID, Severity: "medium", AssetID: t.asset, Port: t.port, Protocol: "tcp",
-			Title: copy.open + "（端口 " + port + "）", Evidence: "东皇钟从本机连接 " + port + " 端口，没有提供密码，" + name + " 就接受了", Steps: copy.steps, Commands: copy.command}
+			Title: copy.open + "（端口 " + port + "）", Evidence: "东皇钟从本机连接 " + port + " 端口，没有提供密码，" + name + " 就接受了", Steps: steps, Commands: commands}
 		f.Explain = copy.risk
 		if t.scope == "loopback" {
 			f.Explain += "它现在只对本机开放，外面的人不能直接连；但只要这台服务器上有一个程序被人利用（例如网站的漏洞），对方就能通过它拿到更多。"
@@ -764,12 +751,17 @@ func readWebConfig(root string, facts *postureFacts) {
 		files = append(files, sensorGlob(root, pattern, &complete)...)
 	}
 	files = append(files, "/etc/apache2/apache2.conf")
+	// 宝塔 writes site files for every server it knows; only the installed one
+	// uses them.
+	if panel := panelRoot + "apache/conf/httpd.conf"; hostFileExists(root, panel) {
+		files = append(append(files, panel), sensorGlob(root, panelRoot+"panel/vhost/apache/*.conf", &complete)...)
+	}
 	for _, name := range files {
 		b, err := readHostFile(root, name, 512<<10)
 		if err != nil {
 			continue
 		}
-		apache := strings.HasPrefix(name, "/etc/apache2/") || strings.HasPrefix(name, "/etc/httpd/")
+		apache := strings.HasPrefix(name, "/etc/apache2/") || strings.HasPrefix(name, "/etc/httpd/") || strings.HasPrefix(name, panelRoot) && strings.Contains(name, "/apache/")
 		for n, raw := range strings.Split(string(b), "\n") {
 			line := strings.TrimSpace(raw)
 			if line == "" || strings.HasPrefix(line, "#") {
@@ -869,30 +861,17 @@ func probeWeb(ctx context.Context, t webTarget, hosts []string, query string) (f
 	return found, true
 }
 
-type exposureCopy struct {
-	severity, title, explain string
-	steps                    []string
-}
-
-const denyHidden = "来不及调整时，先让网站拒绝访问它。nginx：在这个站点的 server { } 里加一行 location ~ /\\.(git|svn|env|ht|DS_Store) { deny all; }，然后运行 sudo nginx -t && sudo systemctl reload nginx。Apache：在站点配置里加一行 RedirectMatch 404 /\\.(git|svn|env|DS_Store)，然后运行 sudo systemctl reload apache2。"
+type exposureCopy struct{ severity, title, explain string }
 
 var webExposureCopy = map[string]exposureCopy{
-	"git": {"high", "网站的 .git 目录可以被任何人下载", "网站目录里带着 Git 仓库。拿到 .git 就能还原出网站的全部源代码和修改历史，里面常常有数据库密码和接口密钥。扫描程序每天都在各个网站上找这个路径。",
-		[]string{"最稳妥的做法是不把 .git 放进网站目录：发布时只复制需要的文件。", denyHidden, "仓库里出现过的密码和密钥都当作已经泄露，逐个更换。", "点「重新检查」。"}},
-	"svn": {"high", "网站的 .svn 目录可以被任何人下载", "网站目录里带着 Subversion 的工作副本，从它能还原出网站的源代码，里面常常有数据库密码和接口密钥。",
-		[]string{"发布时不要把 .svn 目录带进网站目录（用 svn export 代替 svn checkout）。", denyHidden, "源代码里出现过的密码和密钥都当作已经泄露，逐个更换。", "点「重新检查」。"}},
-	"env": {"high", ".env 配置文件可以被任何人下载", ".env 里通常直接写着数据库密码、接口密钥和加密用的密钥。现在任何人在浏览器里输入这个地址就能看到它。",
-		[]string{"把 .env 移到网站对外目录的上一级（多数框架本来就要求这样放，对外目录应当是 public 一类的子目录）。", denyHidden, "文件里的密码和密钥都当作已经泄露，逐个更换。", "点「重新检查」。"}},
-	"htpasswd": {"high", ".htpasswd 密码文件可以被任何人下载", "这个文件保存着网站登录保护用的账号和密码摘要，拿到以后可以离线慢慢破解。",
-		[]string{"把 .htpasswd 移出网站目录（例如 /etc/apache2/ 或 /etc/nginx/ 下），并相应修改配置里的路径。", "更换文件里所有账号的密码。", "点「重新检查」。"}},
-	"backup": {"high", "网站目录里的备份文件可以被任何人下载", "备份压缩包里是整站源代码，数据库导出文件里是全部数据。它们的文件名（backup.zip、db.sql 这类）正是扫描程序挨个去试的。",
-		[]string{"把下面列出的文件移出网站目录，例如移到 /var/backups/ 并只允许 root 读取。", "以后的备份直接生成在网站目录之外。", "备份里的数据库密码、用户数据都当作已经泄露来处理：更换密码，按需要通知用户。", "点「重新检查」。"}},
-	"phpinfo": {"medium", "phpinfo 页面对所有人开放", "这个页面把 PHP 的完整配置、服务器上的路径和环境变量都显示出来，环境变量里有时就有密码。它是调试时留下的，线上不需要。",
-		[]string{"删除下面列出的文件。", "点「重新检查」。"}},
-	"dsstore": {"medium", ".DS_Store 文件可以被任何人下载", "这是 macOS 留下的文件，里面记着这个目录下所有文件的名字，等于把目录内容告诉了访问者。",
-		[]string{"删除网站目录里的 .DS_Store 文件。", denyHidden, "点「重新检查」。"}},
-	"listing": {"medium", "网站会把目录里的文件列表显示给访客", "访问一个没有首页的目录时，网站把里面所有文件的名字列了出来。上传的文件、临时放的备份、没打算公开的东西，访客点一下就能下载。",
-		[]string{"nginx：把配置里的 autoindex on 删掉或改成 off，然后运行 sudo nginx -t && sudo systemctl reload nginx。", "Apache：运行 sudo a2dismod -f autoindex && sudo systemctl restart apache2，整个关掉目录列表。", "点「重新检查」。确实要公开文件列表的目录（例如下载站），点「这是有意的」。"}},
+	"git":      {"high", "网站的 .git 目录可以被任何人下载", "网站目录里带着 Git 仓库。拿到 .git 就能还原出网站的全部源代码和修改历史，里面常常有数据库密码和接口密钥。扫描程序每天都在各个网站上找这个路径。"},
+	"svn":      {"high", "网站的 .svn 目录可以被任何人下载", "网站目录里带着 Subversion 的工作副本，从它能还原出网站的源代码，里面常常有数据库密码和接口密钥。"},
+	"env":      {"high", ".env 配置文件可以被任何人下载", ".env 里通常直接写着数据库密码、接口密钥和加密用的密钥。现在任何人在浏览器里输入这个地址就能看到它。"},
+	"htpasswd": {"high", ".htpasswd 密码文件可以被任何人下载", "这个文件保存着网站登录保护用的账号和密码摘要，拿到以后可以离线慢慢破解。"},
+	"backup":   {"high", "网站目录里的备份文件可以被任何人下载", "备份压缩包里是整站源代码，数据库导出文件里是全部数据。它们的文件名（backup.zip、db.sql 这类）正是扫描程序挨个去试的。"},
+	"phpinfo":  {"medium", "phpinfo 页面对所有人开放", "这个页面把 PHP 的完整配置、服务器上的路径和环境变量都显示出来，环境变量里有时就有密码。它是调试时留下的，线上不需要。"},
+	"dsstore":  {"medium", ".DS_Store 文件可以被任何人下载", "这是 macOS 留下的文件，里面记着这个目录下所有文件的名字，等于把目录内容告诉了访问者。"},
+	"listing":  {"medium", "网站会把目录里的文件列表显示给访客", "访问一个没有首页的目录时，网站把里面所有文件的名字列了出来。上传的文件、临时放的备份、没打算公开的东西，访客点一下就能下载。"},
 }
 
 func (a *Agent) webExposureLocked() PostureCheck {
@@ -925,20 +904,23 @@ func (a *Agent) webExposureLocked() PostureCheck {
 		g := groups[key]
 		copy, port := webExposureCopy[g.what], itoa(int(g.port))
 		check.Findings = append(check.Findings, PostureFinding{Key: "web_exposure:" + key, Check: check.ID, Severity: copy.severity, AssetID: g.asset, Port: g.port, Protocol: "tcp",
-			Title: copy.title + "（端口 " + port + "）", Evidence: "东皇钟从本机向 " + port + " 端口的网站请求了下面的地址，网站把内容交了出来", Items: g.items, Explain: copy.explain, Steps: copy.steps})
+			Title: copy.title + "（端口 " + port + "）", Evidence: "东皇钟从本机向 " + port + " 端口的网站请求了下面的地址，网站把内容交了出来", Items: g.items, Explain: copy.explain, Steps: webExposureSteps(g.what, a.webHomeLocked(g.asset))})
 	}
 	confirmed := false
 	for _, e := range facts.web {
 		confirmed = confirmed || e.what == "listing"
 	}
 	if len(facts.listings) > 0 && !confirmed {
-		copy := webExposureCopy["listing"]
+		home := webHome{kind: "apache", debian: a.debianLocked(), panel: strings.HasPrefix(facts.listings[0], "/www/")}
+		if strings.HasSuffix(facts.listings[0], "autoindex on") {
+			home.kind = "nginx"
+		}
 		explain := "按这个设置，访问一个没有首页的目录时，网站会把里面所有文件的名字列出来。"
 		if facts.probes && !facts.webAt.IsZero() {
 			explain += "东皇钟试了几个常见的目录名，没有看到列表；但别的目录仍然可能被列出来。"
 		}
 		check.Findings = append(check.Findings, PostureFinding{Key: "web_exposure:listing_config", Check: check.ID, Severity: "low", Title: "网站配置里开着目录列表", Evidence: "网站服务器的配置文件里有打开目录列表的设置",
-			Items: append([]string{}, facts.listings...), Explain: explain, Steps: copy.steps})
+			Items: append([]string{}, facts.listings...), Explain: explain, Steps: webExposureSteps("listing", home)})
 	}
 	switch {
 	case len(check.Findings) > 0:
@@ -1037,7 +1019,11 @@ func readShares(root string, facts *postureFacts) {
 		flush()
 	}
 	// FTP: anonymous login.
-	if b, err := sensorRead(root, "/etc/vsftpd.conf", 256<<10); err == nil {
+	for _, name := range []string{"/etc/vsftpd.conf", "/etc/vsftpd/vsftpd.conf"} {
+		b, err := sensorRead(root, name, 256<<10)
+		if err != nil {
+			continue
+		}
 		anonymous, upload := false, false
 		for _, raw := range strings.Split(string(b), "\n") {
 			switch key, value, ok := iniValue(stripComment(raw)); {
@@ -1050,7 +1036,8 @@ func readShares(root string, facts *postureFacts) {
 		}
 		if anonymous {
 			facts.shares = append(facts.shares, openShare{key: shareKey("ftp", "anonymous"), service: "ftp", port: 21, writable: upload,
-				title: "FTP 允许匿名登录", evidence: "/etc/vsftpd.conf 里写着 anonymous_enable=YES"})
+				title: "FTP 允许匿名登录", evidence: name + " 里写着 anonymous_enable=YES"})
+			break
 		}
 	}
 	// rsync daemon: a module without "auth users" serves anyone.
@@ -1093,12 +1080,10 @@ var shareCopy = map[string]struct {
 	"samba": {"连得上这台服务器的任何人不用账号密码就能打开这个共享。",
 		[]string{"在 /etc/samba/smb.conf 里这个共享的一节中，把 guest ok（或 public）改成 no，并用 valid users 写明允许的账号。", "运行下面的命令让新的设置生效。", "点「重新检查」。"}},
 	"ftp": {"任何人不用账号密码就能登录 FTP，下载匿名目录里的文件。",
-		[]string{"在 /etc/vsftpd.conf 里把 anonymous_enable 改成 NO。", "运行下面的命令让新的设置生效。", "点「重新检查」。确实要提供匿名下载的，点「这是有意的」。"}},
+		[]string{"在「依据」里写的配置文件中，把 anonymous_enable 改成 NO。", "运行下面的命令让新的设置生效。", "点「重新检查」。确实要提供匿名下载的，点「这是有意的」。"}},
 	"rsync": {"连得上这台服务器的任何人不用账号密码就能把这个模块里的文件同步走。",
 		[]string{"在 /etc/rsyncd.conf 里这个模块的一节中加上 auth users 和 secrets file，并用 hosts allow 写明允许的机器。", "运行下面的命令让新的设置生效。", "点「重新检查」。"}},
 }
-
-var shareReload = map[string]string{"nfs": "sudo exportfs -ra", "samba": "sudo systemctl restart smbd", "ftp": "sudo systemctl restart vsftpd", "rsync": "sudo systemctl restart rsync"}
 
 func (a *Agent) openSharesLocked() PostureCheck {
 	check := PostureCheck{ID: "open_share", State: "unknown", Title: "文件共享和管理接口不对所有人开放", Detail: "还没有采集到监听的服务", Findings: []PostureFinding{}}
@@ -1136,7 +1121,7 @@ func (a *Agent) openSharesLocked() PostureCheck {
 			continue
 		}
 		copy := shareCopy[share.service]
-		f := PostureFinding{Key: share.key, Check: check.ID, Severity: "medium", Port: share.port, Protocol: "tcp", Title: share.title, Evidence: share.evidence, Explain: copy.explain, Steps: copy.steps, Commands: []string{shareReload[share.service]}}
+		f := PostureFinding{Key: share.key, Check: check.ID, Severity: "medium", Port: share.port, Protocol: "tcp", Title: share.title, Evidence: share.evidence, Explain: copy.explain, Steps: copy.steps, Commands: []string{shareReloadCommand(share.service, a.debianLocked())}}
 		if share.writable {
 			f.Severity = "high"
 			f.Explain += "而且可以写入：对方能往里放文件，或者改掉、删掉已有的。"

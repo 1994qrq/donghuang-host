@@ -93,14 +93,17 @@ type postureFacts struct {
 	// sshd is "absent", "unreadable" or "read"; sshdComplete is false when a
 	// file that could decide a value was not readable; sshdDropIn says the main
 	// file includes /etc/ssh/sshd_config.d before setting anything itself.
-	sshd          string
-	sshdComplete  bool
-	sshdDropIn    bool
-	sshdValue     map[string]string
-	sshdSource    map[string]string
-	updates       string // "on", "off" or "" when undecided
-	reboot        string // "yes", "no" or "" when undecided
-	rebootPackage []string
+	sshd         string
+	sshdComplete bool
+	sshdDropIn   bool
+	sshdValue    map[string]string
+	sshdSource   map[string]string
+	updates      string // "on", "off" or "" when undecided
+	// updateTool is what installs updates by itself on an RPM system.
+	updateTool        string
+	updateToolMissing bool
+	reboot            string // "yes", "no" or "" when undecided
+	rebootPackage     []string
 
 	// The basics of posture_basics.go. shadow is "read", "unreadable" or
 	// "absent"; stores and web hold what local services answered, with the
@@ -111,6 +114,7 @@ type postureFacts struct {
 	listings       []string
 	webHosts       []string
 	stores         map[string]storeAuth
+	homes          map[storeProgram]storeHome
 	probes         bool
 	web            []webExposure
 	webAt          time.Time
@@ -121,19 +125,22 @@ type postureFacts struct {
 type dataStore struct {
 	name string
 	risk string
-	fix  string
+	// file is what the settings file is usually called, for a host where it was
+	// not found; set is the change that keeps the store to this machine.
+	file string
+	set  string
 }
 
 // Data stores are meant for the application next to them, not for the network.
 var dataStores = map[string]dataStore{
-	"redis":         {"Redis", "Redis 没有设置密码时，连上来的人可以直接读写全部数据，还能借它在服务器上写文件、拿到控制权。", "在 /etc/redis/redis.conf 里把 bind 一行改成 bind 127.0.0.1 -::1，保存后运行 sudo systemctl restart redis-server"},
-	"mysql":         {"MySQL", "连上来的人可以不停地试数据库账号的密码，试中了就能读走或删掉全部数据。", "在 /etc/mysql/mysql.conf.d/mysqld.cnf 里把 bind-address 改成 127.0.0.1，保存后运行 sudo systemctl restart mysql"},
-	"mariadb":       {"MariaDB", "连上来的人可以不停地试数据库账号的密码，试中了就能读走或删掉全部数据。", "在 /etc/mysql/mariadb.conf.d/50-server.cnf 里把 bind-address 改成 127.0.0.1，保存后运行 sudo systemctl restart mariadb"},
-	"postgresql":    {"PostgreSQL", "连上来的人可以不停地试数据库账号的密码，试中了就能读走或删掉全部数据。", "在 postgresql.conf 里把 listen_addresses 改成 'localhost'，保存后运行 sudo systemctl restart postgresql"},
-	"mongodb":       {"MongoDB", "MongoDB 没有开启认证时，连上来的人可以直接读走或删掉全部数据。", "在 /etc/mongod.conf 的 net 一节把 bindIp 改成 127.0.0.1，保存后运行 sudo systemctl restart mongod"},
-	"memcached":     {"Memcached", "Memcached 没有认证，连上来的人可以读走缓存里的数据，还能利用它向别人发起流量攻击。", "在 /etc/memcached.conf 里把 -l 一行改成 -l 127.0.0.1，保存后运行 sudo systemctl restart memcached"},
-	"etcd":          {"etcd", "etcd 里通常放着集群的配置和密钥，连上来的人可能直接读走。", "把 listen-client-urls 改成只包含 127.0.0.1 的地址，然后重启 etcd"},
-	"elasticsearch": {"Elasticsearch", "Elasticsearch 没有开启认证时，连上来的人可以直接读走或删掉全部索引。", "在 elasticsearch.yml 里把 network.host 改成 127.0.0.1，然后重启 Elasticsearch"},
+	"redis":         {"Redis", "Redis 没有设置密码时，连上来的人可以直接读写全部数据，还能借它在服务器上写文件、拿到控制权。", "redis.conf", "把 bind 一行改成 bind 127.0.0.1"},
+	"mysql":         {"MySQL", "连上来的人可以不停地试数据库账号的密码，试中了就能读走或删掉全部数据。", "MySQL 的配置文件（通常叫 my.cnf）", "找到 [mysqld] 一节，写上 bind-address = 127.0.0.1（已经有这一行就改它）"},
+	"mariadb":       {"MariaDB", "连上来的人可以不停地试数据库账号的密码，试中了就能读走或删掉全部数据。", "MariaDB 的配置文件（通常叫 my.cnf）", "找到 [mysqld] 一节，写上 bind-address = 127.0.0.1（已经有这一行就改它）"},
+	"postgresql":    {"PostgreSQL", "连上来的人可以不停地试数据库账号的密码，试中了就能读走或删掉全部数据。", "postgresql.conf", "把 listen_addresses 改成 'localhost'"},
+	"mongodb":       {"MongoDB", "MongoDB 没有开启认证时，连上来的人可以直接读走或删掉全部数据。", "mongod.conf", "把 net 一节的 bindIp 改成 127.0.0.1"},
+	"memcached":     {"Memcached", "Memcached 没有认证，连上来的人可以读走缓存里的数据，还能利用它向别人发起流量攻击。", "Memcached 的启动设置", "把 -l 后面的监听地址改成 127.0.0.1"},
+	"etcd":          {"etcd", "etcd 里通常放着集群的配置和密钥，连上来的人可能直接读走。", "etcd 的启动设置", "把 listen-client-urls 改成只包含 127.0.0.1 的地址"},
+	"elasticsearch": {"Elasticsearch", "Elasticsearch 没有开启认证时，连上来的人可以直接读走或删掉全部索引。", "elasticsearch.yml", "把 network.host 改成 127.0.0.1"},
 }
 
 var dataStoreBinaries = map[string]string{"redis-server": "redis", "redis-check-rdb": "redis", "redis-sentinel": "redis", "valkey-server": "redis", "mysqld": "mysql", "mariadbd": "mariadb", "postgres": "postgresql", "postmaster": "postgresql", "mongod": "mongodb", "memcached": "memcached", "etcd": "etcd"}
@@ -205,7 +212,7 @@ func (a *Agent) exposedStoresLocked(now time.Time) PostureCheck {
 			f.Explain = store.name + " 一般只需要这台服务器上的程序访问。现在它在所有网卡上等连接：只要云防火墙或安全组没有拦住，互联网上任何人都能连上来。" + store.risk
 			f.Steps = []string{
 				"确认是不是真的有别的机器需要连这个 " + store.name + "。大多数网站和它在同一台服务器上，不需要。",
-				"不需要：" + store.fix + "。",
+				"不需要：" + localOnlyText(kind, a.posture.homes[storeProgramOf(kind, asset)]) + "。",
 				"需要：在云防火墙或安全组里只放行那几台机器的地址，不要对 0.0.0.0/0 开放这个端口。",
 				"改完点「重新检查」。来不及改时，可以先用「临时只允许指定地址」挡一阵，最长一小时。",
 			}
@@ -374,6 +381,8 @@ func readPostureFacts(root string, now time.Time) postureFacts {
 		facts.updates = "off"
 	}
 
+	readRPMUpdates(root, &facts)
+
 	// /var/run is a link to /run; the marker is written by the package tools.
 	if _, err := sensorRead(root, "/run/reboot-required", 4096); err == nil {
 		facts.reboot = "yes"
@@ -474,14 +483,24 @@ func (a *Agent) sshPasswordLocked() PostureCheck {
 	return check
 }
 
+const (
+	updatesExplain = "系统软件的漏洞修复是随安全更新发下来的。不自动安装，就要靠你记得定期登录服务器手动升级；忘了，已经有补丁的漏洞就一直留着。"
+	rebootExplain  = "有些更新（多数是内核）装上以后，正在运行的还是旧版本，要重启一次才换成新的。重启前，这些更新修掉的漏洞实际上还在。"
+)
+
+var rebootSteps = []string{"挑一个访问少的时间。重启会让网站和服务中断一两分钟。", "运行下面的命令重启。东皇钟会随系统自动启动。", "重启后回到这里点「重新检查」。"}
+
 func (a *Agent) debianLocked() bool {
 	id := a.inventory.OS["ID"]
 	return id == "ubuntu" || id == "debian"
 }
 
 func (a *Agent) autoUpdatesLocked() PostureCheck {
-	check := PostureCheck{ID: "auto_updates", State: "unknown", Title: "安全更新自动安装", Detail: "目前只支持检查 Debian 和 Ubuntu", Findings: []PostureFinding{}}
+	check := PostureCheck{ID: "auto_updates", State: "unknown", Title: "安全更新自动安装", Detail: "没有找到这个系统的更新工具，无法判断", Findings: []PostureFinding{}}
 	if !a.debianLocked() {
+		if a.posture.updateTool != "" {
+			return a.rpmUpdatesLocked(check)
+		}
 		return check
 	}
 	installed := len(a.inventory.Packages) == 0
@@ -502,7 +521,7 @@ func (a *Agent) autoUpdatesLocked() PostureCheck {
 		return check
 	}
 	f := PostureFinding{Key: "auto_updates", Check: check.ID, Severity: "medium", Title: "安全更新没有自动安装", Evidence: evidence,
-		Explain:  "系统软件的漏洞修复是随安全更新发下来的。不自动安装，就要靠你记得定期登录服务器手动升级；忘了，已经有补丁的漏洞就一直留着。",
+		Explain:  updatesExplain,
 		Steps:    []string{"运行下面两条命令，装上并打开自动安全更新。弹出的对话框里选「是」。", "它只装安全更新，不会升级大版本。个别更新（例如内核）装完要重启才生效，体检会另外提醒。", "点「重新检查」。"},
 		Commands: []string{"sudo apt-get update && sudo apt-get install -y unattended-upgrades", "sudo dpkg-reconfigure -plow unattended-upgrades"},
 	}
@@ -512,8 +531,11 @@ func (a *Agent) autoUpdatesLocked() PostureCheck {
 }
 
 func (a *Agent) rebootLocked() PostureCheck {
-	check := PostureCheck{ID: "reboot_required", State: "unknown", Title: "装好的更新已经生效", Detail: "目前只支持检查 Debian 和 Ubuntu", Findings: []PostureFinding{}}
+	check := PostureCheck{ID: "reboot_required", State: "unknown", Title: "装好的更新已经生效", Detail: "没有找到这个系统的更新工具，无法判断", Findings: []PostureFinding{}}
 	if !a.debianLocked() {
+		if a.posture.updateTool != "" {
+			return a.rpmRebootLocked(check)
+		}
 		return check
 	}
 	switch a.posture.reboot {
@@ -530,8 +552,8 @@ func (a *Agent) rebootLocked() PostureCheck {
 		evidence += "，涉及 " + strings.Join(a.posture.rebootPackage, "、")
 	}
 	check.Findings = append(check.Findings, PostureFinding{Key: "reboot_required", Check: check.ID, Severity: "medium", Title: "有更新要重启服务器才生效", Evidence: evidence,
-		Explain:  "有些更新（多数是内核）装上以后，正在运行的还是旧版本，要重启一次才换成新的。重启前，这些更新修掉的漏洞实际上还在。",
-		Steps:    []string{"挑一个访问少的时间。重启会让网站和服务中断一两分钟。", "运行下面的命令重启。东皇钟会随系统自动启动。", "重启后回到这里点「重新检查」。"},
+		Explain:  rebootExplain,
+		Steps:    rebootSteps,
 		Commands: []string{"sudo reboot"},
 	})
 	check.State, check.Detail = "fail", "更新已安装，但还在运行旧版本"
@@ -646,10 +668,13 @@ func (a *Agent) collectPosture(ctx context.Context, now time.Time, force bool) {
 	defer a.postureMu.Unlock()
 	a.mu.Lock()
 	root, previous := a.sensorRoot, a.posture
-	stores, sites := a.storeTargetsLocked(), a.webTargetsLocked()
+	stores, sites, programs := a.storeTargetsLocked(), a.webTargetsLocked(), a.storeProgramsLocked()
 	probes := a.localProbes && !a.config.Sensors.NoLocalProbes && !a.status.Replay
 	a.mu.Unlock()
 	facts := readPostureFacts(root, now)
+	if root != "" {
+		facts.homes = readStoreHomes(root, programs)
+	}
 	if facts.probes = probes; probes {
 		probePosture(ctx, &facts, stores, sites, previous, force, now)
 	}
