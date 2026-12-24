@@ -21,12 +21,13 @@ Start with an event you can explain, such as the SSH session you just opened. Ma
 
 **Review the outcome.** An alert marked as previously blocked records an earlier action. Look under **Protection → Actions** for the current rule, expiry and counters. An active rule can have zero drops if there has been no new matching traffic.
 
-## Three situations worth a second look
+## Four situations worth a second look
 
 | Record | What it establishes | What to verify |
 | --- | --- | --- |
 | Same container name after deployment | The instance ID or start time changed | Check deployment approval, timing and action receipts. A matching name is insufficient for a permanent exception. |
 | A process refers to a different file after an update | Its executable differs from the current file on disk | Compare process start, package installation and file provenance. Plan any restart in a maintenance window with a second login route. |
+| A line above the vulnerability list says that a program was not checked | nginx or MySQL was built by a hosting panel, or the program runs in a container, so it is in no package list | Look up its version in the panel or image and compare it with the vendor's advisories. Absence from the list does not mean absence of vulnerabilities. |
 | A web script changed | A file operation was observed. A writer may have been captured. | Compare the directory, extension, writer and release window. A cache-like name does not establish trust. Leave unresolved items open. |
 
 ## Vulnerabilities and disk use

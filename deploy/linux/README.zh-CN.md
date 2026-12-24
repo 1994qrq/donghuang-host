@@ -17,7 +17,7 @@
 | 项目 | 预检与现场核对 |
 |---|---|
 | 系统 | Linux，systemd 为 PID 1，运行中的管理器版本至少 235；需可读 procfs、journal 以及执行 nftables 的主机权限 |
-| 发行版 | Ubuntu 22.04 起、Debian 12 起；安装器也识别部分现代 RPM 系。识别不等于完成本版本实机验证 |
+| 发行版 | Ubuntu 22.04 起、Debian 12 起；安装器也识别部分现代 RPM 系。识别不等于完成本版本实机验证。Alibaba Cloud Linux 3 自带 Python 3.6，请并行安装 `python3.11` |
 | 架构 | amd64、arm64 可构建。CPU、内核配置和权限会影响进程跟踪。Debian 12 默认拒绝内核跟踪点（`kernel.perf_event_paranoid=3`），此时改用内核进程事件连接器：脚本显示为它的解释器，瞬间结束的进程只计数。没有安装验收的组合请先在隔离机测试 |
 | 依赖 | Bash、Python 3.10+、systemd 工具、nftables、用户管理和常规系统工具。审计增强还依赖 auditctl、内核审计和 journal 审计接收 |
 | 不适用 | CentOS/RHEL 6、7，Alpine/OpenRC，未提供主机权限和 systemd 的容器。安装新的包管理器不能解决 init 版本问题 |
@@ -44,10 +44,10 @@ sudo donghuang status
 
 ## 离线核验正式包
 
-在可信的源码检出中运行以下命令。把从同一个正式版本取得的 `CHANNEL`、`CHANNEL.sig` 和 `donghuang-host-linux-amd64.tar.gz` 放在 `downloads/`，把 `v0.2.3` 替换为独立确认的期望版本。ARM64 请使用对应包和 `--arch arm64`。
+在可信的源码检出中运行以下命令。把从同一个正式版本取得的 `CHANNEL`、`CHANNEL.sig` 和 `donghuang-host-linux-amd64.tar.gz` 放在 `downloads/`，把 `v0.2.4` 替换为独立确认的期望版本。ARM64 请使用对应包和 `--arch arm64`。
 
 ```bash
-python3 -I -B scripts/verify_release.py downloads --version v0.2.3 --arch amd64
+python3 -I -B scripts/verify_release.py downloads --version v0.2.4 --arch amd64
 ```
 
 需要 Python 3.10+ 和可信的系统 OpenSSL。校验器使用本份源码 `deploy/linux/bootstrap.sh` 中的公钥。当前公钥 DER SPKI 的 SHA-256 是 `9d6b42d855aa64bcc61d49c34dbe206ecc425472ceb868b6ac7074c9cd373a95`。请通过独立渠道核实公钥指纹和版本。勿从待核对的安装包里取验签工具或信任密钥。
@@ -84,7 +84,9 @@ ssh -N -L 127.0.0.1:18083:127.0.0.1:18083 admin@server.example
 
 在 x86_64 和 arm64 上，助手按实际服务范围装载 IPv4 和 IPv6 `saddr_fam` 规则，双向回读完整后才撤下宽规则。拒绝或回读不符时尝试恢复 `broad_fallback`（可能包含 Unix socket），本次启动不重复试装。内核锁定时只读核对，覆盖不足报错。查看「设置 → 传感器实际采集状态」中的过滤模式和丢失计数。地址族匹配不能补齐按程序路径审计的范围缺口，root 服务启动的其他可执行文件未必受同一连接规则覆盖。
 
-新装默认沿用宿主机的 journal 审计接收状态。关闭、屏蔽或缺失的接收套接字不会因主服务启动被拉起。升级时，旧主服务已依赖且仍在工作的静态审计套接字保留启动依赖。其他由系统启用的接收由系统管理。主服务就绪不能证明审计已经接通，内核读回规则也不能：`doctor` 分别给出 `audit_active`（规则已加载）和 `audit_received`（记录已送达）。Debian 12 和 Ubuntu 22.04 默认接收审计记录，Ubuntu 24.04 默认不接收。
+新装默认沿用宿主机的 journal 审计接收状态。关闭、屏蔽或缺失的接收套接字不会因主服务启动被拉起。升级时，旧主服务已依赖且仍在工作的静态审计套接字保留启动依赖。其他由系统启用的接收由系统管理。主服务就绪不能证明审计已经接通，内核读回规则也不能：`doctor` 分别给出 `audit_active`（规则已加载）和 `audit_received`（记录已送达）。Debian 12 和 Ubuntu 22.04 默认接收审计记录，Ubuntu 24.04 和 Alibaba Cloud Linux 3 默认不接收。
+
+Linux 在进程启动时决定能不能记录它，而且只在审计已经打开之后才生效。打开审计之前就在运行的网站服务，规则再完整也记不到，要等它重新加载或重启。`enable-audit`、`doctor` 和传感器页面会列出这些程序。请在方便的时候重新加载，例如 `systemctl reload php-fpm`，宝塔主机可以在软件商店里重载，也可以重启服务器。东皇钟不会替你重启它们。
 
 主机执行审计可能把命令及参数写进 journal、audit 日志或系统转发目的地，不要传入明文秘密。装有 audit 工具的系统可在默认安装时加载东皇钟规则。需要打开接收时运行 `sudo donghuang enable-audit`；用解压的安装包安装时，也可以加 `sudo bash install.sh --enable-journal-audit`。两者都可能重启 journald，请先确认宿主机策略。恢复原状：`sudo systemctl disable --now systemd-journald-audit.socket`，再重启 `systemd-journald`。默认安装不替你改写 `journald.conf`。用 `journalctl --disk-usage` 核对占用。容量上限管理保留量，不能保证降低每日写入。审计、内核和 rsyslog 可能各保留副本。
 

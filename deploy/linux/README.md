@@ -17,7 +17,7 @@ Run `bash deploy/linux/bootstrap.sh --doctor` from the checkout, or `bash bootst
 | Requirement | What to verify on the target |
 | --- | --- |
 | System | Linux with systemd as PID 1, running manager version 235+, readable procfs and journal, and permission to manage nftables on the host |
-| Distribution | Ubuntu 22.04+, Debian 12+, and selected modern RPM distributions are recognized. Recognition is not a live acceptance result. |
+| Distribution | Ubuntu 22.04+, Debian 12+, and selected modern RPM distributions are recognized. Recognition is not a live acceptance result. Alibaba Cloud Linux 3 ships Python 3.6; install `python3.11` next to it. |
 | Architecture | Build targets `amd64` and `arm64`. CPU count, kernel features and permissions can affect process telemetry. Debian 12 refuses kernel tracepoints by default (`kernel.perf_event_paranoid=3`), so the agent follows the kernel process connector instead: scripts appear as their interpreter, and processes that end at once are only counted. Test unverified combinations in isolation. |
 | Tools | Bash, Python 3.10+, systemd tools, nftables, account management and standard system utilities. Optional audit coverage needs auditctl, kernel auditing and journal audit reception. |
 | Outside scope | CentOS/RHEL 6 or 7, Alpine/OpenRC and ordinary containers without host privileges and systemd. A different package manager will not fix an incompatible init system. |
@@ -45,7 +45,7 @@ sudo donghuang status
 Only use this procedure for a signed stable release. From a separately trusted source checkout, place the matching `CHANNEL`, `CHANNEL.sig` and `donghuang-host-linux-amd64.tar.gz` in `downloads/`. Replace the example version with the one independently expected. Use `--arch arm64` with its archive, or omit the flag to verify both.
 
 ```bash
-python3 -I -B scripts/verify_release.py downloads --version v0.2.3 --arch amd64
+python3 -I -B scripts/verify_release.py downloads --version v0.2.4 --arch amd64
 ```
 
 The verifier requires Python 3.10+ and trusted system OpenSSL. No root, network access, on-disk extraction or execution of the package is needed. It uses the public key embedded in this checkout's `deploy/linux/bootstrap.sh`. Verify its SHA-256 fingerprint (DER SPKI) through a separate trusted source:
@@ -69,8 +69,8 @@ ssh -N -L 127.0.0.1:18083:127.0.0.1:18083 admin@server.example
 Open `http://127.0.0.1:18083` locally. View the token only with `sudo donghuang key` in an interactive terminal on the server. Do not remember a session on an untrusted machine. Adjust the forwarding destination if the server port changes. For the temporary demo, use its own token file and port, not the installed service's credentials.
 
 1. Compare `sudo donghuang status` with the console version, sensor state, timestamps and process writes. A healthy service need not have every feed or site connected.
-2. Check site log mapping, listeners and directory auditing under **设置**. Do not assign a shared log to just one listener. Prefer server-generated `server_port` values. Manually review ambiguous or silent endpoints.
-3. Check **防护 → IP 白名单** and your second login route before enabling blocking. Model access, autonomous permissions and emergency stops are separate choices. Read [the security policy](../../SECURITY.md).
+2. Check site log mapping, listeners and directory auditing under **Settings**. Do not assign a shared log to just one listener. Prefer server-generated `server_port` values. Manually review ambiguous or silent endpoints.
+3. Check **Protection → IP allowlist** and your second login route before enabling blocking. Model access, autonomous permissions and emergency stops are separate choices. Read [the security policy](../../SECURITY.md).
 
 After installation, `sudo donghuang doctor` is a separate read-only check. Exit `0` means no item flagged by this check, `1` needs review, `2` core not ready or diagnostic incomplete. A host with no web or database service can return `1`. `sudo donghuang doctor --json` contains a fixed set of status fields and counters. Review it before sharing, even without raw logs.
 
@@ -86,9 +86,11 @@ Refresh the console, select the scope and enable it separately. To stop new auto
 
 ## Audit and log costs
 
-On x86_64 and arm64 the helper tries scoped IPv4 and IPv6 `saddr_fam` rules. Both must read back correctly before retiring broad coverage. Rejection triggers `broad_fallback` (including Unix sockets) without repeated trials this boot. Locked kernels are only checked. Incomplete coverage is an error. Check the mode and lost counts in **设置 → 传感器实际采集状态**. Executable-specific coverage is limited: children running different executables do not necessarily inherit a root service's connection coverage.
+On x86_64 and arm64 the helper tries scoped IPv4 and IPv6 `saddr_fam` rules. Both must read back correctly before retiring broad coverage. Rejection triggers `broad_fallback` (including Unix sockets) without repeated trials this boot. Locked kernels are only checked. Incomplete coverage is an error. Check the mode and lost counts in **Settings → Actual sensor coverage**. Executable-specific coverage is limited: children running different executables do not necessarily inherit a root service's connection coverage.
 
-A new installation respects the existing audit reception state. The host service does not start a disabled, masked or missing audit socket. Where a previous installation explicitly relied on an active static socket, the upgrade preserves that dependency. Other reception enabled by the OS stays under OS control. Core readiness is not proof of audit reception, and neither are rules read back from the kernel: `doctor` reports `audit_active` (rules loaded) and `audit_received` (records arriving) separately. Debian 12 and Ubuntu 22.04 receive audit records by default; Ubuntu 24.04 does not.
+A new installation respects the existing audit reception state. The host service does not start a disabled, masked or missing audit socket. Where a previous installation explicitly relied on an active static socket, the upgrade preserves that dependency. Other reception enabled by the OS stays under OS control. Core readiness is not proof of audit reception, and neither are rules read back from the kernel: `doctor` reports `audit_active` (rules loaded) and `audit_received` (records arriving) separately. Debian 12 and Ubuntu 22.04 receive audit records by default; Ubuntu 24.04 and Alibaba Cloud Linux 3 do not.
+
+Linux decides at process start whether a program can be recorded, and only once auditing has been switched on. A web server that was already running stays invisible until it is reloaded or restarted, however complete the rules are. `enable-audit`, `doctor` and the sensor page name such programs. Reload them at a time that suits you, for example `systemctl reload php-fpm`, or from the app store of a BT panel, or reboot. Donghuang does not restart them.
 
 Installation can load audit rules when audit tools are available. Command arguments may be recorded by the journal, audit logs or forwarding systems. Keep secrets out of command lines. To open the input later, run `sudo donghuang enable-audit`; from an extracted package, `sudo bash install.sh --enable-journal-audit` does the same during installation. Either may restart journald. Review host policy first. To undo it, run `sudo systemctl disable --now systemd-journald-audit.socket` and restart `systemd-journald`. The installer does not modify `journald.conf`. `journalctl --disk-usage` measures retained space. Limiting retention does not cap daily writes. Kernel, audit and rsyslog copies may coexist.
 
@@ -117,7 +119,7 @@ Inspect quarantined files, stopped services and pending work before uninstalling
 
 ## Snapshot capacity and rollback
 
-In **资产漏洞 → 漏洞快照容量** or `sudo donghuang doctor --json`, compare `logical_bytes` (expanded evidence), `stored_bytes` (file length), write budget and read limit. Snapshots with at least 4,096 findings use streaming gzip, atomically replacing `snapshot.json`. The API still exports plain v1 JSON. An unchanged automatic check can be newer than the saved evidence.
+In **Inventory → Vulnerability snapshot size** or `sudo donghuang doctor --json`, compare `logical_bytes` (expanded evidence), `stored_bytes` (file length), write budget and read limit. Snapshots with at least 4,096 findings use streaming gzip, atomically replacing `snapshot.json`. The API still exports plain v1 JSON. An unchanged automatic check can be newer than the saved evidence.
 
 Normal write budgets are 48 or 128 MiB depending on Go memory, with a separate staging space check and a limit of 50,000 records per category. Review at 90%. Exceeding a limit, failed validation or a write failure must preserve previous evidence. A retained snapshot larger than 128 MiB expanded cannot be given directly to an older reader. Budget for backups, atomic replacement and conversion using expanded size.
 

@@ -2,7 +2,7 @@
 
 # Console guide
 
-Use this map alongside the [local replay](../README.md#try-it-without-installing) or a [new installation](../deploy/linux/README.md#first-sign-in). Use the language button at sign-in or in the top bar. The console follows your browser language until you choose English or Simplified Chinese. Only the language preference is saved locally by this control. Raw logs, server messages and AI replies stay in their original language. The demo and an installed host use different ports, data and administrator tokens.
+Use this map alongside the [local replay](../README.md#try-it-without-installing) or a [new installation](../deploy/linux/README.md#first-sign-in). Use the language button at sign-in or in the top bar. The console follows your browser language until you choose English or Simplified Chinese. Only the language preference is saved locally by this control. Messages from the host follow the same language, and the model is asked to answer in it. Raw logs, raw JSON and earlier AI replies stay as they were written. The demo and an installed host use different ports, data and administrator tokens.
 
 | On screen | English | First check |
 | --- | --- | --- |
@@ -30,11 +30,11 @@ Use this map alongside the [local replay](../README.md#try-it-without-installing
 
 ## Read the example
 
-**有人在猜 SSH 密码** indicates repeated authentication failures. **多次输错后登录成功** indicates a subsequent success. They may describe the same sequence. The replay uses documentation-only addresses, so the inbox calls it **来自测试地址的模拟攻击**. A critical raw alert and zero decisions needed are consistent here.
+**SSH password guessing** indicates repeated authentication failures. **Successful login after repeated failures** indicates a subsequent success. They may describe the same sequence. The replay uses documentation-only addresses, so the inbox calls it **Simulated attack from test addresses**. A critical raw alert and zero decisions needed are consistent here.
 
 On a real host, check the operator, time zone, authentication method, forwarding and changes after sign-in. A shared address does not identify one person. A new script in a web directory needs its path, writer, fingerprint, deployment time and associated requests checked together.
 
-**观察模式** means observe and alert. **待处理** means awaiting review. **已封禁** describes a block; check whether it is current, inherited or expired. A missing event may reflect retention, mapping or sampling. **未核验** means unverified, not fixed.
+**Observe** means alerts only. The **Inbox** holds what awaits review. **Blocked** describes a block; check whether it is current, inherited or expired. A missing event may reflect retention, mapping or sampling. **Unverified** does not mean fixed.
 
 ## Read the numbers
 

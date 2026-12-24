@@ -2,6 +2,49 @@
 
 # Release verification
 
+## v0.2.4 · 24 December 2026
+
+[Source](https://github.com/1994qrq/donghuang-host/tree/v0.2.4) · [Signed packages](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.4) · [Verify offline](../deploy/linux/README.md#verify-a-signed-release-offline)
+
+**Upgrade if you run Alibaba Cloud Linux 3, a BT (Baota) panel, or PHP sites.** On such hosts earlier versions missed events and raised the same false alarms again and again. This release was checked step by step on a test host with the panel, nginx, MySQL and WordPress.
+
+| Problem in earlier versions | Now |
+| --- | --- |
+| On Alibaba Cloud Linux 3, one restart could be listed as thousands of tasks. Below 4 GB of memory the result exceeded the save limit and the vulnerability page stayed empty. | One line per package. On the test host, 2,155 fixed advisories among 949 packages were grouped into 342 packages and the page works. |
+| The index of Alibaba kernel advisories was close to the read limit. Beyond it, the running kernel could no longer be checked. | The limit is higher. |
+| Only the first new listening port was reported. Later ones were lost. | Each change has its own record. A program that cannot be read is not reported as replaced. |
+| WordPress and similar sites answer a wrong password with 200, so guessing went unseen. | Guessing is recognised by behaviour: ten or more sign-ins a minute from one source, all answered alike. If the source is then let in, that is a separate high alert. |
+| PHP and nginx processes older than the audit switch-on are never recorded by the kernel, yet they were shown as covered. | They are named, with the way to get them recorded. [Details](../deploy/linux/README.md#audit-and-log-costs) |
+| A script dropped during a plugin installation was one of thousands in a count. | Its path is listed first and it can be quarantined from there. |
+| A site that sent one mail was reported for starting a shell. A single name lookup counted as a danger. | Mail sent through the system mail program is only noted. Everyday connections are listed as routine. Unusual ports and the cloud credential address still raise an alert. |
+| One outdated package filled dozens of rows. Advisories for PHP 7.4 said that no fix existed. | The list shows one row per update and names the PHP branch that has the fix. |
+| nginx and MySQL built by the panel, and programs in containers, were not checked, and the page did not say so. | They are named above the list, with their paths. |
+| Posture advice named Debian paths. On panel hosts every site was said to have no log. | Advice names the files and restart command found on the host. Site configuration is read the way the server reads it, and a default site without a log is pointed out. |
+| A kernel upgrade only asked for a restart, and the old kernel stayed on the machine | The task says to restart; once the new kernel is running, old kernels that can be removed are listed with how to remove them. |
+| After a restart, upgrade or rollback the program reported its own posture requests as someone scanning the site, and backup files left by a rollback as new start-up files | Its own requests and backup files that systemd does not read raise no alert. |
+| Rolling back to an older version after a crash could leave it unable to start because of the newer record format | The records not yet written out are merged into the state file before going back. |
+| Installing again within a minute of a removal failed with "port in use" | It can be installed again as soon as no program listens on the port. |
+| The English console showed alerts, posture and receipts in Chinese. | Everything the host writes has an English reading. The model is asked to answer in the console's language. |
+
+On the same test host, a full scan went from about 7 minutes to two and a half.
+
+### Tested
+
+- Automated tests: the full Linux test set passed, including the race detector and 22 script tests. On Windows the unit tests give the same results as before the change.
+- Four test hosts were upgraded from v0.2.3 to this release: Alibaba Cloud Linux 3 with the BT panel, nginx, MySQL and WordPress; Ubuntu 22.04; Ubuntu 24.04; Debian 12. The vulnerability page, posture, alerts and the running state were checked after each upgrade.
+- On Alibaba Cloud Linux 3: a complete uninstall followed by a fresh install, and an install immediately after a removal. On Ubuntu: the program was killed, rolled back to v0.2.3 and upgraded again, to confirm that the rollback and the upgrade themselves raise no alert.
+- A full scan on Alibaba Cloud Linux 3 covered 949 system packages; 2,155 fixed advisories were grouped into 342 packages; 98 tasks remained; the panel's own nginx and mysqld were listed as not checked.
+- On the test host the WordPress sign-in guessing, a site sending mail and a site's outward connections were triggered and the alerts read.
+- Every page of the console was viewed in English.
+
+### Still open
+
+- nginx, MySQL and Redis built by the panel are named, but their versions are not checked.
+- The running kernel is not compared with advisories on Debian and Ubuntu.
+- Guessing slower than ten a minute, or spread over many addresses, is not reported. The panel's own sign-in log is not read.
+- The contents of rewritten files are not scanned.
+- This release has not yet completed a long observation period on a production host.
+
 ## v0.2.3 · 23 December 2026
 
 [Source](https://github.com/1994qrq/donghuang-host/tree/v0.2.3) · [Signed packages](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.3) · [Verify offline](../deploy/linux/README.md#verify-a-signed-release-offline)

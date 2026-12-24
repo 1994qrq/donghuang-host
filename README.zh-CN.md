@@ -1,4 +1,4 @@
-[English](README.md)　 **简体中文**　 ·　 [官网](https://safe.anyroute.top/)　 [安装](#一键安装--linux)　 [使用手册](https://safe.anyroute.top/guide/)　 [更新日志](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.3)
+[English](README.md)　 **简体中文**　 ·　 [官网](https://safe.anyroute.top/)　 [安装](#一键安装--linux)　 [使用手册](https://safe.anyroute.top/guide/)　 [更新日志](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.4)
 
 [![东皇钟 · 开源 Linux 主机安全管家](docs/brand/cover-zh.svg)](https://safe.anyroute.top/)
 
@@ -6,7 +6,7 @@
 
 新装默认**只观察**。基础检测和规则封禁都不需要模型。管理页只监听本机，支持中文和英文。
 
-**[试试 SSH 封禁阈值 →](https://safe.anyroute.top/#player)**　[下载签名包](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.3)　[先看系统要求](deploy/linux/README.zh-CN.md#安装前)
+**[试试 SSH 封禁阈值 →](https://safe.anyroute.top/#player)**　[下载签名包](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.4)　[先看系统要求](deploy/linux/README.zh-CN.md#安装前)
 
 ## 一键安装 · Linux
 

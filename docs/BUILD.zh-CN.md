@@ -21,8 +21,8 @@ python3 -B scripts/notices.py
 在干净 Git 工作树的根目录执行。以下命令使用本地版本标记，生成 `dist/` 下的两个压缩包，不会安装到本机，也不会签名。只需一个架构时选对应行。
 
 ```bash
-DONGHUANG_VERSION=v0.2.3-local.1 bash scripts/build-host-linux.sh amd64
-DONGHUANG_VERSION=v0.2.3-local.1 bash scripts/build-host-linux.sh arm64
+DONGHUANG_VERSION=v0.2.4-local.1 bash scripts/build-host-linux.sh amd64
+DONGHUANG_VERSION=v0.2.4-local.1 bash scripts/build-host-linux.sh arm64
 ```
 
 要复现正式包，先核对 [版本和适用范围](RELEASES.zh-CN.md)，检出发布标签对应的准确提交，使用相同工具链，并将 `DONGHUANG_VERSION` 指定为目标正式版。用源码构建出来的文件仍然是本地构建，应独立核对签名归档。

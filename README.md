@@ -1,4 +1,4 @@
-**English**　 [简体中文](README.zh-CN.md)　 ·　 [Website](https://safe.anyroute.top/en/)　 [Install](#install-on-linux)　 [Guide](https://safe.anyroute.top/en/guide/)　 [Release notes](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.3)
+**English**　 [简体中文](README.zh-CN.md)　 ·　 [Website](https://safe.anyroute.top/en/)　 [Install](#install-on-linux)　 [Guide](https://safe.anyroute.top/en/guide/)　 [Release notes](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.4)
 
 [![Donghuang · Open source security for Linux servers](docs/brand/cover-en.svg)](https://safe.anyroute.top/en/)
 
@@ -6,7 +6,7 @@
 
 A new installation **observes first**. Detection and rule-based blocking work without a model. The English and Chinese console listens on loopback by default.
 
-**[Try the SSH block threshold →](https://safe.anyroute.top/en/#player)**　[Signed packages](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.3)　[System requirements](deploy/linux/README.md#before-installing)
+**[Try the SSH block threshold →](https://safe.anyroute.top/en/#player)**　[Signed packages](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.4)　[System requirements](deploy/linux/README.md#before-installing)
 
 ## Install on Linux
 
