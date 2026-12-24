@@ -632,7 +632,7 @@ func finishContext(ctx context.Context, out *Snapshot, previous Snapshot, s inve
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	previous = canonicalRuntimeAliasHistory(previous, out.Findings, out.Sources)
+	previous = foldedHistory(canonicalRuntimeAliasHistory(previous, out.Findings, out.Sources), out.Findings)
 	if err := ctx.Err(); err != nil {
 		return err
 	}

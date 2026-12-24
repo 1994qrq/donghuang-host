@@ -368,7 +368,7 @@ func (f *Fetcher) OSVApplications(ctx context.Context, s inventory.Snapshot, pre
 						coverage[len(coverage)-1].Facts["advisory_details"] = "partial"
 					}
 					if old, ok := oldLookup[d.ID][id]; ok {
-						row.Severity, row.Summary = old.Severity, old.Summary
+						row.Aliases, row.Severity, row.Summary = old.Aliases, old.Severity, old.Summary
 						row.References = append([]Reference{}, old.References...)
 					}
 					row.ReasonCode, row.Reason = "app_advisory_unverified", "查询命中或历史问题尚缺完整公告范围证据"
@@ -438,7 +438,7 @@ func (f *Fetcher) OSVApplications(ctx context.Context, s inventory.Snapshot, pre
 	if s.AppCollection == nil || s.AppCollection.State != "complete" {
 		warnings = append(warnings, "应用环境仅覆盖已观测进程路径且存在采集缺口；没有结果不等于没有漏洞")
 	}
-	return findings, sources, coverage, len(subjects), warnings
+	return foldAdvisories(findings), sources, coverage, len(subjects), warnings
 }
 
 func appRuntimeObservations(sub appSubject, s inventory.Snapshot) []RuntimeObservation {
