@@ -489,7 +489,7 @@ func (a *Agent) buildCurrentGroup(ctx context.Context) (*groupReadView, error) {
 			if !ok || bind.Protocol != "tcp" || bind.BindScope == "loopback" || bind.Namespace != "host" || bind.Scan == "" || bind.Scan != bind.Inventory || len(view.positive[id]) >= 8 {
 				continue
 			}
-			view.positive[id] = append(view.positive[id], correlationRisk{RiskEvidence{FindingID: f.ID, CVE: f.Vulnerability, Component: f.Component, Status: f.Status, Installed: f.Installed, Reason: f.Reason, At: view.completed, Relationship: "same_directly_running_asset"}, f.KEV})
+			view.positive[id] = append(view.positive[id], correlationRisk{RiskEvidence{FindingID: f.ID, CVE: vuln.PublicID(f), Component: f.Component, Status: f.Status, Installed: f.Installed, Reason: f.Reason, At: view.completed, Relationship: "same_directly_running_asset"}, f.KEV})
 		}
 	}
 	// Export deltas while the old immutable slot still exists. The queue owns

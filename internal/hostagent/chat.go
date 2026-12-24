@@ -468,7 +468,7 @@ func (a *Agent) subjectRefsLocked(s ChatSubject) (ChatRef, []ChatRef, error) {
 		if !ok {
 			return subject, nil, errChatSubject
 		}
-		subject.Label = f.Vulnerability + " · " + f.Component
+		subject.Label = vuln.PublicID(f) + " · " + f.Component
 		add("vulnerability", f.ID, subject.Label)
 		runtimeSubject = f.RuntimeSubjectKey
 		assetIDs = append(assetIDs, f.AssetIDs...)
@@ -516,13 +516,13 @@ func (a *Agent) subjectRefsLocked(s ChatSubject) (ChatRef, []ChatRef, error) {
 			continue
 		}
 		if hostFindings > 0 && vuln.NeedsAction(f) {
-			add("vulnerability", f.ID, f.Vulnerability+" · "+f.Component)
+			add("vulnerability", f.ID, vuln.PublicID(f)+" · "+f.Component)
 			linked++
 			continue
 		}
 		for _, id := range f.AssetIDs {
 			if stringIn(assetIDs, id) && !seen["vulnerability:"+f.ID] {
-				add("vulnerability", f.ID, f.Vulnerability+" · "+f.Component)
+				add("vulnerability", f.ID, vuln.PublicID(f)+" · "+f.Component)
 				linked++
 				break
 			}
@@ -729,7 +729,7 @@ func (a *Agent) chatContextLocked(c Conversation, z *aliaser, now time.Time) map
 				}
 				break
 			}
-			item["id"] = f.Vulnerability
+			item["id"] = vuln.PublicID(f)
 			item["component"] = f.Component
 			item["installed_version"] = f.Installed
 			item["fixed_version"] = f.Fixed

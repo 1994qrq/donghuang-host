@@ -22,11 +22,13 @@ import {
 } from "@phosphor-icons/react";
 import { useResource } from "./api";
 import { AnalyzeButton } from "./chat";
+import { advisoryName } from "./advisory-name";
 import { nextAction } from "./next-action";
 import { RuntimeEvidence } from "./runtimes";
 import { SettledPackages, SettledSearchNotice, type SettledMatch, type SettledSummary } from "./settled-packages";
 import type { WorkCounts } from "./types";
 import type { RuntimeComponent } from "./runtimes";
+import { SoftwareList } from "./vulnerability-software";
 import { VulnerabilityWork } from "./vulnerability-work";
 import type { WorkReview } from "./vulnerability-work";
 import type { Props } from "./incidents";
@@ -590,6 +592,11 @@ export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
     const requested = params.get("status") || "";
     return Object.hasOwn(statuses, requested) ? requested : params.has("runtime") || params.get("kev") === "true" ? "" : "pending";
   };
+  // A link that names a filter wants the records; everything else starts with
+  // what to update.
+  const routeView = (params: URLSearchParams) => ["q", "status", "work", "kev", "runtime", "software"].some((name) => params.has(name)) ? "findings" : "software";
+  const [view, setView] = useState(() => routeView(routeParams()));
+  const [software, setSoftware] = useState(() => routeParams().get("software") || "");
   const [q, setQ] = useState(() => routeParams().get("q") || "");
   const [query, setQuery] = useState(() => routeParams().get("q") || "");
   const [runtimeID, setRuntimeID] = useState(() => routeParams().get("runtime") || "");
@@ -615,7 +622,9 @@ export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const filterKnown = (next: string, only: boolean) => {
+  const filterKnown = (next: string, only: boolean, subject = "") => {
+    setView("findings");
+    setSoftware(subject);
     setStatus(next);
     setKevOnly(only);
     setReason("");
@@ -626,6 +635,7 @@ export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
     setQuery("");
     const params = new URLSearchParams();
     if (runtimeID) params.set("runtime", runtimeID);
+    if (subject) params.set("software", subject);
     if (only) params.set("kev", "true");
     const { status: verdict, work } = listFilter(next);
     if (work) params.set("work", work);
@@ -633,7 +643,7 @@ export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
     history.replaceState(null, "", `#vulnerabilities${params.size ? "?"+params.toString() : ""}`);
   };
   useEffect(() => {
-    const change = () => { const p = routeParams(); setQ(p.get("q") || ""); setQuery(p.get("q") || ""); setRuntimeID(p.get("runtime") || ""); setSelected(p.get("id") || ""); setStatus(routeStatus(p)); setKevOnly(p.get("kev") === "true"); setSeverity(""); setPath(""); setReason(""); setPage(1); };
+    const change = () => { const p = routeParams(); setView(routeView(p)); setSoftware(p.get("software") || ""); setQ(p.get("q") || ""); setQuery(p.get("q") || ""); setRuntimeID(p.get("runtime") || ""); setSelected(p.get("id") || ""); setStatus(routeStatus(p)); setKevOnly(p.get("kev") === "true"); setSeverity(""); setPath(""); setReason(""); setPage(1); };
     addEventListener("hashchange", change);
     return () => removeEventListener("hashchange", change);
   }, []);
@@ -646,7 +656,7 @@ export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
   }, [q]);
   const result = useResource<Response>(
     api,
-    `/api/v1/vulnerabilities?${new URLSearchParams({ view:"list", q: query, kev:String(kevOnly), ...listFilter(status), reason, path, severity, runtime_id: runtimeID, page: String(page) })}`,
+    `/api/v1/vulnerabilities?${new URLSearchParams({ view:"list", q: query, kev:String(kevOnly), ...listFilter(status), reason, path, severity, runtime_id: runtimeID, software, page: String(page) })}`,
     revision,
   );
   const list = result.data;
@@ -654,6 +664,14 @@ export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
   const metadata = useResource<Pick<Response,"evidence_version"|"kernel"|"coverage"|"sources"|"warnings">>(api, showEvidence && version ? `/api/v1/vulnerabilities/metadata?version=${encodeURIComponent(version)}` : "", 0);
   const matched = showEvidence && !metadata.error && metadata.data && version && metadata.data.evidence_version === version ? metadata.data : undefined;
   const data = list && matched ? {...list, ...matched} : list;
+  const first = data?.items[0];
+  const softwareName = !software || !first ? "" : first.app_installation_path ? first.app_installation_path.split("/node_modules")[0] : first.component;
+  const showSoftware = () => {
+    setView("software");
+    setSoftware("");
+    setRuntimeID("");
+    history.replaceState(null, "", "#vulnerabilities");
+  };
   const coverageGroups = data?.coverage?.reduce((groups, item) => {
     const key = `${item.component}\u0000${item.state}\u0000${item.detail}`;
     const existing = groups.get(key);
@@ -820,23 +838,20 @@ export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
           </button>
         }
       >
-        {data?.record_counts && <p className="help">{tr("本轮涉及 ", "This scan includes ")}{data.record_counts.cves}{tr(" 个 CVE、", " CVEs, ")}{data.record_counts.security_advisories}{tr(" 份未列 CVE 的安全公告及 ", " security advisories without CVEs and ")}{data.record_counts.other_advisories}{tr(" 份其他公告，共 ", " other advisories, across ")}{data.record_counts.risk_objects}{tr(" 个核验对象。多个对象可能关联同一 CVE。", " targets. Multiple targets may share one CVE.")}</p>}
-        {!!data?.record_counts?.unchecked_components&&<p className="help">{tr("另有 ", "Plus ")}{data.record_counts.unchecked_components}{tr(" 个组件覆盖缺口，", " component coverage gaps, ")}{data.record_counts.unassessed_component_advisory_pairs||0}{tr(" 条组件与公告的适用性尚未判定。包含重复 CVE，不能与漏洞数量相加。", " applicability checks pending. Counts may overlap. Do not add to vulnerability totals.")}</p>}
-        {!!data?.counts.needs_revalidation&&<p className="help">{data.counts.needs_revalidation}{tr(" 个对象含上次受影响或疑似受影响、尚未重新确认的记录，继续列入待处置；与待核验计数可能重叠。", " targets still pending due to previous confirmed or potential risk. May overlap with pending checks.")}</p>}
-        <div className="toolbar">
-          {!!data?.general_coverage_counts?.total ? <span className="help">{tr("通用检查 ", "General checks: ")}{data.general_coverage_counts.total}{tr(" 项 · 已核对 ", " · Checked ")}{data.general_coverage_counts.checked || 0}{tr(" · 待核验 ", " · Unverified ")}{data.general_coverage_counts.unchecked || 0}{tr(" · 有缺口 ", " · Gaps ")}{data.general_coverage_counts.checked_with_gaps || 0}{tr(" · 部分完成 ", " · Partial ")}{data.general_coverage_counts.partial || 0}</span> : !!data?.general_unchecked && <Pill level="medium">{data.general_unchecked}{tr(" 条通用覆盖记录未核对完成", " general checks incomplete")}</Pill>}
-          {!!data?.kernel_assessment_counts?.affected && <Pill level="high">{tr("运行内核：", "Running kernel: ")}{data.kernel_assessment_counts.affected}{tr(" 条受影响记录", " affected records")}</Pill>}
-          {!!data?.kernel_assessment_counts?.default_affected && <Pill level="high">{tr("默认启动项：", "Default boot: ")}{data.kernel_assessment_counts.default_affected}{tr(" 条版本风险", " version risks")}</Pill>}
-          {!!data?.kernel_assessment_counts?.unassessed && <Pill level="medium">{data.kernel_assessment_counts.unassessed}{tr(" 条内核公告尚未判定", " kernel advisories unverified")}</Pill>}
-          <button className="link-btn" onClick={() => { const panel = document.getElementById("scan-evidence") as HTMLDetailsElement | null; if (panel) { panel.open = true; panel.scrollIntoView({block:"start"}); } }}>{tr("查看本轮覆盖与情报来源", "View coverage and feeds")}</button>
-        </div>
         {data?.kernel_gap && <p className="help" role="status">{tr("运行内核未核对：正在运行的内核没有与安全公告比对，这份清单不包含内核漏洞。请按发行版公告更新内核并重启。", "Running kernel not checked against advisories. Kernel vulnerabilities are missing from this list. Follow distribution advisories, update the kernel and reboot.")}</p>}
-        <SettledPackages api={api} revision={revision} summary={data?.settled_packages} />
-        {!!data?.target_coverage_counts?.total ? (
-          <TargetCoverage api={api} version={version} revision={revision} counts={data.target_coverage_counts} reasons={data.target_review_counts} />
-        ) : data?.target_coverage_counts ? <p className="help">{tr("本轮暂无可逐项核对的目标记录，请查看通用检查和情报来源。", "No individual target records yet. Check general coverage and sources.")}</p> : !!data?.coverage_counts?.total && <p className="help">{tr("共 ", "Total ")}{data.coverage_counts.total}{tr(" 条覆盖记录，包含通用检查。当前服务没有单独提供目标数量，请核对服务版本。", " coverage records including general checks. Service does not report a separate target count. Check version.")}</p>}
-
+        <div className="toolbar">
+          <div className="segmented" role="group" aria-label={tr("清单的排列方式", "List arrangement")}>
+            <button className={view === "software" ? "active" : ""} aria-pressed={view === "software"} onClick={showSoftware}>{tr("按软件看", "By software")}</button>
+            <button className={view === "findings" ? "active" : ""} aria-pressed={view === "findings"} onClick={() => filterKnown("pending", false)}>{tr("按漏洞看", "By vulnerability")}</button>
+          </div>
+          <span className="help">{view === "software" ? tr("一行是一次更新能解决的全部漏洞。", "Each row is everything one update settles.") : tr("一行是一条漏洞，可按状态、原因和级别筛选。", "Each row is one vulnerability. Filter by status, reason and severity.")}</span>
+        </div>
+        {view === "software" ? (
+          <SoftwareList api={api} revision={revision} complete={data?.state === "ready"} onOpen={(key) => filterKnown("pending", false, key)} />
+        ) : (
+          <>
         {runtimeID && <div className="evidence-summary"><strong>{tr("当前列表限定为所选运行组件", "Filtered to selected runtime component")}</strong><p>{tr("完整实例与版本证据可在漏洞详情中查看。", "See vulnerability details for full instance and version evidence.")}</p><button className="btn subtle" onClick={() => { setRuntimeID(""); setPage(1); const p = routeParams(); p.delete("runtime"); history.replaceState(null, "", `#vulnerabilities${p.size ? "?" + p.toString() : ""}`); }}>{tr("取消组件筛选", "Clear component")}</button></div>}
+        {software && <div className="evidence-summary"><strong>{softwareName ? tr("只看 {0} 的漏洞", "Only findings of {0}", softwareName) : tr("只看所选软件的漏洞", "Only findings of the selected software")}</strong><button className="btn subtle" onClick={() => filterKnown("pending", false)}>{tr("查看全部漏洞", "Show all findings")}</button></div>}
         <div className="toolbar" aria-label={tr("在野利用筛选", "KEV filter")}>
           {(kevOnly || !!data?.counts.kev) && (["repair", "suspected", "awaiting", "undetermined"] as const).map((work) => (
             <button key={work} className="btn subtle" aria-pressed={kevOnly && status === `work:${work}`} onClick={() => filterKnown(`work:${work}`, true)}>KEV · {workLabels[work]}</button>
@@ -959,7 +974,8 @@ export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
                           <div className="vuln-id">
                             <span className="priority-score">{f.priority}</span>
                             <div>
-                              <strong>{f.vulnerability}</strong>
+                              <strong>{advisoryName(f)}</strong>
+                              {advisoryName(f) !== f.vulnerability && <small>{f.vulnerability}</small>}
                               <small>
                                 {f.kev ? tr("KEV · 已有在野利用", "KEV · Exploited in the wild") : paths[f.path]}
                               </small>
@@ -1133,6 +1149,25 @@ export function VulnerabilitiesPage({ api, revision, refresh }: Props) {
           />
         )}
         <Pager page={page} total={data?.total || 0} onPage={setPage} />
+          </>
+        )}
+        <section className="vuln-notes" aria-label={tr("本轮核对范围", "What this scan covered")}>
+          <h3>{tr("本轮核对范围", "What this scan covered")}</h3>
+        {data?.record_counts && <p className="help">{tr("本轮涉及 ", "This scan includes ")}{data.record_counts.cves}{tr(" 个 CVE、", " CVEs, ")}{data.record_counts.security_advisories}{tr(" 份未列 CVE 的安全公告及 ", " security advisories without CVEs and ")}{data.record_counts.other_advisories}{tr(" 份其他公告，共 ", " other advisories, across ")}{data.record_counts.risk_objects}{tr(" 个核验对象。多个对象可能关联同一 CVE。", " targets. Multiple targets may share one CVE.")}</p>}
+        {!!data?.record_counts?.unchecked_components&&<p className="help">{tr("另有 ", "Plus ")}{data.record_counts.unchecked_components}{tr(" 个组件覆盖缺口，", " component coverage gaps, ")}{data.record_counts.unassessed_component_advisory_pairs||0}{tr(" 条组件与公告的适用性尚未判定。包含重复 CVE，不能与漏洞数量相加。", " applicability checks pending. Counts may overlap. Do not add to vulnerability totals.")}</p>}
+        {!!data?.counts.needs_revalidation&&<p className="help">{data.counts.needs_revalidation}{tr(" 个对象含上次受影响或疑似受影响、尚未重新确认的记录，继续列入待处置；与待核验计数可能重叠。", " targets still pending due to previous confirmed or potential risk. May overlap with pending checks.")}</p>}
+        <div className="toolbar">
+          {!!data?.general_coverage_counts?.total ? <span className="help">{tr("通用检查 ", "General checks: ")}{data.general_coverage_counts.total}{tr(" 项 · 已核对 ", " · Checked ")}{data.general_coverage_counts.checked || 0}{tr(" · 待核验 ", " · Unverified ")}{data.general_coverage_counts.unchecked || 0}{tr(" · 有缺口 ", " · Gaps ")}{data.general_coverage_counts.checked_with_gaps || 0}{tr(" · 部分完成 ", " · Partial ")}{data.general_coverage_counts.partial || 0}</span> : !!data?.general_unchecked && <Pill level="medium">{data.general_unchecked}{tr(" 条通用覆盖记录未核对完成", " general checks incomplete")}</Pill>}
+          {!!data?.kernel_assessment_counts?.affected && <Pill level="high">{tr("运行内核：", "Running kernel: ")}{data.kernel_assessment_counts.affected}{tr(" 条受影响记录", " affected records")}</Pill>}
+          {!!data?.kernel_assessment_counts?.default_affected && <Pill level="high">{tr("默认启动项：", "Default boot: ")}{data.kernel_assessment_counts.default_affected}{tr(" 条版本风险", " version risks")}</Pill>}
+          {!!data?.kernel_assessment_counts?.unassessed && <Pill level="medium">{data.kernel_assessment_counts.unassessed}{tr(" 条内核公告尚未判定", " kernel advisories unverified")}</Pill>}
+          <button className="link-btn" onClick={() => { const panel = document.getElementById("scan-evidence") as HTMLDetailsElement | null; if (panel) { panel.open = true; panel.scrollIntoView({block:"start"}); } }}>{tr("查看本轮覆盖与情报来源", "View coverage and feeds")}</button>
+        </div>
+        <SettledPackages api={api} revision={revision} summary={data?.settled_packages} />
+        {!!data?.target_coverage_counts?.total ? (
+          <TargetCoverage api={api} version={version} revision={revision} counts={data.target_coverage_counts} reasons={data.target_review_counts} />
+        ) : data?.target_coverage_counts ? <p className="help">{tr("本轮暂无可逐项核对的目标记录，请查看通用检查和情报来源。", "No individual target records yet. Check general coverage and sources.")}</p> : !!data?.coverage_counts?.total && <p className="help">{tr("共 ", "Total ")}{data.coverage_counts.total}{tr(" 条覆盖记录，包含通用检查。当前服务没有单独提供目标数量，请核对服务版本。", " coverage records including general checks. Service does not report a separate target count. Check version.")}</p>}
+        </section>
       </Panel>
       <details id="scan-evidence" className="vuln-sources" onToggle={event => setShowEvidence(event.currentTarget.open)}>
         <summary>
@@ -1282,7 +1317,7 @@ export function VulnerabilityDrawer({
           <>
             <div className="detail-title">
               <Pill level={f.status==="removed"?"info":f.severity}>{judgement(f, data?.work_class)}</Pill>
-              <h2>{f.vulnerability}</h2>
+              <h2>{advisoryName(f)}</h2>
               {f.record_kind==="advisory"&&<p>{tr("这是一份未列出 CVE 的发行版安全公告，单独计数。", "Distribution advisory without a CVE. Counted separately.")}</p>}
               <p>{f.summary}</p>
               {!!f.runtime_members?.length && <p className="help">{tr("这是按漏洞汇总的安装视图。单独修复时，请先进入下方对应安装的判断与处置。", "Grouped installation view. Select an installation below to review and act individually.")}</p>}

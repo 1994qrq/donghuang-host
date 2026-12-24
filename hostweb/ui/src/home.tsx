@@ -284,12 +284,14 @@ export function Home({
         why: tr("这些服务没有把登录失败写进能被读取的文件；这不代表它们没有被人试密码", "These services do not write failures to readable files. Password attempts may still occur."),
       });
     }
-    for (const [i, file] of (serviceLogs?.files || []).entries()) {
-      if (!file.note) continue;
+    // A service may write several logs. One that carries records answers for it.
+    const quiet = new Map((serviceLogs?.files || []).map((file) => [file.service, file] as const));
+    for (const file of serviceLogs?.files || []) if (!file.note) quiet.delete(file.service);
+    for (const file of quiet.values()) {
       out.push({
-        key: `svc-note-${i}-${file.path}`,
+        key: `svc-note-${file.service}`,
         what: tr("{0}那边，看不到谁在登录失败", "{0} login failures unavailable", labelOf(file.service)),
-        why: file.note,
+        why: file.note || "",
         go: "settings/sensors",
         action: tr("去设置里看", "View settings"),
       });

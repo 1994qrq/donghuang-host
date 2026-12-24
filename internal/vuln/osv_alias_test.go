@@ -121,3 +121,15 @@ func TestFoldedAdvisoryDoesNotReturnFromHistory(t *testing.T) {
 		t.Fatalf("%+v", second.Findings)
 	}
 }
+
+func TestOwnersSeeTheCVENumber(t *testing.T) {
+	for want, f := range map[string]Finding{
+		"CVE-2026-1111":       {Vulnerability: "GHSA-aaaa-bbbb-cccc", Aliases: []string{"PYSEC-2026-1", "CVE-2026-1111"}},
+		"CVE-2026-2222":       {Vulnerability: "CVE-2026-2222", Aliases: []string{"CVE-2026-1111"}},
+		"GHSA-dddd-eeee-ffff": {Vulnerability: "GHSA-dddd-eeee-ffff", Aliases: []string{"PYSEC-2026-2"}},
+	} {
+		if got := PublicID(f); got != want {
+			t.Errorf("%s shown as %s", want, got)
+		}
+	}
+}

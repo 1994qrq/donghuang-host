@@ -399,3 +399,37 @@ tr.is-open .vuln-more-btn svg {
 .remediation > .help { padding: 10px 24px 0; }
 .remediation > .target-coverage { padding-inline: 24px; }
 .remediation > .evidence-summary { margin: 12px 24px; }
+.remediation > .toolbar .help { margin: 0; }
+/* What the scan covered belongs to the list, but the list comes first. */
+.vuln-notes {
+  margin-top: 18px;
+  padding: 16px 24px 4px;
+  border-top: 1px solid var(--border);
+}
+.vuln-notes h3 {
+  margin: 0 0 4px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.vuln-notes > .help { padding-top: 8px; }
+.vuln-notes > .toolbar { padding-inline: 0; }
+.software-command {
+  display: block;
+  max-width: 38ch;
+  margin-top: 6px;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+.software-table .vuln-judge + small { margin-top: 6px; }
+.software-packages {
+  width: 100%;
+  border-top: 1px solid var(--border);
+}
+.software-packages th,
+.software-packages td {
+  padding: 9px 18px;
+  font-size: var(--text-sm);
+}
+.vuln-more .help { padding: 8px 18px 12px; }

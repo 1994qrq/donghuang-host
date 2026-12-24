@@ -485,7 +485,8 @@ func (a *Agent) vulnerabilityList(r *http.Request) (map[string]any, error) {
 	var kernelCounts map[string]int
 	var projection *Agent
 	var readMode *vulnerabilityReadMode
-	if q.Get("runtime_id") == "" {
+	software := q.Get("software")
+	if q.Get("runtime_id") == "" && software == "" {
 		filter := storage.ProjectionFilter{Status: q.Get("status"), Work: work, Reason: q.Get("reason"), Severity: q.Get("severity"), Path: q.Get("path"), Search: q.Get("q"), KEV: q.Get("kev") == "true"}
 		projection, readMode = a.withColdVulnerability(r.Context(), func(ctx context.Context, p *Agent, c *coldVulnerabilityReader) (string, error) {
 			if p.workReviewError != "" {
@@ -579,7 +580,7 @@ func (a *Agent) vulnerabilityList(r *http.Request) (map[string]any, error) {
 			if runtimeID := q.Get("runtime_id"); runtimeID != "" && !stringIn(f.RuntimeComponentIDs, runtimeID) {
 				continue
 			}
-			if q.Get("kev") == "true" && !f.KEV {
+			if q.Get("kev") == "true" && !f.KEV || software != "" && !stringIn(vuln.SoftwareKeys(f), software) {
 				continue
 			}
 			if search != "" {
@@ -699,6 +700,14 @@ func (a *Agent) serveVulnerabilities(w http.ResponseWriter, r *http.Request, pat
 			}
 			general, _ := coverageOverview(s.Coverage)
 			writeAPI(w, map[string]any{"evidence_version": version, "coverage": general, "sources": s.Sources, "warnings": s.Warnings, "kernel": s.Kernel})
+			return
+		case "vulnerabilities/software":
+			v, err := a.vulnerabilitySoftware(r)
+			if err != nil {
+				apiError(w, err)
+			} else {
+				writeAPI(w, v)
+			}
 			return
 		case "vulnerabilities/settled":
 			v, err := a.settledPackages(r)

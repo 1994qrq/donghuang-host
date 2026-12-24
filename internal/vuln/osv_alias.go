@@ -208,3 +208,17 @@ func foldedHistory(previous Snapshot, current []Finding) Snapshot {
 	}
 	return previous
 }
+
+// PublicID is the number to show an owner: the CVE when the record has one.
+// The database's own number stays the key of the record.
+func PublicID(f Finding) string {
+	if strings.HasPrefix(f.Vulnerability, "CVE-") {
+		return f.Vulnerability
+	}
+	for _, alias := range f.Aliases {
+		if strings.HasPrefix(alias, "CVE-") {
+			return alias
+		}
+	}
+	return f.Vulnerability
+}
