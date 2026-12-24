@@ -1,4 +1,5 @@
 import { tr, labelsForUI } from "./language";
+import { recordText } from "./record-text";
 import { useEffect, useState } from "react";
 import {
   ArrowRightIcon,
@@ -300,8 +301,8 @@ export function AlertsPage({ api, revision, openAlert, refresh }: Props) {
                       {row.source === "local" ? tr("本机", "Local host") : sourceName(row.source)}
                     </td>
                     <td>
-                      <strong>{row.kind === "service_connect" ? tr("同一来源反复连接服务", "Repeated connections to a service") : row.pattern === "server_error_burst" ? tr("网站或上游服务错误", "Website or upstream error") : row.pattern === "auth_error_burst" || row.pattern === "auth_response_pattern" ? tr("接口认证或权限拒绝", "API authentication or access denied") : kindNames[row.kind] || row.summary}</strong>
-                      <small>{row.kind === "service_connect" && !row.summary.includes("采样") ? tr("内核记录了重复连接流量；请在详情核对服务身份和证据。", "Repeated connections recorded by the kernel. Verify the service identity and evidence in details.") : row.summary}</small>
+                      <strong>{row.kind === "service_connect" ? tr("同一来源反复连接服务", "Repeated connections to a service") : row.pattern === "server_error_burst" ? tr("网站或上游服务错误", "Website or upstream error") : row.pattern === "auth_error_burst" || row.pattern === "auth_response_pattern" ? tr("接口认证或权限拒绝", "API authentication or access denied") : kindNames[row.kind] || recordText(row.summary)}</strong>
+                      <small>{row.kind === "service_connect" && !row.summary.includes("采样") ? tr("内核记录了重复连接流量；请在详情核对服务身份和证据。", "Repeated connections recorded by the kernel. Verify the service identity and evidence in details.") : recordText(row.summary)}</small>
                       {tab === "alerts" && ((row as Alert).count || 1) > 1 && (
                         <small>{tr("同类观察合并 ", "Grouped observations ")}{(row as Alert).count}{tr(" 次 · 首次 ", " times · First ")}{time((row as Alert).first_seen || row.time)}{tr(" · 最近 ", " · Last ")}{time(row.time)}</small>
                       )}
@@ -461,8 +462,8 @@ function AlertDetail({
       <div className="detail-title">
         <Pill level={a.severity} />
         <span className="muted">{a.review.status === "open" && automaticallyBlocked ? reusedRestriction ? tr("发现时已有限制 · 待复核", "Already restricted at detection · Review") : tr("曾自动封禁 · 待复核", "Previously auto-blocked · Review") : reviewNames[a.review.status]}</span>
-        <h2>{a.kind === "service_connect" ? tr("同一来源反复连接服务", "Repeated connections to a service") : kindNames[a.kind] || a.summary}</h2>
-        <p>{a.kind === "service_connect" && !a.summary.includes("采样") && !a.summary.includes("连接尝试") ? tr("保留了 {0} 条历史连接采样；服务身份与协议核验见下方。", "{0} historical connection samples retained. See below for service and protocol checks.", data.evidence.length) : a.summary}</p>
+        <h2>{a.kind === "service_connect" ? tr("同一来源反复连接服务", "Repeated connections to a service") : kindNames[a.kind] || recordText(a.summary)}</h2>
+        <p>{a.kind === "service_connect" && !a.summary.includes("采样") && !a.summary.includes("连接尝试") ? tr("保留了 {0} 条历史连接采样；服务身份与协议核验见下方。", "{0} historical connection samples retained. See below for service and protocol checks.", data.evidence.length) : recordText(a.summary)}</p>
       </div>
       {!!data.automatic_followups?.length && <section className="evidence-summary" aria-label={tr("后续自动处置", "Subsequent automatic response")}>
         <h3>{tr("后续已触发自动处置", "Automatic response triggered later")}</h3>
@@ -494,7 +495,7 @@ function AlertDetail({
         </div>
         <div>
           <dt>{tr("发现时处置", "Response at detection")}</dt>
-          <dd>{reusedRestriction ? tr("发现时已有限制，未重复封禁", "Already restricted. No duplicate block.") : automaticallyBlocked ? tr("已自动临时封禁该来源", "Source temporarily blocked automatically") : a.action_detail || tr("未记录当时的处置结果", "Original outcome missing")}</dd>
+          <dd>{reusedRestriction ? tr("发现时已有限制，未重复封禁", "Already restricted. No duplicate block.") : automaticallyBlocked ? tr("已自动临时封禁该来源", "Source temporarily blocked automatically") : recordText(a.action_detail) || tr("未记录当时的处置结果", "Original outcome missing")}</dd>
         </div>
         {automaticallyBlocked && <div>
           <dt>{reusedRestriction ? tr("原有限制期限", "Previous expiry") : tr("本次封禁期限", "Block expiry")}</dt>
@@ -603,7 +604,7 @@ function AlertDetail({
             <p>
               {e.port
                 ? tr("{0} · 目标端口 {1}", "{0} · Destination port {1}", e.protocol, e.port)
-                : e.path || e.detail || e.summary}
+                : e.path || tr(e.detail || e.summary, recordText(e.summary) || e.detail || "")}
             </p>
             {count > 1 && (
               <small className="muted">{e.kind === "network_probe" ? tr("同一目标合并展示 {0} 条采样，原始记录仍保留在证据中", "{0} samples grouped for this target. Original records remain available.", count) : tr("同一时刻有 {0} 个这样的进程", "{0} such processes at this time", count)}</small>
@@ -617,7 +618,7 @@ function AlertDetail({
       <h3 className="section-title">{tr("已经做过的处理", "Actions taken")}</h3>
       {(automaticallyBlocked || automaticAttemptFailed) && <div className="receipt" aria-label={tr("发现时自动处置记录", "Automatic response at detection")}>
         <strong>{reusedRestriction ? tr("已有来源限制 · 本次未重复封禁", "Existing source restriction · No duplicate block") : automaticallyBlocked ? tr("自动封禁 · {0}", "Automatic block · {0}", automaticExpired ? tr("原定期限已到", "Original duration elapsed") : tr("发现时已执行", "Executed at detection")) : tr("自动处置尝试 · 未成功", "Automatic action unsuccessful")}</strong>
-        <p>{a.action_detail || (reusedRestriction ? tr("发现时该来源已受现有限制，本次没有提交新的封禁规则。", "An existing restriction covered this source. No new block was submitted.") : automaticallyBlocked ? tr("当时已接受临时封禁规则。", "Temporary rule accepted at that time.") : tr("未取得执行成功记录，请核对当前防护与执行器状态。", "Success unconfirmed. Check protection and executor status."))}</p>
+        <p>{recordText(a.action_detail) || (reusedRestriction ? tr("发现时该来源已受现有限制，本次没有提交新的封禁规则。", "An existing restriction covered this source. No new block was submitted.") : automaticallyBlocked ? tr("当时已接受临时封禁规则。", "Temporary rule accepted at that time.") : tr("未取得执行成功记录，请核对当前防护与执行器状态。", "Success unconfirmed. Check protection and executor status."))}</p>
         {automaticallyBlocked && <p>{Number.isFinite(expiresAt) ? tr("原定到期 {0}。", "Original expiry {0}.", time(a.expires)) : tr("未记录固定到期时间。", "No fixed expiry recorded. ")}{tr("这是当时的", " Historical ")}{reusedRestriction ? tr("防护状态", "protection status") : tr("自动处置", "Automatic response")}{tr("记录，当前规则以上方来源防护卡片为准。后续封禁依据新攻击证据和当前自动拦截设置判断。", ". Check the source panel above for active rules. Future blocks depend on new evidence and current settings.")}</p>}
         <small>{tr("告警记录时间 ", "Alert recorded ")}{time(a.time)}{tr(" · 自动检测记录", " · Automatic detection")}</small>
       </div>}
@@ -958,7 +959,7 @@ function ActionForm({
               {form.link_related && (
                 <div>
                   <p>{tr("执行成功后关联处理 ", "After successful execution, mark ")}{preview.related_alerts?.length || 0}{tr(" 条旧探测记录，保留全部证据。漏洞、入侵迹象和新增记录不会一并归档。", " older probe records resolved and keep all evidence. Vulnerabilities, intrusion signals and new records stay open.")}</p>
-                  {!!preview.related_alerts?.length && <details><summary>{tr("查看关联记录", "Related records")}</summary><ul>{preview.related_alerts.map((item) => <li key={item.id}>{item.summary || item.id}</li>)}</ul></details>}
+                  {!!preview.related_alerts?.length && <details><summary>{tr("查看关联记录", "Related records")}</summary><ul>{preview.related_alerts.map((item) => <li key={item.id}>{recordText(item.summary) || item.id}</li>)}</ul></details>}
                 </div>
               )}
               {preview.observed_ports.length > 0 && (
@@ -1068,7 +1069,7 @@ function evidenceTitle(e: Event): string {
     if (/ \(deleted\)$/.test(e.path)) return tr("程序的文件已被删除，但进程仍在运行", "File deleted but process still running");
     if (/^\/(tmp|var\/tmp|dev\/shm)\//i.test(e.path)) return tr("程序放在临时目录里运行", "Program running from a temporary directory");
   }
-  return kindNames[e.kind] || e.summary;
+  return kindNames[e.kind] || recordText(e.summary);
 }
 
 // Identical evidence (same kind, second, path) is one situation seen several

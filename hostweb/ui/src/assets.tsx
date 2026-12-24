@@ -1,4 +1,5 @@
 import { tr, labelsForUI } from "./language";
+import { recordText } from "./record-text";
 import { useEffect, useState } from "react";
 import { listenerName, ListenerFacts } from './incident_facts';
 import type { ListenerIdentity } from './types';
@@ -665,7 +666,7 @@ export function AssetDetail({
         <div className="receipt" key={e.id}>
           <strong className="mono">{e.source}</strong>
           <small>
-            {time(e.time)} · {e.summary}
+            {time(e.time)} · {recordText(e.summary)}
           </small>
         </div>
       ))}

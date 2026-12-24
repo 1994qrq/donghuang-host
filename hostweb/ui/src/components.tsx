@@ -105,6 +105,18 @@ export const kindNames: Record<string, string> = labelsForUI(() => ({
   audit_record: tr("系统审计记录", "System audit record"),
   audit_path: tr("关键文件被改动", "Critical file changed"),
   service_stopped: tr("AI 紧急停止了服务", "Emergency service stop by AI"),
+  service_connect: tr("同一来源反复连接服务", "Repeated connections to a service"),
+  service_auth_failure: tr("服务登录被拒绝", "Service login refused"),
+  service_auth_success: tr("服务登录成功", "Service login succeeded"),
+  service_auth_attack: tr("有人在猜服务的登录密码", "Service login guessing"),
+  service_login_after_failures: tr("服务多次拒绝后登录成功", "Service login succeeded after refusals"),
+  file_integrity: tr("启动或登录相关文件被改动", "Startup or login file changed"),
+  process_exec: tr("程序运行记录", "Process execution"),
+  exposure_new: tr("出现新的对外监听", "New listener open to other machines"),
+  exposure_widened: tr("监听范围变大", "Listener opened to more networks"),
+  exposure_narrowed: tr("监听范围收窄", "Listener narrowed"),
+  exposure_identified: tr("监听程序已确认", "Listening program identified"),
+  exposure_program_changed: tr("端口换了程序在监听", "Port taken over by another program"),
 }));
 export const time = (s?: string) =>
   !s || s.startsWith("0001")
