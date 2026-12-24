@@ -65,12 +65,32 @@ func softwareSubjects(f *Finding) []softwareSubject {
 	}
 	if f.Path == "upstream_runtime" {
 		out := []softwareSubject{}
-		for _, version := range strings.Split(f.Installed, " / ") {
+		for _, version := range openVersions(f) {
 			out = append(out, softwareSubject{identity("software", SoftwareRuntime, f.Component, version), SoftwareRuntime, f.Component, version, ""})
 		}
 		return out
 	}
 	return []softwareSubject{{identity("software", SoftwarePackage, f.Ecosystem, f.Component), SoftwarePackage, f.Component, f.Installed, ""}}
+}
+
+// openVersions leaves out the installed versions that already have the fix: a
+// repaired PHP 8.2 has no part in what an unrepaired 8.1 still needs.
+func openVersions(f *Finding) []string {
+	all := strings.Split(f.Installed, " / ")
+	open := slices.DeleteFunc(slices.Clone(all), func(version string) bool {
+		known := false
+		for _, m := range f.RuntimeMembers {
+			if m.Version == version && m.Status != "not_affected" {
+				return false
+			}
+			known = known || m.Version == version
+		}
+		return known
+	})
+	if len(open) == 0 {
+		return all
+	}
+	return open
 }
 
 // SoftwareKeys names the software a record belongs to.
@@ -147,9 +167,10 @@ func (t *softwareTarget) runtime(f *Finding, installed string) {
 	for _, fix := range strings.Split(f.Fixed, " / ") {
 		switch branch := releaseBranch(f.Component, fix); {
 		case fix == "":
+		case CompareDeb(fix, installed) <= 0: // nobody updates to an older version
 		case branch != releaseBranch(f.Component, installed):
 			others[branch] = fix
-		case CompareDeb(fix, installed) > 0:
+		default:
 			own = fix
 		}
 	}
@@ -277,18 +298,35 @@ func (b *softwareBuild) add(f *Finding, subject softwareSubject, pathOf map[stri
 // joinCommand merges upgrade commands of one package. They differ only in the
 // binary packages they name, and in whether the architecture stands behind it.
 func joinCommand(have, next string) string {
-	words := strings.Fields(have)
-	for _, word := range strings.Fields(next) {
-		words = appendUnique(words, word)
+	if have == "" || next == "" {
+		return have + next
 	}
-	return strings.Join(slices.DeleteFunc(words, func(word string) bool {
+	command, packages := splitCommand(have)
+	_, more := splitCommand(next)
+	for _, name := range more {
+		packages = appendUnique(packages, name)
+	}
+	packages = slices.DeleteFunc(slices.Clone(packages), func(word string) bool {
 		for _, arch := range []string{".x86_64", ".aarch64", ".noarch"} {
 			if name, ok := strings.CutSuffix(word, arch); ok {
-				return slices.Contains(words, name)
+				return slices.Contains(packages, name)
 			}
 		}
 		return false
-	}), " ")
+	})
+	return strings.Join(append(command, packages...), " ")
+}
+
+// splitCommand separates the package names, which follow the last option. The
+// words before them may repeat: apt-get is called twice.
+func splitCommand(command string) (before, packages []string) {
+	words := strings.Fields(command)
+	for i, word := range words {
+		if strings.HasPrefix(word, "-") {
+			before = words[:i+1]
+		}
+	}
+	return slices.Clip(before), words[len(before):]
 }
 
 // components are the runtime components that run this version.

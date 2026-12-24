@@ -113,3 +113,39 @@ func TestPackageWorkMergesVersionsAndCommands(t *testing.T) {
 		t.Fatalf("%+v", w)
 	}
 }
+
+func TestAMergedAptCommandStillInstalls(t *testing.T) {
+	const apt = "sudo apt-get update && sudo apt-get install --only-upgrade "
+	for _, tc := range [][3]string{
+		{"", apt + "openssl", apt + "openssl"},
+		{apt + "openssl", "", apt + "openssl"},
+		{apt + "libssl3 openssl", apt + "openssl", apt + "libssl3 openssl"},
+		{apt + "libssl3", apt + "openssl", apt + "libssl3 openssl"},
+	} {
+		if got := joinCommand(tc[0], tc[1]); got != tc[2] {
+			t.Errorf("%q + %q = %q", tc[0], tc[1], got)
+		}
+	}
+}
+
+// One PHP repaired and one not: the repaired one needs nothing, least of all
+// the older release that repairs the other.
+func TestARepairedRuntimeIsNoWork(t *testing.T) {
+	f := Finding{ID: "a", Vulnerability: "CVE-2099-1", Component: "php", Ecosystem: "upstream", Path: "upstream_runtime", Installed: "8.1.29 / 8.2.28", Fixed: "8.1.30 / 8.2.24", Status: "suspected", Severity: "high", Priority: 50, RuntimeMembers: []RuntimeMemberAssessment{
+		{ID: "x", Version: "8.1.29", Status: "suspected"}, {ID: "y", Version: "8.2.28", Status: "not_affected"}}}
+	got := softwareOf(f)
+	if len(got) != 1 || got[0].Versions[0] != "8.1.29" || got[0].Target != "8.1.30" || got[0].Covers != 1 {
+		t.Fatalf("%+v", got)
+	}
+	if keys := SoftwareKeys(f); len(keys) != 1 || keys[0] != got[0].Key {
+		t.Fatal(keys)
+	}
+	// The same version in two places stays while one of them is open.
+	f.RuntimeMembers = append(f.RuntimeMembers, RuntimeMemberAssessment{ID: "z", Version: "8.2.28", Status: "suspected"})
+	f.Fixed = "8.1.30"
+	for _, w := range softwareOf(f) {
+		if w.Versions[0] == "8.2.28" && w.Target != "" {
+			t.Fatalf("an older version offered as the fix: %+v", w)
+		}
+	}
+}

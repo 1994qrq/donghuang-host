@@ -30,7 +30,7 @@ func bootKernelComponent(name string) bool {
 // bootsKernel reports whether an upgrade of these packages takes a reboot.
 func bootsKernel(packages []PackageAssessment) bool {
 	return slices.ContainsFunc(packages, func(p PackageAssessment) bool {
-		return bootKernelComponent(p.Name) || strings.HasPrefix(p.Name, "linux-image-")
+		return bootKernelComponent(strings.Replace(p.Name, "kernel-rt", "kernel", 1)) || strings.HasPrefix(p.Name, "linux-image-")
 	})
 }
 

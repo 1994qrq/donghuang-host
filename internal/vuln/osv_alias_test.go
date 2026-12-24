@@ -16,7 +16,7 @@ func aliasRow(id, severity, fixed string, aliases ...string) Finding {
 func TestOneVulnerabilityFromTwoDatabasesIsReportedOnce(t *testing.T) {
 	ghsa := aliasRow("GHSA-aaaa-bbbb-cccc", "critical", "1.2.1", "CVE-2026-0001", "PYSEC-2026-1")
 	pysec := aliasRow("PYSEC-2026-1", "unknown", "1.2.2", "CVE-2026-0001", "GHSA-aaaa-bbbb-cccc")
-	rows := foldAdvisories([]Finding{pysec, ghsa})
+	rows := foldAdvisories([]Finding{pysec, ghsa}, nil)
 	if len(rows) != 1 {
 		t.Fatalf("%d rows", len(rows))
 	}
@@ -41,7 +41,7 @@ func TestDifferentVulnerabilitiesAreNotFolded(t *testing.T) {
 		"wider advisory": aliasRow("PYSEC-2026-1", "unknown", "1.2.1", "CVE-2026-0001", "CVE-2026-0002", "GHSA-aaaa-bbbb-cccc"),
 		"unrelated":      aliasRow("PYSEC-2026-2", "unknown", "1.2.1", "CVE-2026-0003"),
 	} {
-		if rows := foldAdvisories([]Finding{one, other}); len(rows) != 2 {
+		if rows := foldAdvisories([]Finding{one, other}, nil); len(rows) != 2 {
 			t.Fatalf("%s: %d rows", name, len(rows))
 		}
 	}
@@ -50,7 +50,7 @@ func TestDifferentVulnerabilitiesAreNotFolded(t *testing.T) {
 	disagrees := aliasRow("PYSEC-2026-1", "unknown", "", "CVE-2026-0001")
 	disagrees.Status, disagrees.DiskAssessment, disagrees.ReasonCode = "unknown", "not_affected", "app_disk_excluded"
 	for name, other := range map[string]Finding{"another installation": elsewhere, "another verdict": disagrees} {
-		if rows := foldAdvisories([]Finding{one, other}); len(rows) != 2 {
+		if rows := foldAdvisories([]Finding{one, other}, nil); len(rows) != 2 {
 			t.Fatalf("%s: %d rows", name, len(rows))
 		}
 	}
@@ -59,7 +59,7 @@ func TestDifferentVulnerabilitiesAreNotFolded(t *testing.T) {
 func TestUnreadAdvisoryTakesTheVerdictOfItsAlias(t *testing.T) {
 	unread := aliasRow("GHSA-aaaa-bbbb-cccc", "high", "")
 	unread.Status, unread.DiskAssessment, unread.ReasonCode = "unknown", "unknown", "app_advisory_unverified"
-	rows := foldAdvisories([]Finding{unread, aliasRow("PYSEC-2026-1", "unknown", "1.2.1", "CVE-2026-0001", "GHSA-aaaa-bbbb-cccc")})
+	rows := foldAdvisories([]Finding{unread, aliasRow("PYSEC-2026-1", "unknown", "1.2.1", "CVE-2026-0001", "GHSA-aaaa-bbbb-cccc")}, nil)
 	if len(rows) != 1 || rows[0].ID != unread.ID || rows[0].Status != "suspected" || rows[0].Fixed != "1.2.1" || rows[0].Severity != "high" {
 		t.Fatalf("%+v", rows)
 	}
@@ -131,5 +131,35 @@ func TestOwnersSeeTheCVENumber(t *testing.T) {
 		if got := PublicID(f); got != want {
 			t.Errorf("%s shown as %s", want, got)
 		}
+	}
+}
+
+// The database named this version under one number, whose record could not be
+// read. The other record's range must not rule the version out alone.
+func TestAnUnreadHitIsNotExcludedByItsAlias(t *testing.T) {
+	unread := aliasRow("GHSA-aaaa-bbbb-cccc", "high", "")
+	unread.Status, unread.DiskAssessment, unread.ReasonCode, unread.Reason = "unknown", "unknown", "app_advisory_unverified", "unread"
+	excluded := aliasRow("PYSEC-2026-1", "unknown", "", "CVE-2026-0001", "GHSA-aaaa-bbbb-cccc")
+	excluded.Status, excluded.DiskAssessment, excluded.ReasonCode, excluded.Reason = "unknown", "not_affected", "app_disk_excluded", "excluded"
+	for name, c := range map[string]struct {
+		named map[string]bool
+		code  string
+		disk  string
+	}{
+		"named by the query":        {map[string]bool{unread.ID: true}, "app_source_conflict", "unknown"},
+		"only known from last time": {nil, "app_disk_excluded", "not_affected"},
+	} {
+		rows := foldAdvisories([]Finding{unread, excluded}, c.named)
+		if len(rows) != 1 || rows[0].ReasonCode != c.code || rows[0].DiskAssessment != c.disk || rows[0].Reason == "" {
+			t.Fatalf("%s: %+v", name, rows)
+		}
+	}
+	// The same when the read record is the one that keeps its number.
+	unread, excluded = excluded, unread
+	unread.Status, unread.DiskAssessment, unread.ReasonCode, unread.Reason = "unknown", "unknown", "app_advisory_unverified", "unread"
+	excluded.Status, excluded.DiskAssessment, excluded.ReasonCode, excluded.Reason = "unknown", "not_affected", "app_disk_excluded", "excluded"
+	rows := foldAdvisories([]Finding{unread, excluded}, map[string]bool{unread.ID: true})
+	if len(rows) != 1 || rows[0].Vulnerability != excluded.Vulnerability || rows[0].ReasonCode != "app_source_conflict" || rows[0].Reason != "unread" {
+		t.Fatalf("%+v", rows)
 	}
 }

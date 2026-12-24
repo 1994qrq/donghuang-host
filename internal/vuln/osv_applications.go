@@ -130,6 +130,7 @@ func (f *Fetcher) OSVApplications(ctx context.Context, s inventory.Snapshot, pre
 	previous = latestOSVReceipts(previous)
 	subjects := applicationSubjects(s)
 	findings, sources, coverage, warnings := []Finding{}, []Source{}, []Coverage{}, []string{}
+	named := map[string]bool{} // records whose number this round's version query returned
 	byQuery := map[string][]appSubject{}
 	present := map[string]bool{}
 	oldByInstall := map[string][]Finding{}
@@ -407,6 +408,9 @@ func (f *Fetcher) OSVApplications(ctx context.Context, s inventory.Snapshot, pre
 						}
 					}
 					row.References = withLatestReceipt(row.References, Reference{URL: querySource.URL, SHA256: querySource.SHA256, Retrieved: querySource.Retrieved, Excerpt: "精确版本查询：" + d.Ecosystem + "/" + d.NormalizedName + "@" + d.Version})
+					if ids[i][id] {
+						named[row.ID] = true
+					}
 					findings = append(findings, row)
 				}
 			}
@@ -438,7 +442,7 @@ func (f *Fetcher) OSVApplications(ctx context.Context, s inventory.Snapshot, pre
 	if s.AppCollection == nil || s.AppCollection.State != "complete" {
 		warnings = append(warnings, "应用环境仅覆盖已观测进程路径且存在采集缺口；没有结果不等于没有漏洞")
 	}
-	return foldAdvisories(findings), sources, coverage, len(subjects), warnings
+	return foldAdvisories(findings, named), sources, coverage, len(subjects), warnings
 }
 
 func appRuntimeObservations(sub appSubject, s inventory.Snapshot) []RuntimeObservation {

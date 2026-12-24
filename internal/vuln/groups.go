@@ -314,9 +314,11 @@ func finishDisplayGroup(g *Finding, raw []Finding, refs []groupMemberRef, assets
 			g.Command = "sudo apt-get update && sudo apt-get install --only-upgrade " + strings.Join(names, " ")
 		}
 	}
+	upgrades, oldKernels := g.Packages, false
 	if upgradable && g.Path == "alinux" {
+		upgrades, oldKernels = withoutOldKernels(g, raw, refs)
 		names := []string{}
-		for _, p := range g.Packages {
+		for _, p := range upgrades {
 			if rpmPackageName.MatchString(p.Name) {
 				names = appendUnique(names, p.Name)
 			}
@@ -357,6 +359,11 @@ func finishDisplayGroup(g *Finding, raw []Finding, refs []groupMemberRef, assets
 		g.Command, g.Mitigation, g.DetectionCandidate = "", "", ""
 	}
 	g.Priority = workPriority(g, score)
+	oldKernels = oldKernels && len(upgrades) == 0
+	if oldKernels && g.PendingKernelVersion == "" {
+		// Nothing runs it, so it comes after everything that does.
+		g.Priority = max(1, g.Priority-awaitingDiscount)
+	}
 	switch {
 	case g.AppInstallationID != "":
 		g.NextAction = "按此应用环境核对依赖与来源；安装版本判断和运行代码复测分别处理"
@@ -383,6 +390,10 @@ func finishDisplayGroup(g *Finding, raw []Finding, refs []groupMemberRef, assets
 				g.NextAction = "修复内核与默认启动项已核对，安排整机重启后复扫"
 			}
 		}
+	case oldKernels && g.PendingKernelVersion != "":
+		g.NextAction = "修复内核已安装；核对启动项后安排整机重启，再复扫"
+	case oldKernels:
+		g.NextAction = "修复内核已并存安装，无需升级；确认能从新内核启动后移除旧内核包，再复扫"
 	case g.RuntimeStale && g.Status != "affected":
 		g.NextAction = "在维护窗口重启关联服务，然后复扫"
 	case fixInstalled(g):
@@ -391,7 +402,7 @@ func finishDisplayGroup(g *Finding, raw []Finding, refs []groupMemberRef, assets
 		switch {
 		case g.Path == "upstream_runtime":
 			g.NextAction = "核对每个安装的上游安全版本，更新并重启对应实例后复扫"
-		case bootsKernel(g.Packages):
+		case bootsKernel(upgrades):
 			g.NextAction = "在维护窗口升级内核并重启主机，然后复扫"
 		default:
 			g.NextAction = "升级到发行版修复版本，重启服务并复扫"
@@ -405,6 +416,33 @@ func finishDisplayGroup(g *Finding, raw []Finding, refs []groupMemberRef, assets
 	default:
 		g.NextAction = "补充版本或运行条件证据，继续核对发行版状态"
 	}
+}
+
+// withoutOldKernels returns the members an upgrade changes. An old kernel whose
+// fixed build is installed beside it is not one of them: it goes away by a
+// reboot into the new build and by removing the old one. PendingKernelVersion
+// of the group stays set only while the host runs the old build.
+func withoutOldKernels(g *Finding, raw []Finding, refs []groupMemberRef) ([]PackageAssessment, bool) {
+	old, done, running := false, map[string]bool{}, ""
+	for _, ref := range refs {
+		f := &raw[ref.index]
+		done[f.ID] = f.PendingKernelVersion != "" || f.Status == "not_affected" || fixInstalled(f)
+		old = old || f.PendingKernelVersion != ""
+		if f.PendingKernelVersion != "" && f.RuntimeDisposition == "running" {
+			running = f.PendingKernelVersion
+		}
+	}
+	g.PendingKernelVersion = running
+	if !old {
+		return g.Packages, false
+	}
+	rest := []PackageAssessment{}
+	for _, p := range g.Packages {
+		if !done[p.ID] {
+			rest = append(rest, p)
+		}
+	}
+	return rest, true
 }
 
 // A distributor assessment can supersede upstream speculation only for the same

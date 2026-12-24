@@ -246,3 +246,64 @@ func TestAlinuxInstalledFixIsPendingRebootNotFixed(t *testing.T) {
 		}
 	}
 }
+
+// A new kernel does not replace the old one, so no upgrade settles the record of
+// the old build. What is left is a reboot, then removing it.
+func TestAnOldKernelBesideTheFixIsRemovedNotUpgraded(t *testing.T) {
+	base, rows, src, _ := alinuxFixture()
+	origin := AlinuxOrigin{PackageSHA256: strings.Repeat("b", 64), SourceHashes: []string{strings.Repeat("c", 64)}}
+	build := func(name, version string) inventory.Package {
+		p := base.Packages[0]
+		p.Name, p.Source, p.Version, p.SourceRPM = name, "kernel", version, "kernel-1.0-1.al8.src.rpm"
+		return p
+	}
+	const was, fix = "0:1.0-1.al8", "0:1.0-2.al8"
+	rows[0].Packages = nil
+	for _, name := range []string{"kernel-core", "kernel-modules", "perf"} {
+		rows[0].Packages = append(rows[0].Packages, AlinuxPackage{Name: name, Arch: "x86_64", Epoch: "0", Version: "1.0", Release: "2.al8"})
+	}
+	pair := []inventory.Package{build("kernel-core", was), build("kernel-core", fix), build("kernel-modules", was), build("kernel-modules", fix)}
+	for name, c := range map[string]struct {
+		packages      []inventory.Package
+		running       inventory.Package
+		command, says string
+		pending       bool
+	}{
+		"fix not installed":          {pair[:1], pair[0], "kernel-core", "升级内核并重启主机", false},
+		"fix waits for a reboot":     {pair, pair[0], "", "安排整机重启", true},
+		"fix runs":                   {pair, pair[1], "", "移除旧内核包", false},
+		"fix runs, a tool is behind": {append([]inventory.Package{build("perf", was)}, pair...), pair[1], "perf", "升级到发行版修复版本", false},
+	} {
+		s := base
+		s.Status, s.Packages = "ready", c.packages
+		s.Kernel = &inventory.Kernel{SubjectKey: "stable", State: "verified", Package: &c.running, EvidenceID: "boot", DefaultState: "verified", DefaultPackage: &c.running}
+		origins := map[string]AlinuxOrigin{}
+		for _, p := range c.packages {
+			origins[alinuxPackageKey(p)] = origin
+		}
+		findings, _, err := Alinux(context.Background(), rows, src, s, origins)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, g := range GroupFindings(findings, s) {
+			if g.Path != "alinux" {
+				continue
+			}
+			found = true
+			command := ""
+			if c.command != "" {
+				command = "sudo dnf upgrade --security " + c.command
+			}
+			if g.Command != command || !strings.Contains(g.NextAction, c.says) || (g.PendingKernelVersion != "") != c.pending {
+				t.Errorf("%s: command %q, next %q, pending %q", name, g.Command, g.NextAction, g.PendingKernelVersion)
+			}
+			if strings.Contains(c.says, "移除") && g.Priority != 40-awaitingDiscount {
+				t.Errorf("%s: an old build nobody runs has priority %d", name, g.Priority)
+			}
+		}
+		if !found {
+			t.Fatalf("%s: no record of the installed kernel", name)
+		}
+	}
+}

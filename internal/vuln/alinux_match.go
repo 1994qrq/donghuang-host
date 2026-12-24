@@ -80,6 +80,10 @@ func alinuxProvenance(p inventory.Package, origins map[string]AlinuxOrigin) (Ali
 	return origin, ""
 }
 
+const oldKernelRemediation = "核对当前运行和默认启动内核；旧内核未运行仍有回退启动风险，确认备选启动与业务恢复方案后再移除旧版本"
+
+func kernelSource(p inventory.Package) bool { return p.Source == "kernel" || p.Source == "kernel-rt" }
+
 type alinuxThreshold struct {
 	Advisory AlinuxAdvisory
 	Package  AlinuxPackage
@@ -127,10 +131,14 @@ func Alinux(ctx context.Context, rows []AlinuxAdvisory, src Source, s inventory.
 	out := []Finding{}
 	coverage := []Coverage{}
 	versions := map[string]map[string]bool{}
+	kernels := map[string][]inventory.Package{} // builds that stand side by side
 	for _, p := range s.Packages {
 		key := p.Name + "/" + p.Architecture
 		if versions[key] == nil {
 			versions[key] = map[string]bool{}
+		}
+		if kernelSource(p) && !versions[key][p.Version] {
+			kernels[key] = append(kernels[key], p)
 		}
 		versions[key][p.Version] = true
 	}
@@ -198,7 +206,7 @@ func Alinux(ctx context.Context, rows []AlinuxAdvisory, src Source, s inventory.
 				}
 			} else {
 				f.SubjectKind = "installed_package"
-				if p.Source == "kernel" || p.Source == "kernel-rt" {
+				if kernelSource(p) {
 					if s.Kernel != nil && s.Kernel.State == "verified" {
 						f.HostSubjectKey = s.Kernel.SubjectKey
 					}
@@ -214,9 +222,29 @@ func Alinux(ctx context.Context, rows []AlinuxAdvisory, src Source, s inventory.
 							f.RuntimeDisposition = "default_boot"
 						}
 					}
-					f.Remediation = "核对当前运行和默认启动内核；旧内核未运行仍有回退启动风险，确认备选启动与业务恢复方案后再移除旧版本"
+					f.Remediation = oldKernelRemediation
 				}
-				if len(versions[p.Name+"/"+p.Architecture]) > 1 && p.Source != "kernel" && p.Source != "kernel-rt" && f.Status == "not_affected" {
+				if f.Status == "affected" {
+					// A new kernel is installed beside the old one, which keeps its
+					// files. No upgrade changes the old build any more.
+					for _, other := range kernels[p.Name+"/"+p.Architecture] {
+						if newer, err := CompareRPM(other.Version, p.Version); err != nil || newer <= 0 {
+							continue
+						}
+						if trial := alinuxFinding(links, other, id, matches[id], src, origins, options); trial.Status != "not_affected" && !fixInstalled(&trial) {
+							continue
+						}
+						if higher, err := CompareRPM(other.Version, f.PendingKernelVersion); f.PendingKernelVersion == "" || err == nil && higher > 0 {
+							f.PendingKernelVersion = other.Version
+						}
+					}
+					if f.PendingKernelVersion != "" {
+						f.Command = ""
+						f.Reason += "；包含修复的内核 " + f.PendingKernelVersion + " 已并存安装，此旧版本仍在磁盘上"
+						f.Remediation = oldKernelRemediation
+					}
+				}
+				if len(versions[p.Name+"/"+p.Architecture]) > 1 && !kernelSource(p) && f.Status == "not_affected" {
 					f.Status, f.ReasonCode, f.Reason = "unknown", "duplicate_installed_versions", "同名同架构存在多个已安装版本，需逐实例核验，不能用一个新版本覆盖旧版本"
 				}
 			}

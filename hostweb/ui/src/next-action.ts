@@ -16,6 +16,7 @@ const english: Record<string, string> = {
   "核对内核修复版本；在维护窗口升级并重启主机，复扫当前运行内核": "Check the fixed kernel version. Upgrade and reboot in a maintenance window, then rescan the running kernel.",
   "修复内核已安装；核对启动项后安排整机重启，再复扫": "The fixed kernel is installed. Check the boot entry, schedule a reboot, then rescan.",
   "修复内核与默认启动项已核对，安排整机重启后复扫": "The fixed kernel and default boot entry are verified. Schedule a reboot, then rescan.",
+  "修复内核已并存安装，无需升级；确认能从新内核启动后移除旧内核包，再复扫": "The fixed kernel is installed beside this one. No upgrade needed. Once the new kernel has booted, remove the old kernel packages, then rescan.",
   "在维护窗口重启关联服务，然后复扫": "Restart the related services in a maintenance window, then rescan.",
   "安装的版本已包含修复，无需升级；补齐运行进程核对后复扫": "The installed version contains the fix. No upgrade needed. Complete the process check, then rescan.",
   "核对每个安装的上游安全版本，更新并重启对应实例后复扫": "Check the upstream fixed version for each installation. Update and restart it, then rescan.",

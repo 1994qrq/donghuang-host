@@ -75,10 +75,24 @@ func laterFix(ecosystem, a, b string) string {
 	return a
 }
 
-func foldAdvisory(kept *Finding, other Finding) {
+// excludedBy reports that one record rules this version out by its published
+// range, while the database named the version under the other number, whose
+// record could not be read. The range of the unread one may be wider.
+func excludedBy(read, unread *Finding, named map[string]bool) bool {
+	return advisoryRead(read) && !advisoryRead(unread) && read.DiskAssessment == "not_affected" && named[unread.ID]
+}
+
+func foldAdvisory(kept *Finding, other Finding, named map[string]bool) {
+	conflict, unread := excludedBy(kept, &other, named) || excludedBy(&other, kept, named), kept.Reason
+	if advisoryRead(kept) {
+		unread = other.Reason
+	}
 	if !advisoryRead(kept) && advisoryRead(&other) {
 		kept.Status, kept.DiskAssessment, kept.ReasonCode, kept.Reason = other.Status, other.DiskAssessment, other.ReasonCode, other.Reason
 		kept.Fixed = ""
+	}
+	if conflict {
+		kept.Status, kept.DiskAssessment, kept.ReasonCode, kept.Reason = "unknown", "unknown", "app_source_conflict", unread
 	}
 	if advisoryRead(&other) {
 		kept.Fixed = laterFix(kept.Ecosystem, kept.Fixed, other.Fixed)
@@ -112,8 +126,9 @@ func foldAdvisory(kept *Finding, other Finding) {
 	kept.PendingRuntimeProcesses = pending
 }
 
-// foldAdvisories reports each vulnerability of an installation once.
-func foldAdvisories(rows []Finding) []Finding {
+// foldAdvisories reports each vulnerability of an installation once. named
+// holds the records whose number this round's version query returned.
+func foldAdvisories(rows []Finding, named map[string]bool) []Finding {
 	order := make([]int, 0, len(rows))
 	for i := range rows {
 		if rows[i].Path == "osv" && rows[i].AppInstallationID != "" {
@@ -145,7 +160,7 @@ func foldAdvisories(rows []Finding) []Finding {
 			byInstall[out[i].AppInstallationID] = append(byInstall[out[i].AppInstallationID], i)
 			continue
 		}
-		foldAdvisory(&out[target], out[i])
+		foldAdvisory(&out[target], out[i], named)
 		folded[i] = true
 	}
 	kept := out[:0]
