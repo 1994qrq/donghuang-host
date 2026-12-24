@@ -32,10 +32,16 @@ func metadataService(ip netip.Addr, port uint16) bool {
 // egressSeverityLocked rates one connection of a web service. The ordinary ones
 // stay on record and on the list, as something to glance at.
 func (a *Agent) egressSeverityLocked(chain []ProcessEvidence, assets []string, ip netip.Addr, port uint16) string {
-	if metadataService(ip, port) || !privateSource(ip) && !webPorts[port] || !a.ownProgramLocked(chain, assets) {
+	if metadataService(ip, port) || !privateSource(ip) && !webPorts[port] || !a.ownProgramLocked(chain, assets) && !deliversMail(chain, port) {
 		return egressSeverity
 	}
 	return "low"
+}
+
+// deliversMail is for a site that leaves its letters to msmtp or a like program,
+// which then does the talking to the mail server.
+func deliversMail(chain []ProcessEvidence, port uint16) bool {
+	return len(chain) > 0 && port != 80 && port != 443 && mailProgram.MatchString(chain[0].Executable)
 }
 
 // ownProgramLocked tells whether the service itself did it, not something it started.

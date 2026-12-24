@@ -139,6 +139,7 @@ func (a *Agent) observeAuditRowLocked(row map[string]json.RawMessage, line []byt
 		a.auditPrunedAt = now
 		for k, v := range state.Sensors.Audit {
 			if now.Sub(v.Updated) > 10*time.Second {
+				a.reportLateShellLocked(state, k, &v, now)
 				delete(state.Sensors.Audit, k)
 			}
 		}
@@ -150,6 +151,7 @@ func (a *Agent) observeAuditRowLocked(row map[string]json.RawMessage, line []byt
 	// bounded parent cache without discarding their already-recorded evidence.
 	if kind == "PROCTITLE" {
 		if exists {
+			a.reportLateShellLocked(state, key, &r, now)
 			r.Complete = true
 			r.Updated = now
 			state.Sensors.Audit[key] = r
@@ -204,7 +206,8 @@ func (a *Agent) observeAuditRowLocked(row map[string]json.RawMessage, line []byt
 				v = decoded
 			}
 		}
-		if k == "name" || k == "cwd" || k == "a1" || k == "exe" {
+		switch k {
+		case "name", "cwd", "exe", "a1", "a2", "a3":
 			if b, e := hex.DecodeString(v); e == nil && len(b) > 0 && b[0] == '/' {
 				v = string(b)
 			}
@@ -277,6 +280,7 @@ func (a *Agent) observeAuditRowLocked(row map[string]json.RawMessage, line []byt
 		if (r.Exe == "" || scriptInterpreter(r.Exe)) && strings.HasPrefix(candidate, "/") && len(candidate) < 1024 && !strings.ContainsAny(candidate, "\x00\r\n") {
 			r.Script = candidate
 		}
+		r.Mail = mailCommand(field("argc"), candidate, field("a2"), field("a3"))
 	case "SOCKADDR":
 		r.Address, r.Port = parseAuditSocket(field("saddr"))
 	}
@@ -310,49 +314,12 @@ func (a *Agent) observeAuditRowLocked(row map[string]json.RawMessage, line []byt
 		if kind == "SYSCALL" {
 			a.addObservationLocked(state, Event{ID: key, AuditID: boot + ":" + id, Time: r.Time, Kind: "audit_record", Sensor: "auditd", Source: "local", PID: r.PID, PPID: r.PPID, UID: r.UID, Path: r.Exe, Hash: sensorID(string(line)), ProcessChain: r.Chain, Summary: "内核审计系统调用元数据", Detail: "系统调用类别：" + r.Type}, "")
 		}
-		emit := func(tag, kind, summary, severity, p string) {
-			if stringIn(r.Emitted, tag) {
-				return
-			}
-			r.Emitted = appendString(r.Emitted, tag)
-			ev := Event{ID: sensorID("audit", key, tag), AuditID: boot + ":" + id, Time: r.Time, Kind: kind, Sensor: "auditd", Source: "local", PID: r.PID, PPID: r.PPID, UID: r.UID, Path: p, AssetIDs: assets, ProcessChain: r.Chain, CausalIDs: []string{key}, Summary: summary, Detail: "来自内核审计及实际父进程链；不保存命令正文"}
-			op := r.Operation
-			if op == "" && len(assets) == 0 {
-				op = deploymentOperation(state.Sensors, r.Chain, p, now)
-			}
-			if op == "" && len(assets) == 0 {
-				op = windowOperation(state.Sensors, kind, p, r.Time)
-			}
-			if op != "" && kind != "web_shell" {
-				ev.Category = "maintenance"
-				ev.Detail += "；维护依据：" + op
-				severity = "info"
-			}
-			if (kind == "web_shell" || kind == "web_egress") && assistantCaused(a.assetPortsLocked(assets), r.Time) {
-				ev.Category = "assistant_check"
-				ev.Summary = "AI 巡检向这个服务发验证请求的同一时刻：" + ev.Summary
-				ev.Detail += "；时间与 AI 巡检发出的请求吻合"
-				severity = "low"
-			}
-			if kind == "web_egress" {
-				ev.Destination = r.Address
-				ev.Port = r.Port
-				for _, allow := range a.config.Sensors.ExpectedEgress {
-					if stringIn(assets, allow.AssetID) && allow.Destination == r.Address && allow.Port == r.Port {
-						ev.Category = "expected_dependency"
-						ev.Summary = "Web 服务访问已登记的依赖目标"
-						severity = ""
-					}
-				}
-			}
-			if filed := a.fileObservationLocked(state, ev, severity, now); kind == "web_script_write" {
-				a.correlateUploadLocked(state, filed, now)
-			}
-		}
+		found := auditFinding{a: a, state: state, record: &r, key: key, auditID: boot + ":" + id, assets: assets, now: now}
+		emit := found.emit
 		if r.Type == "exec" && r.Success {
-			shell := path.Base(r.Exe)
-			if len(assets) > 0 && (shell == "sh" || shell == "bash" || shell == "dash") {
-				emit("shell", "web_shell", "Web 服务进程派生了 shell；需核对是否为应用预期行为", "high", r.Exe)
+			if kind != "SYSCALL" {
+				// What the shell was started for comes with the next record.
+				found.shell()
 			}
 			if r.Script != "" && (strings.HasPrefix(r.Script, "/tmp/") || strings.HasPrefix(r.Script, "/var/tmp/") || strings.HasPrefix(r.Script, "/dev/shm/")) {
 				if selfUpdateTree(r.Script) {

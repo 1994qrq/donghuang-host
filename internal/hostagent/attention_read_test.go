@@ -330,3 +330,21 @@ func TestAttentionAuthenticatedMuxNeverWaitsOnStateLock(t *testing.T) {
 		t.Fatal("authenticated attention route waited on live state")
 	}
 }
+
+// The home page used to call an outbound connection, a new startup item and a
+// changed login file all "a host alert to check".
+func TestAttentionNamesEveryKindTheAgentCanName(t *testing.T) {
+	now := attentionTestTime()
+	for kind := range kindLabels {
+		view := buildAttentionProjection(State{Alerts: []Alert{{ID: "a", Kind: kind, Severity: "high", Time: now}}}, now)
+		if len(view.Items) != 1 {
+			t.Fatalf("%s: want one item, got %d", kind, len(view.Items))
+		}
+		if view.Items[0].Kind != kind || view.Items[0].Title == "" || view.Items[0].Title == "主机安全告警待核对" {
+			t.Errorf("%s is shown as %q (%q)", kind, view.Items[0].Kind, view.Items[0].Title)
+		}
+	}
+	if kind, title := attentionTitle("arbitrary <b>kind</b>"); kind != "other" || title != "主机安全告警待核对" {
+		t.Fatalf("an unknown kind must not reach the page: %q %q", kind, title)
+	}
+}

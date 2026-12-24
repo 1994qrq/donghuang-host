@@ -386,6 +386,9 @@ func attentionTitle(kind string) (string, string) {
 	case "assistant_check":
 		return kind, "巡检活动记录待核对"
 	default:
+		if label := kindLabels[kind]; label != "" {
+			return kind, label
+		}
 		return "other", "主机安全告警待核对"
 	}
 }

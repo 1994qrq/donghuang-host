@@ -43,7 +43,7 @@ const siteRewriteKind = "web_script_rewrite"
 
 // These are the audit observations a busy but healthy site can produce without
 // end. Everything else keeps its own limits.
-var repeatableKinds = map[string]bool{"web_script_write": true, "web_shell": true, "web_egress": true, "temporary_script": true, "suspicious_process": true}
+var repeatableKinds = map[string]bool{"web_script_write": true, "web_shell": true, webMailKind: true, "web_egress": true, "temporary_script": true, "suspicious_process": true}
 
 type repeatVerdict int
 

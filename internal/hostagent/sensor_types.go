@@ -90,6 +90,7 @@ type AuditRecord struct {
 	LoginUID  string            `json:"login_uid,omitempty"`
 	Exe       string            `json:"exe,omitempty"`
 	Script    string            `json:"script,omitempty"`
+	Mail      bool              `json:"mail,omitempty"` // the command only hands a letter to the mail program
 	CWD       string            `json:"cwd,omitempty"`
 	Paths     []string          `json:"paths,omitempty"`
 	Address   string            `json:"address,omitempty"`

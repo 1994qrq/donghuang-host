@@ -1,0 +1,160 @@
+package hostagent
+
+import (
+	"encoding/hex"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"donghuang/internal/inventory"
+)
+
+func TestOnlyALetterCountsAsMail(t *testing.T) {
+	for command, want := range map[string]bool{
+		"/usr/sbin/sendmail -t -i":                                    true,
+		"/usr/sbin/sendmail -t -i -fshop@example.test":                true,
+		"/usr/sbin/sendmail -t -i -f'shop@example.test'":              true,
+		"/usr/sbin/sendmail -oi -f shop+a@example.test -t":            true,
+		"/usr/lib/sendmail.postfix -ti ":                              true,
+		"/usr/bin/msmtp -t":                                           true,
+		"/var/qmail/bin/sendmail -t -i":                               true,
+		"/usr/sbin/sendmail -t -i -X/srv/site/log.php":                false,
+		"/usr/sbin/sendmail -t -i -fa@example.test -X/srv/site/x.php": false,
+		"/usr/sbin/sendmail -t -i -OQueueDirectory=/tmp":              false,
+		"/usr/sbin/sendmail -t -i -C/tmp/own.cf":                      false,
+		"/usr/sbin/exim4 -be ${run{/bin/id}}":                         false,
+		"/usr/sbin/sendmail -t -i; id":                                false,
+		"/usr/sbin/sendmail -t -i | id":                               false,
+		"/usr/sbin/sendmail -t -i\nid":                                false,
+		"/usr/sbin/sendmail -t -i\n":                                  false,
+		"/usr/sbin/sendmail -f$(id)":                                  false,
+		"/usr/sbin/sendmail -f'a' -f'$(id)'":                          false,
+		"/usr/sbin/sendmail -t -i > /srv/site/x.php":                  false,
+		"/tmp/sendmail -t -i":                                         false,
+		"/srv/site/usr/sbin/sendmail -t -i":                           false,
+		"sendmail -t -i":                                              false,
+		"/usr/sbin/sendmailx -t":                                      false,
+		"id":                                                          false,
+		"":                                                            false,
+	} {
+		if got := mailCommand("3", "-c", command, ""); got != want {
+			t.Errorf("%q counts as mail: %v", command, got)
+		}
+	}
+	letter := "/usr/sbin/sendmail -t -i"
+	if !mailCommand("4", "-c", "--", letter) {
+		t.Error("the form glibc has used since 2.38 is not recognised")
+	}
+	if mailCommand("4", "-c", letter, "x") || mailCommand("", "-c", letter, "") || mailCommand("3", "-x", letter, "") || mailCommand("5", "-c", "--", letter) {
+		t.Error("arguments that say more than the letter were passed over")
+	}
+}
+
+// siteFeed is a feed whose processes were started by PHP.
+func siteFeed(t *testing.T) *auditFeed {
+	t.Helper()
+	f := newAuditFeed(t)
+	php := ProcessEvidence{PID: 900000, PPID: 1, UID: "33", StartTicks: "100", Executable: feedPHP}
+	f.a.sensorBootTime = f.at.Add(-time.Hour)
+	f.a.inventory.Assets = []inventory.Asset{{ID: "web", ObservedType: "php_fpm", Processes: []inventory.Process{{PID: php.PID, StartTicks: php.StartTicks, Executable: php.Executable}}}}
+	f.a.state.Sensors.Audit = map[string]AuditRecord{"php": {BootID: feedBoot, Key: "donghuang_service_exec", Type: "exec", Success: true, PID: php.PID, Exe: php.Executable,
+		Time: f.at.Add(-time.Minute), Updated: f.at.Add(time.Hour), Chain: []ProcessEvidence{php}}}
+	return f
+}
+
+func (f *auditFeed) arguments(list ...string) {
+	f.t.Helper()
+	fields := map[string]string{"_AUDIT_FIELD_ARGC": fmt.Sprint(len(list))}
+	for i, v := range list {
+		// What the kernel does with a value that has a space in it.
+		if v = `"` + v + `"`; strings.ContainsAny(v, " \n") {
+			v = strings.ToUpper(hex.EncodeToString([]byte(strings.Trim(v, `"`))))
+		}
+		fields["_AUDIT_FIELD_A"+fmt.Sprint(i)] = v
+	}
+	f.process("EXECVE", fields)
+}
+
+func (f *auditFeed) shellFor(command string) {
+	f.t.Helper()
+	f.syscall("donghuang_service_exec", "59", "/usr/bin/bash")
+	f.arguments("sh", "-c", command)
+	f.process("CWD", map[string]string{"_AUDIT_FIELD_CWD": "/srv/site"})
+	f.process("PROCTITLE", nil)
+}
+
+func (f *auditFeed) events(kind string) []Event {
+	f.t.Helper()
+	if err := f.a.FlushCursor(f.at, true); err != nil {
+		f.t.Fatal(err)
+	}
+	f.a.mu.Lock()
+	defer f.a.mu.Unlock()
+	out := []Event{}
+	for _, e := range f.a.state.Events {
+		if e.Kind == kind {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+func TestALetterFromASiteIsNotAShell(t *testing.T) {
+	f := siteFeed(t)
+	f.shellFor("/usr/sbin/sendmail -t -i")
+	mail := f.events(webMailKind)
+	if len(mail) != 1 || strings.Join(mail[0].AssetIDs, "") != "web" || strings.Contains(mail[0].Summary+mail[0].Detail, "-t") {
+		t.Fatalf("the letter is on record as %+v", mail)
+	}
+	if n := len(f.alerts("web_shell")) + len(f.alerts(webMailKind)); n != 0 {
+		t.Fatal("a letter raised", n, "alerts")
+	}
+	for i := 0; i < 40; i++ {
+		f.at = f.at.Add(time.Second)
+		f.shellFor("/usr/sbin/sendmail -t -i")
+	}
+	if n := len(f.events(webMailKind)); n < 2 || n > 20 {
+		t.Error("a newsletter left", n, "records")
+	}
+	f.shellFor("/usr/sbin/sendmail -t -i -X/srv/site/x.php")
+	if alerts := f.alerts("web_shell"); len(alerts) != 1 || alerts[0].Count != 1 {
+		t.Fatalf("a command dressed up as a letter: %+v", alerts)
+	}
+	f.shellFor("id")
+	if n, alerts := len(f.events("web_shell")), f.alerts("web_shell"); n != 2 || len(alerts) != 1 || alerts[0].Count != 2 {
+		t.Fatalf("a plain command: %d events, alerts %+v", n, alerts)
+	}
+}
+
+// Nothing that happens to the records after the first may hide the shell.
+func TestAShellIsReportedWithoutItsArguments(t *testing.T) {
+	reported := func(f *auditFeed, how string) {
+		t.Helper()
+		events, alerts := f.events("web_shell"), f.alerts("web_shell")
+		if len(events) != 1 || len(alerts) != 1 || alerts[0].Count != 1 || events[0].AuditID != feedBoot+":1" {
+			t.Errorf("%s: %d events, alerts %+v", how, len(events), alerts)
+		}
+	}
+	f := siteFeed(t)
+	f.syscall("donghuang_service_exec", "59", "/usr/bin/bash")
+	f.process("PROCTITLE", nil)
+	reported(f, "only the last record followed")
+	f.at = f.at.Add(time.Minute)
+	f.connect("/usr/bin/true", "127.0.0.1", 80)
+	reported(f, "a minute later")
+
+	f = siteFeed(t)
+	f.syscall("donghuang_service_exec", "59", "/usr/bin/bash")
+	f.at = f.at.Add(time.Minute)
+	f.connect("/usr/bin/true", "127.0.0.1", 80)
+	reported(f, "nothing followed")
+
+	f = siteFeed(t)
+	f.id++
+	f.arguments("sh", "-c", "id")
+	f.id--
+	f.syscall("donghuang_service_exec", "59", "/usr/bin/bash")
+	f.process("PROCTITLE", nil)
+	reported(f, "the arguments came first")
+}
