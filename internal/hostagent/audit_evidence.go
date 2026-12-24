@@ -514,7 +514,7 @@ func (a *Agent) addObservationLocked(state *State, ev Event, severity string) bo
 	// The service-log alerts are the case that needs this: one alert stands for
 	// a run of refusals, and the run is the evidence.
 	evidence := append([]string{ev.ID}, ev.CausalIDs...)
-	alert := Alert{ID: ev.ID + "-alert", Time: ev.Time, FirstSeen: ev.Time, Kind: ev.Kind, Pattern: ev.Pattern, Transport: ev.Transport, Source: ev.Source, AssetIDs: ev.AssetIDs, Severity: severity, Summary: ev.Summary, Evidence: evidence, Action: "observe", ActionDetail: "记录证据，管理员核对后处置", Count: 1, Compromise: "unconfirmed"}
+	alert := Alert{ID: ev.ID + "-alert", Time: ev.Time, FirstSeen: ev.Time, Kind: ev.Kind, Pattern: ev.Pattern, Transport: ev.Transport, Source: ev.Source, AssetIDs: ev.AssetIDs, Severity: severity, Summary: ev.Summary, Evidence: evidence, Action: "observe", ActionDetail: "记录证据，管理员核对后处置", Count: 1, Compromise: "unconfirmed", Places: placesOf(ev)}
 	if ev.Kind == "web_error_burst" && webErrorFamily(ev.HTTPStatus) != "" {
 		alert.ObservationKey = webObservationScope(ev) + "|" + ev.Pattern
 	}
@@ -603,9 +603,8 @@ func mergeObservationAlert(state *State, alert Alert) {
 		for _, id := range alert.Evidence {
 			old.Evidence = appendString(old.Evidence, id)
 		}
-		if len(old.Evidence) > 128 {
-			old.Evidence = old.Evidence[len(old.Evidence)-128:]
-		}
+		old.Places = addPlaces(old.Places, alert.Places, maxAlertPlaces)
+		old.trimEvidence(128)
 		if len(old.MemberIDs) > 128 {
 			old.MemberIDs = old.MemberIDs[len(old.MemberIDs)-128:]
 		}

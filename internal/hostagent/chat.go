@@ -654,8 +654,11 @@ func (a *Agent) chatContextLocked(c Conversation, z *aliaser, now time.Time) map
 			if len(al.RiskEvidence) > 0 {
 				item["vulnerable_service_probed"] = true
 			}
+			if len(al.Places) > 0 {
+				item["places"], item["places_note"] = chatPlaces(al, z), "全部改动按所在目录归并；单独列出的文件与成批改动不在一处，需分别判断，不要因为其余是正常更新就略过"
+			}
 			events := []map[string]any{}
-			for _, id := range al.Evidence {
+			for _, id := range al.placedFirst() {
 				e, ok := evidence[id]
 				if !ok || len(events) >= 8 {
 					continue

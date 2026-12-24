@@ -316,6 +316,7 @@ func (a *Agent) inboxProjectionContext(ctx context.Context, now time.Time, names
 		return "UID " + uid
 	}
 	groups := map[string]*InboxGroup{}
+	places := map[string][]AlertPlace{}
 	order := []string{}
 	add := func(key string, g InboxGroup, alert *Alert, text string) {
 		cur, ok := groups[key]
@@ -355,7 +356,11 @@ func (a *Agent) inboxProjectionContext(ctx context.Context, now time.Time, names
 			cur.Severity = alert.Severity
 			cur.Lead = alert.ID
 		}
-		cur.Items = append(cur.Items, InboxItem{AlertID: alert.ID, Time: alert.Time, Text: text, Count: count})
+		if len(alert.Places) == 0 {
+			cur.Items = append(cur.Items, InboxItem{AlertID: alert.ID, Time: alert.Time, Text: text, Count: count})
+			return
+		}
+		places[key] = addPlaces(places[key], alert.ownPlaces(), maxAlertPlaces)
 	}
 	type pending struct {
 		// Borrowed only while the caller holds the live state lock (or uses its
@@ -667,6 +672,13 @@ func (a *Agent) inboxProjectionContext(ctx context.Context, now time.Time, names
 	for _, key := range order {
 		g := *groups[key]
 		sort.Slice(g.Items, func(i, j int) bool { return g.Items[i].Time.After(g.Items[j].Time) })
+		// Where files were changed comes first, single files before directories
+		// full of them, so that none of them loses its line.
+		prefix := ""
+		if repeatKind(g.Kind) != "web_script_write" {
+			prefix = kindLabel("web_script_write") + "："
+		}
+		g.Items = append(placeItems(places[key], prefix), g.Items...)
 		if len(g.Items) > maxInboxItems {
 			g.Items = g.Items[:maxInboxItems]
 		}

@@ -376,13 +376,17 @@ func alertSeries(a Alert) string {
 }
 
 func (r *repeatObservations) count(ev Event, severity string) {
-	alert := Alert{Kind: ev.Kind, Source: ev.Source, AssetIDs: ev.AssetIDs, Severity: severity, Time: ev.Time, Count: 1}
+	alert := Alert{Kind: ev.Kind, Source: ev.Source, AssetIDs: ev.AssetIDs, Severity: severity, Time: ev.Time, Count: 1, Places: placesOf(ev)}
+	for i := range alert.Places {
+		alert.Places[i].Event = "" // counted only: there is no record to open
+	}
 	key := alertSeries(alert)
 	c, ok := r.counted[key]
 	if !ok {
 		c = countedRepeats{alert: alert, since: ev.Time}
 	} else {
 		c.alert.Count++
+		c.alert.Places = addPlaces(c.alert.Places, alert.Places, maxAlertPlaces)
 		if ev.Time.After(c.alert.Time) {
 			c.alert.Time = ev.Time
 		}
@@ -409,6 +413,7 @@ func (r *repeatObservations) applyCounted(state *State, now time.Time) {
 				continue
 			}
 			old.Count = max(1, old.Count) + c.alert.Count
+			old.Places = addPlaces(old.Places, c.alert.Places, maxAlertPlaces)
 			if c.alert.Time.After(old.Time) {
 				old.Time = c.alert.Time
 			}

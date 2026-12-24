@@ -1,4 +1,5 @@
 import { locale } from "./language";
+import { kindReadings, matterEndings, matterSentences } from "./matter-text";
 
 // Alerts and events are stored in Chinese, as they were written. This table is
 // how the English console reads them. {0}, {1}… stand for values taken from the
@@ -185,8 +186,9 @@ function rule([zh, en]: Pair, ending = false): Rule {
   const pattern = zh.split(/\{\d+\}/).map(escaped).join("(.+?)");
   return { match: new RegExp(`^${ending ? "(.+)" : ""}${pattern}$`, "s"), en, order };
 }
-const sentenceRules = sentences.map((pair) => rule(pair));
-const endingRules = endings.map((pair) => rule(pair, true));
+const kindRules = kindReadings.flatMap(([zh, en]) => [rule([zh, en]), rule([`${zh}：{0}`, `${en}: {0}`])]);
+const sentenceRules = [...[...sentences, ...matterSentences].map((pair) => rule(pair)), ...kindRules];
+const endingRules = [...endings, ...matterEndings].map((pair) => rule(pair, true));
 const wordRules = words.map((pair) => rule(pair));
 
 const chinese = /\p{Script=Han}/u;
@@ -225,8 +227,16 @@ function english(text: string): string | null {
   return null;
 }
 
+const readings = new Map<string, string>();
+
 /** The text of a stored alert or event, in the language of the console. */
 export function recordText(text: string | undefined): string {
   if (!text || locale() !== "en" || !chinese.test(text)) return text || "";
-  return english(text.trim()) ?? text;
+  let reading = readings.get(text);
+  if (reading === undefined) {
+    reading = english(text.trim()) ?? text;
+    if (readings.size >= 2000) readings.clear();
+    readings.set(text, reading);
+  }
+  return reading;
 }

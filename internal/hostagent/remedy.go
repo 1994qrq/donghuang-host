@@ -449,7 +449,7 @@ func (a *Agent) evidenceRemediesLocked(c Conversation, z *aliaser, targets map[s
 		if ref.Kind != "alert" || !ok {
 			continue
 		}
-		for _, id := range al.Evidence {
+		for _, id := range al.placedFirst() {
 			e, ok := evidence[id]
 			if !ok || e.Path == "" || len(targets) > 40 {
 				continue

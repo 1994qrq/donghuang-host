@@ -1,6 +1,7 @@
 import { tr, labelsForUI } from "./language";
 import type { Detail, Event, ListenerIdentity } from "./types";
 import { time } from "./components";
+import { ChangedPlaces } from "./changed-places";
 
 export function listenerName(identity?: ListenerIdentity, fallback?: string) {
   if (identity?.application && identity.application !== "unverified" && identity.application_basis === "local_protocol_handshake") {
@@ -189,12 +190,13 @@ export function IncidentFacts({ data }: { data: Detail }) {
     return <section className="evidence-summary" aria-label={tr("处置前核验", "Before taking action")}>
       <h3>{isForward ? tr("核对转发会话", "Verify forwarding session") : tr("核对脚本变更", "Review script changes")}</h3>
       {sample ? <div className="receipt">
-        <strong>{isForward ? tr("采集时的监听记录", "Listener at collection") : counted ? tr("共 {0} 次写入，留存 {1} 条样本", "{0} writes, {1} samples kept", data.alert.count || evidence.length, evidence.length) : tr("{0} 条变更 · {1} 个已记录路径", "{0} changes · {1} recorded paths", evidence.length, distinctPaths)}</strong>
+        <strong>{isForward ? tr("采集时的监听记录", "Listener at collection") : counted ? tr("共 {0} 次写入，留存 {1} 条样本", "{0} writes, {1} samples kept", data.alert.count || evidence.length, evidence.length) : tr("留存 {0} 条变更记录 · {1} 个路径", "{0} change records kept · {1} paths", evidence.length, distinctPaths)}</strong>
         <p>{time(sample.time)} · PID {sample.pid ?? tr("未知", "Unknown")} · UID {sample.uid ?? tr("未知", "Unknown")}</p>
         <p className="mono">{isForward ? sample.detail : sample.path}</p>
         <small>{tr("这是事件发生时的记录，进程号和文件内容之后可能已经变化。", "At event time. Process IDs and file contents may have changed.")}</small>
         {counted && <small>{tr("没有检查这些文件的内容。", "The contents of these files were not checked.")}</small>}
       </div> : <p>{tr("当前缺少原始记录，不能仅据告警确定责任进程。", "Missing raw records. Responsible process unknown.")}</p>}
+      <ChangedPlaces alert={data.alert} />
       <p>{isForward ? tr("对照登录记录、工单和转发用途。仅监听本机也需要授权；进程 UID 不能证明登录方式。", "Check logins, work orders and forwarding purpose. Local-only listeners still require authorisation. UID cannot prove login method.") : tr("对照发布记录、预期生成目录和进程链，再核实是否有请求和后续执行证据。脚本变化不等于后门，也不能只凭临时目录判为正常。", "Check release history, expected directories, process chain and subsequent requests or executions. Neither a change nor a temporary location establishes intent.")}</p>
     </section>;
   }

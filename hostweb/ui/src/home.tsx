@@ -65,7 +65,7 @@ const plainKind: Record<string, string> = labelsForUI(() => ({
 }));
 
 function plain(item: AttentionItem) {
-  return plainKind[item.kind] || item.title || recordText(item.summary) || tr("发生了一件事", "Host activity");
+  return plainKind[item.kind] || recordText(item.title) || recordText(item.summary) || tr("发生了一件事", "Host activity");
 }
 
 // What happened to it, not what it is. A blocked source is finished work; an

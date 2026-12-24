@@ -17,9 +17,13 @@ import (
 // through hostweb/ui/src/record-text.ts. A sentence added on one side only would
 // leave an English console half in Chinese, and nobody would be told.
 func TestEveryAlertSentenceHasAnEnglishReading(t *testing.T) {
-	table, err := os.ReadFile(filepath.Join("..", "..", "hostweb", "ui", "src", "record-text.ts"))
-	if err != nil {
-		t.Skip("the console source is not part of this checkout")
+	var table []byte
+	for _, name := range []string{"record-text.ts", "matter-text.ts"} {
+		part, err := os.ReadFile(filepath.Join("..", "..", "hostweb", "ui", "src", name))
+		if err != nil {
+			t.Skip("the console source is not part of this checkout")
+		}
+		table = append(table, part...)
 	}
 	var known []string
 	for _, m := range regexp.MustCompile(`\["((?:[^"\\]|\\.)*)", "`).FindAllStringSubmatch(string(table), -1) {
@@ -42,11 +46,11 @@ func TestEveryAlertSentenceHasAnEnglishReading(t *testing.T) {
 			checked++
 			// A fragment may be two table entries joined: a sentence and its ending.
 			if whole := strings.TrimSpace(fragment); !covered(whole) && !coveredInParts(whole, covered) {
-				t.Errorf("%s: no English reading for %q in record-text.ts", sentence.at, whole)
+				t.Errorf("%s: no English reading for %q in record-text.ts or matter-text.ts", sentence.at, whole)
 			}
 		}
 	}
-	if checked < 100 {
+	if checked < 200 {
 		t.Fatalf("only %d sentences were found; the search no longer matches the code", checked)
 	}
 }
@@ -92,6 +96,9 @@ func alertSentences(t *testing.T) (out []alertSentence) {
 			}
 		}
 		for _, decl := range file.Decls {
+			if pendingListText(name, decl) {
+				everySentence(decl, add)
+			}
 			f, ok := decl.(*ast.FuncDecl)
 			if !ok || f.Body == nil {
 				continue
@@ -139,6 +146,38 @@ func alertSentences(t *testing.T) (out []alertSentence) {
 		}
 	}
 	return out
+}
+
+// pendingListText tells where everything the pending list says is written. What
+// chatPlaces writes is read by the AI.
+func pendingListText(file string, decl ast.Decl) bool {
+	switch d := decl.(type) {
+	case *ast.FuncDecl:
+		return file == "inbox.go" || file == "alert_places.go" && d.Name.Name != "chatPlaces"
+	case *ast.GenDecl:
+		for _, spec := range d.Specs {
+			if v, ok := spec.(*ast.ValueSpec); ok && (file == "inbox.go" || v.Names[0].Name == "kindLabels") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// everySentence passes on each piece of text below n, joined ones as a whole.
+func everySentence(n ast.Node, add func(ast.Expr)) {
+	ast.Inspect(n, func(n ast.Node) bool {
+		switch v := n.(type) {
+		case *ast.BinaryExpr:
+			if v.Op == token.ADD {
+				add(v)
+				return false
+			}
+		case *ast.BasicLit:
+			add(v)
+		}
+		return true
+	})
 }
 
 // sentenceText joins the literal parts of an expression, with {} for the rest.

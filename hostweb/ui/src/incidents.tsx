@@ -54,6 +54,7 @@ import {
 } from "./triage";
 import { AnalyzeButton } from "./chat";
 import { IncidentFacts } from "./incident_facts";
+import { placesOf } from "./changed-places";
 import { Remedies, StoppedServices } from "./guard";
 export type Props = {
   api: API;
@@ -447,13 +448,10 @@ function AlertDetail({
   const ports = [...new Set(data.evidence.map((e) => e.port).filter(Boolean))];
   // Only offer 隔离 for files the host will actually accept, and say why the
   // rest are not on the list instead of showing a button that can only fail.
-  const droppedPaths = [
-    ...new Set(
-      data.evidence
-        .filter((e) => droppedKinds.includes(e.kind) && e.path)
-        .map((e) => e.path!),
-    ),
-  ];
+  // A file that stands alone comes before the many written by an installation.
+  const recordedPaths = new Set(data.evidence.filter((e) => droppedKinds.includes(e.kind) && e.path).map((e) => e.path!));
+  const alone = placesOf(a).filter((p) => !p.scope && recordedPaths.has(p.path)).map((p) => p.path);
+  const droppedPaths = [...new Set([...alone, ...recordedPaths])];
   const quarantineReady = droppedPaths.filter((p) => !quarantineRefusal(p)).slice(0, 3);
   const quarantineBlocked = [...new Set(droppedPaths.map(quarantineRefusal).filter(Boolean))];
   return (

@@ -49,6 +49,16 @@ export type Alert = {
   asset_ids?: string[];
   recommendation?: string;
   compromise_state?: string;
+  places?: AlertPlace[];
+};
+// A file, the files in a directory, or a directory with all below it.
+export type AlertPlace = {
+  path: string;
+  scope?: "files" | "tree";
+  count: number;
+  first: string;
+  last: string;
+  latest?: string;
 };
 export type Action = {
   id: string;

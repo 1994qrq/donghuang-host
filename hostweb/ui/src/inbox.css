@@ -174,9 +174,7 @@
 }
 .inbox-items code {
   color: var(--text-secondary);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .inbox-items em {
   font-style: normal;

@@ -17,6 +17,7 @@ import {
 import type { API } from "./api";
 import { useResource } from "./api";
 import { ErrorBox, Modal, time } from "./components";
+import { recordText } from "./record-text";
 import type { ActionRequest, InboxGroup } from "./types";
 import { AnalyzeButton } from "./chat";
 import { MaintenanceButton } from "./guard";
@@ -100,7 +101,7 @@ function ConfirmClose({
             ? tr("归档这些记录？", "Archive these records?")
             : tr("确认是你们做的？", "Confirm this was your team?")
       }
-      description={tr("「{0}」共 {1} 条提醒会标记为已处理。记录和证据都会保留，随时可以在「告警与事件」里重新打开。", "Mark {1} reminders for “{0}” resolved. Evidence remains available and alerts can be reopened.", group.title, group.alert_ids.length)}
+      description={tr("「{0}」共 {1} 条提醒会标记为已处理。记录和证据都会保留，随时可以在「告警与事件」里重新打开。", "Mark {1} reminders for “{0}” resolved. Evidence remains available and alerts can be reopened.", recordText(group.title), group.alert_ids.length)}
     >
       <div className="dialog-body form-stack">
         {risky && (
@@ -189,7 +190,7 @@ function MatterActs({ api, g, openAlert, onClose, act, enable }: MatterProps) {
       {canAnalyze(g) && (
         <AnalyzeButton
           api={api}
-          subject={{ kind: "inbox", ids: g.alert_ids, label: g.title }}
+          subject={{ kind: "inbox", ids: g.alert_ids, label: recordText(g.title) }}
         />
       )}
       {g.kind === "service_stopped" && g.unit ? (
@@ -253,20 +254,23 @@ function Records({
   g: InboxGroup;
   openAlert: (id: string) => void;
 }) {
-  const hidden = g.alert_ids.length - g.items.length;
+  // One alert may take several lines, one for each place it names.
+  const listed = new Set(g.items.map((it) => it.alert_id)).size;
+  const hidden = g.alert_ids.length - listed;
+  const unplaced = g.items.length > listed ? g.count - g.items.reduce((n, it) => n + it.count, 0) : 0;
   return (
     <ul className="inbox-items">
-      {g.items.map((it) => (
-        <li key={it.alert_id}>
+      {g.items.map((it, i) => (
+        <li key={`${it.alert_id}:${i}`}>
           <span>{time(it.time)}</span>
-          <code>{it.text}</code>
+          <code>{recordText(it.text)}</code>
           {it.count > 1 && <em>×{it.count}</em>}
           <button className="link-btn" onClick={() => openAlert(it.alert_id)}>
             {tr("详情", "Details")}
           </button>
         </li>
       ))}
-      {hidden > 0 && <li className="quiet">{tr("另有 ", "Plus ")}{hidden}{tr(" 条同类记录", " similar records")}</li>}
+      {unplaced > 0 ? <li className="quiet">{tr("另有 {0} 次改动没有列在这里，请在详情里核对", "{0} more changes are not listed here. Check them in the details.", unplaced)}</li> : hidden > 0 && <li className="quiet">{tr("另有 ", "Plus ")}{hidden}{tr(" 条同类记录", " similar records")}</li>}
     </ul>
   );
 }
@@ -290,13 +294,13 @@ function Matter(props: MatterProps & { selected: boolean; pick: () => void }) {
         </span>
         <div className="matter-text">
           <h3>
-            {g.title}
+            {recordText(g.title)}
             <small>
               {g.count > 1 ? tr("{0} 次 · ", "{0} occurrences · ", g.count) : ""}
               {time(g.last).slice(0, 11)}
             </small>
           </h3>
-          <p>{g.explain}</p>
+          <p>{recordText(g.explain)}</p>
           <button
             className="inbox-more"
             aria-expanded={open}
@@ -320,7 +324,7 @@ function Matter(props: MatterProps & { selected: boolean; pick: () => void }) {
         <div className="matter-more">
           <p className="inbox-advice">
             <b>{tr("建议", "Suggestions")}</b>
-            {g.advice}
+            {recordText(g.advice)}
           </p>
           <Records g={g} openAlert={openAlert} />
         </div>
@@ -350,21 +354,21 @@ function MatterDetail(props: MatterProps) {
       </p>
       <AnalyzeButton
         api={api}
-        subject={{ kind: "inbox", ids: g.alert_ids, label: g.title }}
+        subject={{ kind: "inbox", ids: g.alert_ids, label: recordText(g.title) }}
       />
     </div>
   ) : null;
   return (
     <aside
       className={`inbox-detail ${g.risk}`}
-      aria-label={tr("「{0}」的详情", "Details for “{0}”", g.title)}
+      aria-label={tr("「{0}」的详情", "Details for “{0}”", recordText(g.title))}
     >
       <header>
         <span className="matter-icon">
           <Icon size={22} />
         </span>
         <div>
-          <h3>{g.title}</h3>
+          <h3>{recordText(g.title)}</h3>
           <small>
             {g.count > 1
               ? tr("{0} 次 · 最早 {1} · 最近 {2}", "{0} times · First {1} · Last {2}", g.count, time(g.first), time(g.last))
@@ -376,11 +380,11 @@ function MatterDetail(props: MatterProps) {
         <div className="detail-col">
           <section>
             <h4>{tr("发生了什么", "What happened")}</h4>
-            <p>{g.explain}</p>
+            <p>{recordText(g.explain)}</p>
           </section>
           <section>
             <h4>{tr("建议", "Suggestions")}</h4>
-            <p>{g.advice}</p>
+            <p>{recordText(g.advice)}</p>
           </section>
         </div>
         {ai && (
