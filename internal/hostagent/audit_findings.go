@@ -107,8 +107,10 @@ var mailProgram = regexp.MustCompile(`^` + mailProgramPath + `$`)
 // PHP's mail() starts a shell with the mail program and nothing else in it. Only
 // that exact form counts: the options that say who the letter is from and that it
 // comes on standard input, and no character the shell would act on. Options that
-// write a log or read another configuration, which is how mail() has been turned
-// into code execution, do not qualify.
+// write a log or read another configuration do not qualify; they have been used to
+// turn mail() into code execution. The other way, a library that the script names
+// in the environment, does not show in the arguments. What such a library then
+// starts or connects to is a system call of its own and is judged as one.
 var mailInvocation = func() *regexp.Regexp {
 	const word = `[A-Za-z0-9][A-Za-z0-9._+=@-]*`
 	return regexp.MustCompile(`^` + mailProgramPath + `(?: +-(?:t|i|ti|oi|oem|[fr] *(?:` + word + `|'` + word + `'|"` + word + `")))* *$`)

@@ -63,14 +63,16 @@ func TestGuessingIsSeenWhenTheSiteNeverSaysNo(t *testing.T) {
 	}
 	scan := repeatLine(19, loginLine{"GET", "/backup.sql", 404, 146})
 	for name, lines := range map[string][]loginLine{
-		"login page again":        wordpress,
-		"page fetched every time": repeatLine(12, loginLine{"GET", "/wp-login.php", 200, 5500}, page),
-		"api with a short answer": repeatLine(15, loginLine{"POST", "/api/user/login", 200, 64}),
-		"redirected back":         repeatLine(15, loginLine{"POST", "/admin/login", 302, 350}, loginLine{"GET", "/admin/login", 200, 4100}),
-		"first answer differs":    append([]loginLine{{"POST", "/wp-login.php", 200, 9000}}, wordpress...),
-		"after a scan":            append(scan, wordpress...),
-		"over xml-rpc":            repeatLine(15, loginLine{"POST", "/xmlrpc.php", 200, 403}),
-		"thinkphp controller":     repeatLine(15, loginLine{"POST", "/admin/login/index.html", 200, 58}),
+		"login page again":                 wordpress,
+		"page fetched every time":          repeatLine(12, loginLine{"GET", "/wp-login.php", 200, 5500}, page),
+		"api with a short answer":          repeatLine(15, loginLine{"POST", "/api/user/login", 200, 64}),
+		"redirected back":                  repeatLine(15, loginLine{"POST", "/admin/login", 302, 350}, loginLine{"GET", "/admin/login", 200, 4100}),
+		"first answer differs":             append([]loginLine{{"POST", "/wp-login.php", 200, 9000}}, wordpress...),
+		"after a scan":                     append(scan, wordpress...),
+		"over xml-rpc":                     repeatLine(15, loginLine{"POST", "/xmlrpc.php", 200, 403}),
+		"one address in several spellings": repeatLine(5, page, loginLine{"POST", "//wp-login.php", 200, 5657}, loginLine{"POST", "/./wp-login.php/", 200, 5657}),
+		"robots.txt in between":            repeatLine(12, page, loginLine{"GET", "/robots.txt", 200, 67}),
+		"thinkphp controller":              repeatLine(15, loginLine{"POST", "/admin/login/index.html", 200, 58}),
 	} {
 		got := readLogins(t, lines)
 		if len(got) != 1 || got["login_same_reply"].Severity != "medium" {

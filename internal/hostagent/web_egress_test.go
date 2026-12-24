@@ -33,6 +33,7 @@ func TestOnlyAnUnusualConnectionIsRated(t *testing.T) {
 		{feedPHP, "198.51.100.7", 3306, "medium"},
 		{"/usr/bin/msmtp", "198.51.100.7", 587, "low"}, // the program it leaves its mail to
 		{"/usr/bin/msmtp", "198.51.100.7", 443, "medium"},
+		{"/usr/bin/msmtp", "10.0.0.5", 3306, "medium"},
 		{"/tmp/msmtp", "198.51.100.7", 587, "medium"},
 		{"/usr/bin/curl", "198.51.100.7", 443, "medium"},
 		{"/usr/bin/bash", "10.0.0.5", 3306, "medium"},

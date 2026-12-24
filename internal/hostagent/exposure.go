@@ -36,6 +36,7 @@ type listenerView struct {
 	// LastProgram is the last program read on this port, for a read that could
 	// not tell. Not knowing who holds a port is not proof that it changed hands.
 	LastProgram string
+	executable  string
 }
 
 func (v listenerView) known() string {
@@ -47,12 +48,22 @@ func (v listenerView) known() string {
 
 // A service that restarts while the inventory runs is missing from one snapshot
 // and back in the next. The port is remembered so that its return is compared
-// with what it was instead of being reported as new.
-const closedListenerMemory = 7 * 24 * time.Hour
+// with what it was instead of being reported as new. After a while only the same
+// program is taken for the same service: a port that was given up is as good a
+// place as any for somebody else.
+const (
+	closedListenerMemory = 24 * time.Hour
+	closedListenerPause  = time.Hour
+)
 
 type closedListener struct {
 	view listenerView
 	at   time.Time
+}
+
+func (c closedListener) recalled(now listenerView, open bool, at time.Time) bool {
+	gone := at.Sub(c.at)
+	return gone < closedListenerPause || gone < closedListenerMemory && (!open || now.executable != "" && now.executable == c.view.executable)
 }
 
 type exposureState struct {
@@ -63,10 +74,10 @@ type exposureState struct {
 }
 
 // before is everything a new listener set is compared with.
-func (e *exposureState) before(at time.Time) map[string]listenerView {
+func (e *exposureState) before(now map[string]listenerView, at time.Time) map[string]listenerView {
 	out := make(map[string]listenerView, len(e.views)+len(e.closed))
 	for key, gone := range e.closed {
-		if at.Sub(gone.at) < closedListenerMemory {
+		if view, open := now[key]; gone.recalled(view, open, at) {
 			out[key] = gone.view
 		}
 	}
@@ -125,16 +136,16 @@ func listenerViews(s inventory.Snapshot) map[string]listenerView {
 		if asset.Port == 0 || asset.Protocol != "tcp" {
 			continue
 		}
-		program := ""
+		program, executable := "", ""
 		for _, pr := range asset.Processes {
 			if base := programName(pr.Executable); base != "" {
-				program = base
+				program, executable = base, strings.TrimSuffix(pr.Executable, " (deleted)")
 				break
 			}
 		}
 		view := listenerView{
 			Port: asset.Port, Protocol: asset.Protocol, Address: asset.Address,
-			BindScope: asset.BindScope, Program: program, AssetID: asset.ID,
+			BindScope: asset.BindScope, Program: program, AssetID: asset.ID, executable: executable,
 		}
 		// One port can be bound more than once. What counts is the widest bind.
 		key := listenerKey(view)
@@ -263,7 +274,7 @@ func (a *Agent) CheckExposure(ctx context.Context, snapshot inventory.Snapshot) 
 		return
 	}
 	a.mu.Unlock()
-	before := previous.before(snapshot.CollectedAt)
+	before := previous.before(now, snapshot.CollectedAt)
 	findings := exposureEvents(before, now, snapshot.CollectedAt)
 	next := previous.next(before, now, snapshot.CollectedAt)
 	for i, finding := range findings {

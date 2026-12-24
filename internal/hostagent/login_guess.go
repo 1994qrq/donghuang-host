@@ -34,7 +34,7 @@ const (
 // that waits for a QR code to be scanned, or asks whether a session is still
 // alive, gets the same answer every second and is nobody guessing.
 func loginForm(p string) bool {
-	p = strings.ToLower(strings.TrimSuffix(p, "/"))
+	p = strings.ToLower(p)
 	step := path.Base(p)
 	if name := strings.TrimSuffix(step, path.Ext(step)); name == "index" || name == "submit" {
 		step = path.Base(path.Dir(p))
@@ -56,12 +56,15 @@ func loginForm(p string) bool {
 // observeLogin counts one line towards the source's one-minute window and says
 // what it completes, at most once per window.
 func (client *ClientObservation) observeLogin(ev Event) loginSign {
-	form := loginForm(ev.Path)
-	if !form && ev.HTTPStatus < 400 {
+	// One address written in several ways is one address, and fetching robots.txt
+	// in between does not make a visitor of a program.
+	p := path.Clean("/" + ev.Path)
+	form := loginForm(p)
+	if !form && ev.HTTPStatus < 400 && !staticFile.MatchString(p) {
 		client.LoginOthers++
 	}
 	refused := (ev.HTTPStatus == 401 || ev.HTTPStatus == 403) && loginPath.MatchString(ev.Path)
-	where := sensorID("login", strings.ToLower(ev.VHost), ev.Path)
+	where := sensorID("login", strings.ToLower(ev.VHost), p)
 	if refused {
 		client.LoginFailures++
 		if client.LoginFailures < loginFailureBurst || client.LoginAlerted {

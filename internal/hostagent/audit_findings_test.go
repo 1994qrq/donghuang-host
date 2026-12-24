@@ -2,6 +2,7 @@ package hostagent
 
 import (
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -157,4 +158,34 @@ func TestAShellIsReportedWithoutItsArguments(t *testing.T) {
 	f.syscall("donghuang_service_exec", "59", "/usr/bin/bash")
 	f.process("PROCTITLE", nil)
 	reported(f, "the arguments came first")
+}
+
+// The kernel quotes a plain string and writes any other in hexadecimal. A file
+// or an argument that only looks like hexadecimal is taken as it stands.
+func TestAQuotedValueIsNotDecoded(t *testing.T) {
+	letter := strings.ToUpper(hex.EncodeToString([]byte("/usr/sbin/sendmail -t -i")))
+	for command, want := range map[string]int{letter: 1, `"` + letter + `"`: 0} {
+		f := newAuditFeed(t)
+		f.a.inventory.Assets = []inventory.Asset{{ID: "web", ObservedType: "php_fpm"}}
+		f.a.mu.Lock()
+		state := f.a.stateCopyLocked(f.a.effectiveCursorLocked())
+		row := func(kind string, fields map[string]string) {
+			fields["_TRANSPORT"], fields["_AUDIT_TYPE_NAME"], fields["_AUDIT_ID"], fields["_BOOT_ID"] = "audit", kind, "77", feedBoot
+			fields["__REALTIME_TIMESTAMP"] = fmt.Sprint(f.at.UnixMicro())
+			line, _ := json.Marshal(fields)
+			f.a.observeAuditLocked(line, &state, f.at)
+		}
+		row("SYSCALL", map[string]string{"_AUDIT_FIELD_KEY": "donghuang_user_exec", "_AUDIT_FIELD_ARCH": "c000003e", "_AUDIT_FIELD_SYSCALL": "59", "_AUDIT_FIELD_SUCCESS": "yes", "_PID": "900001", "_PPID": "900000", "_EXE": "/usr/bin/dash"})
+		row("EXECVE", map[string]string{"MESSAGE": `EXECVE argc=3 a0="sh" a1="-c" a2=` + command, "_AUDIT_FIELD_ARGC": "3", "_AUDIT_FIELD_A1": `"-c"`, "_AUDIT_FIELD_A2": command})
+		f.a.mu.Unlock()
+		mail := 0
+		for _, r := range state.Sensors.Audit {
+			if r.Mail {
+				mail++
+			}
+		}
+		if mail != want {
+			t.Errorf("%s counts as mail: %d", command, mail)
+		}
+	}
 }

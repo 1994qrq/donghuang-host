@@ -187,12 +187,15 @@ func (a *Agent) observeAuditRowLocked(row map[string]json.RawMessage, line []byt
 	if len(msg) > 16384 {
 		return false
 	}
-	fields := map[string]string{}
+	// The kernel writes a plain string in quotes and any other in hexadecimal
+	// without them. A file that is merely named 2F746D70 is not /tmp.
+	fields, literal := map[string]string{}, map[string]bool{}
 	for _, m := range auditField.FindAllStringSubmatch(msg, -1) {
-		fields[m[1]] = m[2]
+		fields[m[1]], literal[m[1]] = m[2], true
 	}
 	for _, m := range auditBareField.FindAllStringSubmatch(msg, -1) {
 		if _, ok := fields[m[1]]; !ok {
+			literal[m[1]] = strings.HasPrefix(m[2], `"`)
 			fields[m[1]] = strings.Trim(m[2], `"`)
 		}
 	}
@@ -201,6 +204,7 @@ func (a *Agent) observeAuditRowLocked(row map[string]json.RawMessage, line []byt
 		if v == "" {
 			v = fields[k]
 		}
+		plain := literal[k] || strings.HasPrefix(v, `"`)
 		if strings.HasPrefix(v, `"`) {
 			if decoded, e := strconv.Unquote(v); e == nil {
 				v = decoded
@@ -208,7 +212,7 @@ func (a *Agent) observeAuditRowLocked(row map[string]json.RawMessage, line []byt
 		}
 		switch k {
 		case "name", "cwd", "exe", "a1", "a2", "a3":
-			if b, e := hex.DecodeString(v); e == nil && len(b) > 0 && b[0] == '/' {
+			if b, e := hex.DecodeString(v); !plain && e == nil && len(b) > 0 && b[0] == '/' {
 				v = string(b)
 			}
 		}

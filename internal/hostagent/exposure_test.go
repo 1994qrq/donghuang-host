@@ -214,6 +214,24 @@ func TestARestartedServiceIsNotANewListener(t *testing.T) {
 	}
 }
 
+// A service that is switched off for the night is itself in the morning. A port
+// that was free for that long and is held by something else, or by something that
+// could not be read, is a new one.
+func TestAPortFreeForHoursIsRememberedForItsProgramOnly(t *testing.T) {
+	python := listening(8000, "all_interfaces", "0.0.0.0", "/usr/bin/python3")
+	for exe, want := range map[string]int{"/usr/bin/python3": 0, "/usr/bin/python3 (deleted)": 0, "/tmp/python3": 1, "": 1} {
+		a, at := exposureTestAgent(t), time.Now()
+		a.CheckExposure(context.Background(), exposureSnapshot(at, python))
+		for hour := range 9 {
+			a.CheckExposure(context.Background(), exposureSnapshot(at.Add(time.Duration(hour)*time.Hour+time.Minute)))
+		}
+		a.CheckExposure(context.Background(), exposureSnapshot(at.Add(9*time.Hour), listening(8000, "all_interfaces", "0.0.0.0", exe)))
+		if alerts := exposureAlerts(a); len(alerts) != want || want == 1 && alerts[0].Kind != "exposure_new" {
+			t.Errorf("%q: %+v", exe, alerts)
+		}
+	}
+}
+
 func TestTheWidestBindOfAPortCounts(t *testing.T) {
 	wide, local := listening(3306, "all_interfaces", "0.0.0.0", "/usr/sbin/mysqld"), listening(3306, "loopback", "127.0.0.1", "/usr/sbin/mysqld")
 	for _, assets := range [][]inventory.Asset{{wide, local}, {local, wide}} {

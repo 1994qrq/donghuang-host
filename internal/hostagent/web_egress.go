@@ -41,10 +41,16 @@ func (a *Agent) egressSeverityLocked(chain []ProcessEvidence, assets []string, i
 // deliversMail is for a site that leaves its letters to msmtp or a like program,
 // which then does the talking to the mail server.
 func deliversMail(chain []ProcessEvidence, port uint16) bool {
-	return len(chain) > 0 && port != 80 && port != 443 && mailProgram.MatchString(chain[0].Executable)
+	switch port {
+	case 25, 53, 465, 587:
+		return len(chain) > 0 && mailProgram.MatchString(chain[0].Executable)
+	}
+	return false
 }
 
-// ownProgramLocked tells whether the service itself did it, not something it started.
+// ownProgramLocked tells whether the service itself did it, not something it
+// started. A Python or Node site that starts its own interpreter once more looks
+// the same here, as does any code that runs inside the service.
 func (a *Agent) ownProgramLocked(chain []ProcessEvidence, assets []string) bool {
 	if len(chain) == 0 {
 		return false
