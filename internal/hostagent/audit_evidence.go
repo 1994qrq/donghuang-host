@@ -490,6 +490,11 @@ func isSiteScript(p string) bool {
 }
 
 func (a *Agent) addObservationLocked(state *State, ev Event, severity string) bool {
+	if ev.ID == "" {
+		// Two events without an id are not the same event. Comparing the empty ids
+		// would keep the first of them for ever and drop every later one.
+		ev.ID = sensorID("unnamed", ev.Kind, ev.Time.UTC().Format(time.RFC3339Nano), ev.Source, ev.Path, ev.Summary)
+	}
 	for _, have := range state.Events {
 		if have.ID == ev.ID {
 			return false
