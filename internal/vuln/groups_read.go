@@ -36,8 +36,8 @@ func GroupInventoryInput(s inventory.Snapshot) GroupInventory {
 }
 
 type GroupRuntimeComponent struct {
-	ID, Component, Ownership, SubjectKey, EvidenceID, State string
-	Persistent                                              bool
+	ID, Component, Ownership, SubjectKey, EvidenceID, State, Executable string
+	Persistent                                                          bool
 }
 
 type GroupRuntimeInput struct {
@@ -53,7 +53,7 @@ func RuntimeGroupInput(s inventory.Snapshot, proofs []Coverage) GroupRuntimeInpu
 		out.Components = make([]GroupRuntimeComponent, len(s.RuntimeComponents))
 	}
 	for i, c := range s.RuntimeComponents {
-		out.Components[i] = GroupRuntimeComponent{c.ID, c.Component, c.Ownership, c.SubjectKey, c.EvidenceID, c.State, c.Persistent}
+		out.Components[i] = GroupRuntimeComponent{c.ID, c.Component, c.Ownership, c.SubjectKey, c.EvidenceID, c.State, c.Executable, c.Persistent}
 	}
 	return out
 }
@@ -141,7 +141,7 @@ type runtimeDisplayInput struct {
 func prepareRuntimeDisplay(input GroupRuntimeInput) runtimeDisplayInput {
 	snapshot := inventory.Snapshot{CollectedAt: input.CollectedAt, RuntimeHostKey: input.RuntimeHostKey}
 	for _, c := range input.Components {
-		snapshot.RuntimeComponents = append(snapshot.RuntimeComponents, inventory.RuntimeComponent{ID: c.ID, Component: c.Component, Ownership: c.Ownership, SubjectKey: c.SubjectKey, EvidenceID: c.EvidenceID, State: c.State, Persistent: c.Persistent})
+		snapshot.RuntimeComponents = append(snapshot.RuntimeComponents, inventory.RuntimeComponent{ID: c.ID, Component: c.Component, Ownership: c.Ownership, SubjectKey: c.SubjectKey, EvidenceID: c.EvidenceID, State: c.State, Executable: c.Executable, Persistent: c.Persistent})
 	}
 	proofs := map[string]Coverage{}
 	for _, proof := range input.Coverage {
@@ -162,6 +162,7 @@ func finalizeRuntimeEntry(entry groupCoreEntry, assets map[string]GroupAsset, in
 	}
 	completeRuntimeDisplayGroup(&f, entry.members, input.snapshot, input.proofs)
 	finishDisplayGroup(&f, entry.members, entry.refs, assets)
+	runtimeAdvice(&f, entry.members, input.snapshot.RuntimeComponents)
 	return f
 }
 

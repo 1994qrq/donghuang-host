@@ -362,6 +362,8 @@ func finishDisplayGroup(g *Finding, raw []Finding, refs []groupMemberRef, assets
 		g.NextAction = "按此应用环境核对依赖与来源；安装版本判断和运行代码复测分别处理"
 		if g.DiskAssessment == "not_affected" {
 			g.NextAction = "该安装元数据版本已排除；继续核验运行代码，或由管理员接管尚未确认的运行范围"
+		} else if strings.HasPrefix(g.AppInstallationPath, panelRoot+"panel/") {
+			g.NextAction = "这是宝塔面板自己的运行环境，随面板升级一起更新；不要在里面单独替换软件包"
 		}
 	case g.Status == "removed" && g.ReasonCode == "package_removed":
 		g.NextAction = "软件包已卸载，无需处理；移除不计为漏洞修复"

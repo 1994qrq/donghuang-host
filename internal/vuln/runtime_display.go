@@ -2,6 +2,7 @@ package vuln
 
 import (
 	"donghuang/internal/inventory"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -16,7 +17,9 @@ func completeRuntimeDisplayGroup(group *Finding, members []Finding, s inventory.
 		group.RuntimeMembers = append(group.RuntimeMembers, RuntimeMemberAssessment{ID: f.ID, SubjectKey: f.RuntimeSubjectKey, ComponentIDs: append([]string{}, f.RuntimeComponentIDs...), Version: f.Installed, Status: f.Status, Reason: f.Reason})
 		versions = appendUnique(versions, f.Installed)
 		if f.Fixed != "" {
-			fixes = appendUnique(fixes, f.Fixed)
+			for _, fix := range strings.Split(f.Fixed, " / ") {
+				fixes = appendUnique(fixes, fix)
+			}
 		}
 		complete = complete && f.Status == "not_affected" && currentRuntimeEvidence(f, s) && len(f.CoverageIDs) > 0
 		for _, id := range f.CoverageIDs {
@@ -40,7 +43,7 @@ func completeRuntimeDisplayGroup(group *Finding, members []Finding, s inventory.
 		group.Status, group.ReasonCode, group.Reason = "unknown", "runtime_group_incomplete", "部分安装或历史成员缺少完整核验；已核对成员的不受影响结论不覆盖其他安装"
 	}
 	sort.Strings(versions)
-	sort.Strings(fixes)
+	slices.SortFunc(fixes, CompareDeb)
 	group.Installed = strings.Join(versions, " / ")
 	group.Fixed = strings.Join(fixes, " / ")
 	sort.Slice(group.RuntimeMembers, func(i, j int) bool { return group.RuntimeMembers[i].ID < group.RuntimeMembers[j].ID })

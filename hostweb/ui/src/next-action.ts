@@ -1,10 +1,13 @@
 import { tr } from "./language";
 
-// The agent writes its advice in Chinese from a fixed list (internal/vuln/groups.go).
+// The agent writes its advice in Chinese from a fixed list (internal/vuln/groups.go, runtime_fix.go).
 // TestNextActionsHaveEnglish keeps this table complete.
 const english: Record<string, string> = {
   "按此应用环境核对依赖与来源；安装版本判断和运行代码复测分别处理": "Check the dependency and its source in this environment. Assess the installed version and the running code separately.",
   "该安装元数据版本已排除；继续核验运行代码，或由管理员接管尚未确认的运行范围": "The installed version is ruled out. Verify the running code, or track the unconfirmed runtime scope manually.",
+  "这是宝塔面板自己的运行环境，随面板升级一起更新；不要在里面单独替换软件包": "This is the BT Panel's own runtime environment. A panel update replaces it. Do not change packages inside it.",
+  "这个版本分支没有修复；改用列出的修复版本之一，重启对应实例后复扫": "This release branch gets no fix. Move to one of the fixed versions listed, restart the instance, then rescan.",
+  "这个 PHP 分支没有修复；在宝塔软件商店安装列出的新版本，把网站切换过去，再停用旧版本": "This PHP branch gets no fix. Install a listed version from the BT Panel app store, switch the sites to it, then retire the old one.",
   "软件包已卸载，无需处理；移除不计为漏洞修复": "Package removed. No action needed. Removal does not count as a fix.",
   "保留本地移除回执，另行核验救援镜像；移除不计为漏洞修复": "Keep the local removal record and check rescue images separately. Removal does not count as a fix.",
   "保留修复记录，按周期复扫": "Keep the fix record and rescan on schedule.",

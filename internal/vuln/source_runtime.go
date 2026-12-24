@@ -113,7 +113,7 @@ func (f *Fetcher) runtimeProduct(ctx context.Context, s inventory.Snapshot, comp
 				}
 			}
 			for _, g := range groups {
-				fixed := ""
+				fixed, published := "", []UpstreamRange{}
 				unconditional, candidate, unsupported := false, false, false
 				excluded := priorCVEs[c.ID] && len(c.Configurations) > 0
 				versionExcluded := component == "nodejs" && priorCVEs[c.ID] && len(c.Configurations) > 0
@@ -129,6 +129,7 @@ func (f *Fetcher) runtimeProduct(ctx context.Context, s inventory.Snapshot, comp
 					candidate, unsupported = candidate || hit, unsupported || uncertain
 					if !config.Negate && (config.Operator == "" || config.Operator == "OR") {
 						ranges, rr := nvdRanges(config.Nodes, component, raw, src)
+						published = append(published, ranges...)
 						for _, rawRange := range ranges {
 							r, valid := runtimeNVDRange(rawRange, component)
 							if !valid {
@@ -137,12 +138,7 @@ func (f *Fetcher) runtimeProduct(ctx context.Context, s inventory.Snapshot, comp
 							}
 							if r.contains(g.version) {
 								unconditional = true
-								branch := strings.Split(g.version, ".")
-								prefix := branch[0] + "."
-								if component != "nodejs" && len(branch) >= 2 {
-									prefix += branch[1] + "."
-								}
-								if len(branch) >= 2 && r.Upper != "" && !r.UpperInclusive && strings.HasPrefix(r.Upper, prefix) && (fixed == "" || CompareDeb(r.Upper, fixed) > 0) {
+								if r.Upper != "" && !r.UpperInclusive && releaseBranch(component, r.Upper) == releaseBranch(component, g.version) && (fixed == "" || CompareDeb(r.Upper, fixed) > 0) {
 									fixed = r.Upper
 								}
 								refs = append(refs, rr...)
@@ -182,6 +178,9 @@ func (f *Fetcher) runtimeProduct(ctx context.Context, s inventory.Snapshot, comp
 				}
 				if unconditional {
 					status, code, reason = "suspected", "upstream_match", "运行 PHP 版本命中 NVD 上游范围；自编译组件可能带有本地补丁，配置及可利用性待核验"
+					if fixed == "" {
+						fixed = otherBranchFixes(published, component, g.version)
+					}
 				}
 				if len(g.components) == 0 && g.stale && unconditional {
 					status, code, reason = "unknown", "runtime_stale", "PHP 二进制版本命中公告候选，但进程仍映射已替换的动态库或运行态不完整；应安排重启后复扫，不能据磁盘升级认定已修复"
