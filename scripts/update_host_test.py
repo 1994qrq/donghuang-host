@@ -619,6 +619,39 @@ class StateDowngradeTests(unittest.TestCase):
             with patch.object(MODULE,'STATE_FILES',files),patch.object(MODULE.subprocess,'run') as calls:
                 self.assertEqual(MODULE.downgrade_state(root,rows),[]);calls.assert_not_called()
                 self.assertEqual(delta.read_bytes(),b'packed sensor fixture\n')
+            # Every frame carries a hash of the whole state as the newer program
+            # writes it, so an older one that knows the format still refuses it.
+            with patch.object(MODULE,'STATE_FILES',files),patch.object(MODULE.subprocess,'run',side_effect=native) as calls:
+                self.assertEqual(len(MODULE.downgrade_state(root,rows,older=True)),1)
+                self.assertEqual(calls.call_count,2);self.assertFalse(delta.exists())
+            self.assertEqual(files[0][0].read_bytes(),merged)
+            # Nothing pending, nothing to merge.
+            with patch.object(MODULE,'STATE_FILES',files),patch.object(MODULE.subprocess,'run') as calls:
+                self.assertEqual(MODULE.downgrade_state(root,rows,older=True),[]);calls.assert_not_called()
+
+    def test_going_back_to_an_older_release_is_recognised(self):
+        with tempfile.TemporaryDirectory() as d:
+            share,package=Path(d)/'share',Path(d)/'package'
+            share.mkdir();package.mkdir()
+            with patch.object(MODULE,'INSTALLED_SHARE',share):
+                (package/'VERSION').write_text('v0.2.3\n')
+                self.assertFalse(MODULE.older_release(package))  # a repair without an installed version
+                for have,want,older in (('v0.2.4','v0.2.3',True),('v0.2.4','v0.2.4',False),('v0.2.4','v0.3.0',False),
+                                        ('v0.2.10','v0.2.9',True),('v0.2.4','v0.2.4-rc.1',True),('v0.2.4-rc.1','v0.2.4',False),
+                                        ('local','v0.2.3',False),('v0.2.4','local',False)):
+                    (share/'VERSION').write_text(have+'\n');(package/'VERSION').write_text(want+'\n')
+                    self.assertEqual(MODULE.older_release(package),older,(have,want))
+
+    def test_rollback_asks_for_the_merge(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            (root/'manifest.json').write_text(json.dumps([{'path':p,'slot':str(i),'exists':False} for i,p in enumerate(MODULE.PATHS)]))
+            with patch.object(MODULE,'check_retained_history',return_value=[]),patch.object(MODULE,'quiesce'), \
+                 patch.object(MODULE,'UPDATE_WATCH',str(root/'absent')), \
+                 patch.object(MODULE.subprocess,'run',return_value=type('R',(),{'returncode':1})()), \
+                 patch.object(MODULE,'downgrade_state',side_effect=ValueError('stop here')) as merge:
+                with self.assertRaisesRegex(ValueError,'stop here'):MODULE.restore(root,keep_state=True)
+            self.assertTrue(merge.call_args.kwargs['older'])
 
 
 @unittest.skipIf(os.name == 'nt', 'root helper imports native Unix account and lock APIs')

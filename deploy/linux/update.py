@@ -693,7 +693,22 @@ def check_retained_history(directory, manifest, *, convert=False):
     return check_history_reader(directory/share['slot']/'snapshot-read-limit', convert=convert)
 
 
-def downgrade_state(directory, manifest):
+def release_order(text):
+    """Orders release names; None for a name that is not one."""
+    match = re.fullmatch(r'v?([0-9]{1,6})\.([0-9]{1,6})\.([0-9]{1,6})(-.{1,64})?', text.strip())
+    return (*map(int, match.group(1, 2, 3)), match[4] is None) if match else None
+
+
+def older_release(package):
+    try:
+        have = release_order((INSTALLED_SHARE / 'VERSION').read_text())
+    except OSError:
+        return False
+    want = release_order((package / 'VERSION').read_text())
+    return have is not None and want is not None and want < have
+
+
+def downgrade_state(directory, manifest, older=False):
     """Called only after quiesce, while the dual-reader binary is installed.
 
     Stage and validate ALL selected files before publishing any conversion. A partial
@@ -732,7 +747,10 @@ def downgrade_state(directory, manifest):
         if not delta_v3 or not stat.S_ISREG(info.st_mode) or info.st_size != 2 or batch_marker.read_bytes()!=b'1\n':
             raise ValueError('Invalid target observation batch delta capability')
         delta_v4 = True
-    merge_host_delta = codec < 2 or not delta_v4
+    # A capability marker names a frame format. Each frame is also bound to a hash
+    # of the whole state, so an older program that knows the format still refuses
+    # frames from one that records more. Going back always merges them.
+    merge_host_delta = older or codec < 2 or not delta_v4
     if codec == 4 and not merge_host_delta:
         return []
     staged, converted = [], []
@@ -866,7 +884,7 @@ def restore(directory, keep_state=False, before_replace=None):
     if keep_state:
         try:
             history_conversion = check_retained_history(directory,manifest,convert=True)
-            restore.state_conversion = downgrade_state(directory, manifest) + history_conversion
+            restore.state_conversion = downgrade_state(directory, manifest, older=True) + history_conversion
             if before_replace is not None:
                 before_replace(restore.state_conversion)
         except Exception as error:
@@ -982,7 +1000,7 @@ def install_candidate(package, directory, receipt):
         # archives already fail the reader precheck and use explicit rollback.
         marker = package / 'state-codec-gzip'
         if marker.exists() or marker.is_symlink():
-            receipt['state_conversion'] = downgrade_state(package, [{'path': '/usr/local/share/donghuang-host', 'slot': '.'}]) + history_conversion
+            receipt['state_conversion'] = downgrade_state(package, [{'path': '/usr/local/share/donghuang-host', 'slot': '.'}], older=older_release(package)) + history_conversion
         # Audit input was configured at first installation; upgrades do not
         # restart shared journald or expand that operator policy.
         started = time.monotonic()
