@@ -630,7 +630,7 @@ export function RepairPage({ api, revision, receiptID }: { api: API; revision: n
         {!data ? tr("修复执行器状态待核对", "Repair executor unverified") : data.available
           ? tr("修复执行器已就绪", "Repair executor ready")
           : tr("修复执行器未就绪；安装新版助手后可使用", "Repair executor unavailable. Install the updated helper.")}{" "}
-        · {data?.permission}
+        · {recordText(data?.permission)}
       </p>
       <button
         className="btn primary"

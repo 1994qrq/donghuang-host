@@ -89,10 +89,13 @@ button.metric:hover {
   line-height: 1.55;
 }
 .vuln-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   white-space: nowrap;
+}
+.vuln-actions > * {
+  vertical-align: middle;
+}
+.vuln-actions > * + * {
+  margin-left: 6px;
 }
 .vuln-more-btn svg {
   transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.3, 1.2);

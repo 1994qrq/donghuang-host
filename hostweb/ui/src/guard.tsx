@@ -531,7 +531,7 @@ export function EmergencyPanel({
           <p className="help">{tr("开启后的规则（写在程序里，AI 不能改变）：", "Rules after activation (fixed in the program):")}</p>
           <ul className="rule-list">
             {(info?.rules || []).map((r) => (
-              <li key={r}>{r}</li>
+              <li key={r}>{recordText(r)}</li>
             ))}
           </ul>
         </div>

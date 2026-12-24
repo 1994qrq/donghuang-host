@@ -827,7 +827,7 @@ export function AIPage({ api, revision, refresh }: { api: API; revision: number;
       <div className="ai-strip">
         {data.purposes.map((p) => (
           <div key={p.id} className={`ai-strip-item ${p.state} ${p.fallback ? "fallback" : ""}`}>
-            <small>{p.name}</small>
+            <small>{recordText(p.name)}</small>
             <strong>{p.state === "ready" ? name(p.active || "") : stateText[p.state] || p.state}</strong>
             <span>{p.state === "ready" ? (p.fallback ? tr("主用不可用，备用接管中", "Primary unavailable, fallback active") : p.model) : tr("此用途暂不调用 AI", "AI disabled for this task")}</span>
           </div>

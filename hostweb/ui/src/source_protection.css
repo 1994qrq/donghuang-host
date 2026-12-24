@@ -1,4 +1,7 @@
 .source-protection-list { display: grid; gap: 12px; min-width: 0; }
+/* A panel has no padding of its own: tables and pagers reach its edges. */
+.panel > .quiet,
+.panel > .source-protection-list > :not(.pager) { margin-inline: 24px; }
 .source-protection { border: 1px solid var(--border); background: var(--surface-panel); border-radius: 12px; padding: 16px; min-width: 0; overflow-wrap: anywhere; }
 .source-protection > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .source-protection > p { margin: 8px 0; }

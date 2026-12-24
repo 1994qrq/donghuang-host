@@ -266,7 +266,7 @@ function english(text: string): string | null {
   if (reading === undefined) {
     reading = chinese.test(text) ? withEnding(text) ?? whole(text) : listed(text);
     // A value that swallowed the next sentence: read them one by one if possible.
-    if (reading === null || /[。；]/.test(reading)) reading = inParts(text) ?? reading;
+    if (reading === null || /[。；]/.test(reading)) reading = inParts(text) ?? labelled(text) ?? reading;
     if (known.size >= 4000) known.clear();
     known.set(text, reading);
   }
@@ -306,6 +306,13 @@ function inParts(text: string): string | null {
     if (first !== null && second !== null) return `${closed(first)} ${second}`.trimEnd();
   }
   return null;
+}
+
+// "php：…": the name of what the text is about needs no reading.
+function labelled(text: string): string | null {
+  const [, label, rest] = text.match(/^([^：\p{Script=Han}]+)：(.+)$/su) ?? [];
+  const reading = rest ? english(rest) : null;
+  return reading === null ? null : `${label}: ${reading}`;
 }
 
 /** The English for a text the host wrote, or the text itself. */

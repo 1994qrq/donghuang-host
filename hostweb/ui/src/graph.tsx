@@ -53,9 +53,9 @@ type Graph = {
 };
 type Folded = { title: string; subtitle: string; severity?: string };
 const NODE_W = 208;
-const NODE_H = 112;
+const NODE_H = 126;
 const PITCH = 248;
-const ROW = 134;
+const ROW = 148;
 // More than this many version risks collapse into one node; the drawer lists
 // them all, so nothing is hidden, only grouped.
 const GROUP_VULNERABILITIES_OVER = 3;
@@ -208,7 +208,7 @@ function Story({ graph }: { graph: Graph }) {
   return (
     <p className="story">
       <b className="who">{source.title}</b>
-      {tr("", ": ")}{event.lead}
+      {tr("", ": ")}{event.lead?.replace(/[.。]$/, "")}
       {asset && (
         <>
           {tr("，碰到了服务 ", " reached service ")}<b className="svc">{asset.title}</b>{tr("（", " (")}
@@ -230,7 +230,7 @@ function Story({ graph }: { graph: Graph }) {
           {tr("，建议 ", ". Recommendation: ")}{plans.map((p) => p.title).join(tr("、", ", "))}
         </>
       )}
-      {tr("。", ".")}{done ? tr("已执行 {0} 项处置。", "{0} actions taken.", done) : tr("尚未执行处置。", "No actions taken yet.")}
+      {tr("。", ". ")}{done ? tr("已执行 {0} 项处置。", "{0} actions taken.", done) : tr("尚未执行处置。", "No actions taken yet.")}
     </p>
   );
 }

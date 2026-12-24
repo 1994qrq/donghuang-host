@@ -496,7 +496,8 @@
 }
 .fs-plane-k {
   flex: none;
-  width: 68px;
+  min-width: 68px;
+  max-width: 96px;
   color: var(--text-secondary);
   font-size: var(--text-xs);
 }
@@ -523,7 +524,7 @@
 }
 .fs-plane-v {
   flex: none;
-  width: 68px;
+  min-width: 68px;
   text-align: right;
   white-space: nowrap;
   font-size: var(--text-xs);

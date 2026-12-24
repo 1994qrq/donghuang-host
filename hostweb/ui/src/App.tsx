@@ -492,7 +492,7 @@ function Console({
             ) : enforcing || summary.data.status.replay ? (
               <span className={`state ${snapshotPending ? "warn" : enforcing ? "ok" : "brand"}`} title={snapshotAt ? tr("总览快照生成于 {0}", "Overview generated at {0}", time(snapshotAt)) : tr("来自上次完整总览", "From the last complete overview")}>
                 <i />
-                {snapshotPending && tr("上次快照：", "Last snapshot: ")}
+                {snapshotPending && tr("上次快照：", "Last known: ")}
                 {enforcing ? tr("自动拦截已开启", "Automatic blocking on") : tr("观察模式 · 只提醒不拦截", "Observe · Alerts only")}
               </span>
             ) : (
@@ -502,7 +502,7 @@ function Console({
                 title={tr("读取当前配置并预览开启自动拦截", "Read the current configuration and preview automatic blocking")}
               >
                 <i />
-                {snapshotPending && tr("上次快照：", "Last snapshot: ")}{tr("观察模式 · 只提醒不拦截", "Observe · Alerts only")}
+                {snapshotPending && tr("上次快照：", "Last known: ")}{tr("观察模式 · 只提醒不拦截", "Observe · Alerts only")}
               </button>
             )}
             <div className="accent-pick">
