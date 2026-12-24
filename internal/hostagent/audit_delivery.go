@@ -82,6 +82,20 @@ func siteAuditState(health AuditHealth, delivery AuditDelivery, root string) str
 		return "not_received"
 	case delivery.State != auditDeliveryReceived:
 		return "awaiting_records"
+	case health.siteProgramUnrecorded():
+		return "older_processes"
 	}
 	return "kernel_verified"
+}
+
+// siteProgramUnrecorded reports whether a program that runs site code was
+// started before the kernel began to record. The rule on the site directory is
+// real then, and still nothing that program writes will ever match it.
+func (h AuditHealth) siteProgramUnrecorded() bool {
+	for _, row := range h.Unrecorded {
+		if row.Site {
+			return true
+		}
+	}
+	return false
 }

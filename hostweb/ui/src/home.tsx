@@ -6,6 +6,7 @@ import type { API } from "./api";
 import { useResource } from "./api";
 import { ErrorBox, Modal, time } from "./components";
 import { HomeExecutionStatus } from "./execution_status";
+import { programList } from "./audit_programs";
 import type { Attention, AttentionItem, Block, Summary, TodayGroup } from "./types";
 import "./simple.css";
 
@@ -251,6 +252,10 @@ export function Home({
     if (s?.audit_health?.state === "active" && s.audit_delivery?.state === "missing") {
       out.push({key:"audit-delivery",what:tr("审计记录没有送到东皇钟", "Audit records are not reaching Donghuang"),why:tr("网站脚本写入等检测目前没有数据来源。在服务器运行 sudo donghuang enable-audit 可打开。", "Checks such as website script writes have no data. Run sudo donghuang enable-audit on the server to enable it."),go: "settings/sensors",action:tr("查看说明", "View details")});
     }
+    const older = s?.audit_health?.state === "active" ? s.audit_health.unrecorded || [] : [];
+    if (older.length) {
+      out.push({key:"audit-older",what:tr("有程序的操作内核没有记录", "Some programs are not being recorded"),why:tr("{0} 在内核审计打开前就已运行。它们写文件、对外连接都不会留下记录，重新加载或重启后恢复。", "{0} started before kernel auditing was switched on. Files they write and connections they open leave no record until they are reloaded or restarted.", programList(older)),go: "settings/sensors",action:tr("查看说明", "View details")});
+    }
     if (s && (s.audit_health?.state !== "active" || s.kernel_events?.state !== "active" || (s.journal_lag_seconds ?? 0) >= 30)) {
       out.push({key:"audit",what:tr("运行行为采集需要核对", "Review behaviour collection"),why:tr("审计、进程跟踪或日志延迟未达到正常状态，部分短时行为可能缺少证据。", "Audit, process tracking or log delay needs attention. Short-lived activity may lack evidence."),go: "settings/sensors",action:tr("看采集状态", "View sensors")});
     }
@@ -400,8 +405,8 @@ export function Home({
     { key: "files", label: tr("关键文件", "Critical files"), state: fimUncovered.length || fimUnwatched ? "part" : planeState(fileMonitor?.state), detail: watched === undefined ? undefined : tr("监控 {0} 个目标", "Watching {0} targets", watched) },
     { key: "services", label: tr("服务登录", "Service logins"), state: serviceLogs?.state === "active" && (!activeFiles || activeFiles !== serviceFiles.length) ? "part" : planeState(serviceLogs?.state), detail: serviceFiles.length ? tr("{0}/{1} 日志在读", "Reading {0}/{1} logs", activeFiles, serviceFiles.length) : undefined },
     { key: "kernel", label: tr("进程跟踪", "Process tracking"), state: currentSensors?.kernel_events?.state === "active" && currentSensors.kernel_events.unseen ? "part" : planeState(currentSensors?.kernel_events?.state), detail: currentSensors?.kernel_events?.unseen ? tr("{0} 次来不及读取", "{0} ended too soon", currentSensors.kernel_events.unseen) : currentSensors?.kernel_events?.cpus ? `${currentSensors.kernel_events.rings}/${currentSensors.kernel_events.cpus} CPU` : undefined },
-    { key: "audit", label: tr("内核审计", "Kernel audit"), state: (currentSensors?.journal_lag_seconds ?? 0) >= 30 ? "part" : currentSensors?.audit_health?.state !== "active" ? planeState(currentSensors?.audit_health?.state) : currentSensors.audit_delivery?.state === "received" ? "on" : currentSensors.audit_delivery?.state === "missing" ? "part" : "unknown",
-      detail: currentSensors?.audit_health?.state !== "active" ? undefined : currentSensors.audit_delivery?.state === "missing" ? tr("未收到记录", "No records") : currentSensors.audit_delivery?.state === "waiting" ? tr("等待首条记录", "Awaiting first record") : undefined },
+    { key: "audit", label: tr("内核审计", "Kernel audit"), state: (currentSensors?.journal_lag_seconds ?? 0) >= 30 ? "part" : currentSensors?.audit_health?.state !== "active" ? planeState(currentSensors?.audit_health?.state) : currentSensors.audit_delivery?.state === "received" ? (currentSensors.audit_health.unrecorded?.length ? "part" : "on") : currentSensors.audit_delivery?.state === "missing" ? "part" : "unknown",
+      detail: currentSensors?.audit_health?.state !== "active" ? undefined : currentSensors.audit_delivery?.state === "missing" ? tr("未收到记录", "No records") : currentSensors.audit_delivery?.state === "waiting" ? tr("等待首条记录", "Awaiting first record") : currentSensors.audit_health.unrecorded?.length ? tr("{0} 类程序未记录", "{0} programs not recorded", currentSensors.audit_health.unrecorded.length) : undefined },
     {
       key: "vuln",
       label: tr("漏洞核对", "Vulnerability checks"),

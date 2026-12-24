@@ -222,6 +222,19 @@ def change_port(new, proxy_reviewed):
         access(new)
 
 
+def unrecorded_programs(audit):
+    """One line naming programs older than the kernel's first recording, or None."""
+    rows = audit.get('unrecorded')
+    if not isinstance(rows, list): return None
+    return '、'.join('%s（%d 个进程）' % (row['program'], row['processes']) for row in rows[:32]
+        if isinstance(row, dict) and re.fullmatch(r'[A-Za-z0-9_.+:@-]{1,64}', str(row.get('program')))
+        and type(row.get('processes')) is int) or None
+
+
+UNRECORDED = ('下列程序在内核审计打开之前就已运行，内核不会记录它们写文件和对外连接：%s。'
+    '请在方便时重新加载或重启它们，或重启服务器；东皇钟不会代为操作。')
+
+
 def audit_delivery(port, key):
     _, sensors = read_diagnostic(port, 'v1/sensors', key)
     state = diagnostic_object(sensors.get('audit_delivery')).get('state')
@@ -268,6 +281,9 @@ def enable_audit(assume_yes=False):
     if state != 'received':
         raise ValueError('审计接收已打开，但东皇钟尚未收到记录。请稍后用 sudo donghuang doctor 复核')
     print('东皇钟已收到审计记录。')
+    _, sensors = read_diagnostic(port, 'v1/sensors', key)
+    older = unrecorded_programs(diagnostic_object(sensors.get('audit_health')))
+    if older: print(UNRECORDED % older)
 
 
 def access(port):
@@ -381,6 +397,7 @@ def diagnostic_snapshot(port):
     report['audit_lost'] = diagnostic_number(audit.get('lost'))
     report['audit_active'] = audit.get('state') == 'active' if audit.get('state') else None
     report['audit_received'] = {'received':True,'missing':False}.get(diagnostic_object(sensors.get('audit_delivery')).get('state'))
+    report['audit_unrecorded'] = unrecorded_programs(audit)
     report['journal_lag_seconds'] = diagnostic_number(sensors.get('journal_lag_seconds'))
     for plane in ('file_integrity','kernel_events','service_logs'):
         source = diagnostic_object(sensors.get(plane))
@@ -424,6 +441,8 @@ def diagnostic_notes(report):
         notes.append('请核对审计规则、累计丢失和日志延迟；无告警不等于没有活动。')
     if report.get('audit_received') is False:
         notes.append('审计规则已加载，但东皇钟没有收到审计记录：网站脚本写入等检测目前没有数据来源。运行 sudo donghuang enable-audit 打开系统日志的审计接收。')
+    if report.get('audit_unrecorded'):
+        notes.append(UNRECORDED % report['audit_unrecorded'])
     if not all(report.get(field) for field in ('kernel_events','file_integrity','service_logs')):
         notes.append('有采集渠道未确认，可能没有对应服务。请对照实际业务核对覆盖。')
     if not report.get('sites') or report.get('sites') != report.get('reading') or report.get('site_gaps') != 0:

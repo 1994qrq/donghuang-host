@@ -186,6 +186,21 @@ type AuditHealth struct {
 	WebCoverage         []AuditRootStatus `json:"web_coverage,omitempty"`
 	WebMounts           []string          `json:"web_mount_boundaries,omitempty"`
 	DiscoveryState      string            `json:"discovery_state,omitempty"`
+	// RecordingSince is set when auditing was first switched on after boot. The
+	// kernel never records a process older than that, whatever the rules say.
+	RecordingSince  *time.Time        `json:"recording_since,omitempty"`
+	Unrecorded      []AuditUnrecorded `json:"unrecorded,omitempty"`
+	UnrecordedState string            `json:"unrecorded_state,omitempty"`
+}
+
+// AuditUnrecorded is a running program the kernel does not record: its file
+// writes and outgoing connections stay unseen until it is started again.
+type AuditUnrecorded struct {
+	Program   string `json:"program"`
+	Processes int    `json:"processes"`
+	PIDs      []int  `json:"pids,omitempty"`
+	// Site marks a program that runs the sites' own code.
+	Site bool `json:"site,omitempty"`
 }
 
 type AuditRootStatus struct {

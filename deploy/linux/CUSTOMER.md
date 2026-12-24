@@ -51,7 +51,7 @@ Run `sudo donghuang` for the local menu. Commands that display a token are for a
 | `sudo donghuang key` | View the complete administrator token |
 | `sudo donghuang reset-key` / `set-key` | Generate a new token or enter one privately (32+ characters); displays the active token |
 | `sudo donghuang port 28083` | Check, change and verify the port; restore configuration on failure |
-| `sudo donghuang enable-audit` | Let the system journal receive audit records, then confirm that Donghuang gets them. Asks first |
+| `sudo donghuang enable-audit` | Let the system journal receive audit records, then confirm that Donghuang gets them. Asks first. The kernel never records programs that were already running when auditing was first switched on; the command names them so you can reload them |
 | `sudo donghuang update` | Use the configured signed channel, if available |
 
 Unattended installation does not log the token. Change any `DONGHUANG_HOST_TOKEN` override where it was set. Port and key changes briefly restart the service and may be refused during active observation or response. Update any reverse proxy upstream and host settings yourself.
@@ -108,7 +108,7 @@ sudo bash install.sh
 | `sudo donghuang reset-key` | 生成新密钥并显示；验证旧密钥失效 |
 | `sudo donghuang set-key` | 隐藏输入自选密钥（至少 32 个字符），再显示已生效的密钥 |
 | `sudo donghuang port 28083` | 先检查占用，再修改并验证端口；失败恢复原配置 |
-| `sudo donghuang enable-audit` | 让系统日志接收审计记录，并确认东皇钟真的收到；执行前会先询问 |
+| `sudo donghuang enable-audit` | 让系统日志接收审计记录，并确认东皇钟真的收到；执行前会先询问。审计首次打开之前就在运行的程序，内核不会记录，命令会列出它们，请在方便时重新加载 |
 | `sudo donghuang update` | 仅在已绑定签名下载仓时查询并安装稳定版 |
 
 无人值守安装不会把密钥写进安装日志。忘记密钥时登录服务器，运行 `sudo donghuang key` 即可。已有 `DONGHUANG_HOST_TOKEN` 环境覆盖时，查看以运行中服务为准，更换要在原环境配置中完成。改端口或更换密钥会短暂重启主服务；已开启独立观察或正在执行处置时，管理命令会拒绝中断它。若使用反代，改端口还要同步反代的上游和 Host，菜单不会替你改网站配置。

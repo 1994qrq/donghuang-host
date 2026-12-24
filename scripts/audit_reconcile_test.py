@@ -66,6 +66,102 @@ class StableReadback(unittest.TestCase):
                 with self.assertRaises(SystemExit):m.refresh()
                 self.assertEqual(json.loads(m.STATUS.read_bytes())['state'],'error');self.assertIn(operator,active)
 
+    def test_recording_start_follows_what_was_seen_in_this_boot(self):
+        # (previous report, recording now, expected). 500 is the current uptime.
+        for prior,recording,want in [
+                ({'recording_from':'off'},True,500),({'state':'disabled'},True,500),
+                ({'recording_from':'off'},False,'off'),({},False,'off'),
+                # Contexts already handed out survive a later pause.
+                ({'recording_from':'boot'},False,'boot'),({'recording_from':310.5},False,310.5),
+                ({'recording_from':310.5},True,310.5),({'recording_from':'boot'},True,'boot'),
+                ({'recording_from':'boot','state':'disabled'},True,'boot'),
+                ({},True,'inferred'),({'state':'active'},True,'inferred'),({'state':'error'},True,'inferred')]:
+            with self.subTest(prior=prior,recording=recording),patch.object(self.m,'inferred_start',return_value='inferred'):
+                self.assertEqual(self.m.recording_start(prior,recording,500),want)
+
+    def test_unseen_switch_on_is_inferred_only_from_clear_evidence(self):
+        m=self.m;now=1_800_000_000
+        def unit(name,at):return f'Id={name}\nActiveState={"active" if at else "inactive"}\nActiveEnterTimestampMonotonic={int(at*1e6)}\n'
+        def first(at):return f'type=DAEMON_START msg=audit({now-9000+at}.093:516): op=start\ntype=X msg=audit({now}.1:9): x\n'
+        for name,auditd,journald,log,rotated,cmdline,want in [
+                ('receiver opened long after boot',0,5182,None,False,'quiet',5182),
+                ('receiver opened at boot',0,3,None,False,'quiet','boot'),
+                ('kernel asked to record from the start',0,5182,None,False,'quiet audit=1','boot'),
+                ('auditd installed, receiver opened later',4000,5182,first(4000),False,'quiet',4000),
+                ('auditd running since boot',7,5182,first(7),False,'quiet','boot'),
+                ('log reaches back before this boot',4000,5182,first(-50000),False,'quiet','boot'),
+                ('log rotated, its beginning is gone',4000,5182,first(4000),True,'quiet','boot'),
+                ('auditd logs elsewhere',4000,0,None,False,'quiet','boot'),
+                ('log starts with something else',4000,0,'garbage\n',False,'quiet','boot'),
+                ('nobody claims it',0,0,None,False,'quiet','boot')]:
+            with self.subTest(name),tempfile.TemporaryDirectory() as t:
+                d=Path(t);m.PROC=d;(d/'cmdline').write_text(cmdline+'\n');m.AUDIT_LOG=d/'audit.log'
+                if log:m.AUDIT_LOG.write_text(log)
+                if rotated:(d/'audit.log.1').write_text('older\n')
+                shown=unit('auditd.service',auditd)+'\n'+unit('systemd-journald-audit.socket',journald)
+                with patch.object(m.subprocess,'run',return_value=subprocess.CompletedProcess([],0,shown,'')),patch.object(m.time,'time',return_value=now):
+                    got=m.inferred_start(9000.0)
+                self.assertEqual(got,want) if isinstance(want,str) else self.assertAlmostEqual(got,want,delta=1)
+
+    def test_only_programs_older_than_recording_that_do_the_work_are_named(self):
+        m=self.m;hz=100
+        with tempfile.TemporaryDirectory() as t,patch.object(m.os,'sysconf',return_value=hz):
+            m.PROC=Path(t);space=0
+            def process(pid,exe,started,ppid=1,cmdline='',listen=False,unit='other.service',comm='x'):
+                p=m.PROC/str(pid);(p/'fd').mkdir(parents=True);(p/'net').mkdir();(p/'ns').mkdir()
+                (p/'exe').symlink_to(exe);(p/'ns/net').symlink_to('net:[%d]'%pid)
+                (p/'stat').write_text('%d (%s) S %d '%(pid,comm,ppid)+' '.join(['0']*17)+' %d 0\n'%(started*hz))
+                (p/'cmdline').write_bytes(cmdline.encode()+b'\0');(p/'cgroup').write_text('0::/system.slice/%s\n'%unit)
+                (p/'net/tcp').write_text('sl local rem st\n 0: 0100007F:1F90 00000000:0000 %s 0:0 0:0 0 0 0 %d 1\n'%('0A' if listen else '01',pid*7))
+                (p/'fd/3').symlink_to('socket:[%d]'%(pid*7));(p/'fd/4').symlink_to('/dev/null')
+            process(10,'/www/server/php/74/sbin/php-fpm',50,cmdline='php-fpm: master process (/etc/php-fpm.conf)')
+            process(11,'/www/server/php/74/sbin/php-fpm',50,ppid=10,comm='php-fpm) S 1 (odd')
+            process(12,'/www/server/php/74/sbin/php-fpm (deleted)',99,ppid=10)
+            process(13,'/www/server/php/74/sbin/php-fpm',101,ppid=10)      # started after recording began
+            process(20,'/usr/sbin/httpd',50);process(21,'/usr/sbin/httpd',300,ppid=20)  # reloaded: only the parent is old
+            process(30,'/usr/sbin/mysqld',50,listen=True)
+            process(31,'/opt/app/server',50,listen=True);process(32,'/opt/app/batch',50)
+            process(40,'/usr/sbin/sshd',50,listen=True);process(41,'/usr/bin/docker-proxy',50,listen=True)
+            process(42,'/usr/bin/postgres',50,listen=True);process(43,'/usr/lib/systemd/systemd',1,listen=True)
+            process(50,'/usr/bin/python3.11',50,unit='donghuang-host.service');process(51,'/usr/bin/node',50)
+            (m.PROC/'60').mkdir()  # a kernel thread has no program to read
+            rows=m.unrecorded_programs([p for p in m.PROC.iterdir()],100)
+            for row in rows:row['pids'].sort()
+            self.assertEqual(rows,[
+                {'program':'php-fpm','processes':2,'pids':[11,12],'site':True},
+                {'program':'mysqld','processes':1,'pids':[30],'site':False},
+                {'program':'node','processes':1,'pids':[51],'site':False},
+                {'program':'server','processes':1,'pids':[31],'site':False}])
+            self.assertEqual(m.unrecorded_programs([p for p in m.PROC.iterdir()],1),[])
+
+    def test_refresh_reports_the_programs_and_refuses_a_policy_that_records_nothing(self):
+        m=self.m;uid=type('User',(),{'pw_uid':33})()
+        with tempfile.TemporaryDirectory() as t:
+            d=Path(t);m.PROC=d/'proc';boot=m.PROC/'sys/kernel/random/boot_id';boot.parent.mkdir(parents=True);boot.write_text('fixture');(m.PROC/'uptime').write_text('900.5 1.0\n')
+            m.CONFIG=d/'config';m.CONFIG.write_text('{"sensors":{"web_roots":[]}}');m.RULES=d/'rules';m.STATUS=d/'status';m.HINTS=d/'none'
+            active=set();mode=['0'];seen=[]
+            def kernel(args):
+                if args==['-s']:out='enabled %s\nlost 0\n'%mode[0]
+                elif args==['-l']:out='\n'.join(active)
+                else:active.add(' '.join(args).replace('-k ','-F key='));out=''
+                return subprocess.CompletedProcess(args,0,out,'')
+            def report():return json.loads(m.STATUS.read_bytes())
+            with patch.object(sys,'argv',['audit-refresh']),patch.object(m,'run',kernel),patch.object(m,'trusted',return_value=True),patch.object(m.pwd,'getpwnam',return_value=uid),patch.object(m.pwd,'getpwall',return_value=[]), \
+                    patch.object(m,'unrecorded_programs',side_effect=lambda processes,since:seen.append(since) or [{'program':'php-fpm','processes':5}]):
+                m.refresh();self.assertEqual((report()['state'],report()['recording_from']),('disabled','off'));self.assertEqual(seen,[])
+                mode[0]='1';m.refresh();self.assertEqual(report()['recording_from'],900.5);self.assertEqual(report()['unrecorded'][0]['program'],'php-fpm')
+                (m.PROC/'uptime').write_text('2000.0 1.0\n');m.refresh();self.assertEqual(seen,[900.5,900.5]);self.assertIn('recording_since',report())
+                active.add('-a never,task')
+                with self.assertRaises(SystemExit):m.refresh()
+                self.assertIn('never,task',report()['detail']);self.assertEqual((report()['state'],report()['recording_from']),('error','off'))
+                active.discard('-a never,task');m.refresh();self.assertEqual(report()['recording_from'],2000.0)
+                # An audited boot names nobody, and unreadable evidence is said to be unreadable.
+                m.STATUS.write_text(json.dumps({'boot_id':'fixture','state':'active','recording_from':'boot'}));m.refresh()
+                self.assertNotIn('unrecorded',report());self.assertNotIn('recording_since',report())
+                (m.PROC/'uptime').unlink();m.refresh();self.assertEqual((report()['state'],report()['unrecorded_state']),('active','unavailable'))
+        self.assertFalse(m.suppresses_every_task('-a never,exit -F auid=33\n-a never,task -F uid=48'))
+        self.assertTrue(m.suppresses_every_task('-a task,never'))
+
     def test_cgroup_exact_units_v1_v2_and_observer_not_excluded(self):
         packaged={p.name for p in (Path(__file__).resolve().parents[1]/'deploy/linux').glob('donghuang-*.service')}
         self.assertEqual(self.m.OWN_UNITS,packaged)

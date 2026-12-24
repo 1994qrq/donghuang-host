@@ -40,6 +40,14 @@ def own_process(proc):
     except OSError:pass
     return False
 HINTS = Path('/var/lib/donghuang-host/web-root-candidates.json')
+AUDIT_LOG = Path('/var/log/audit/audit.log')
+# Service programs whose commands and outgoing connections get their own rules.
+SERVICE_EXE = re.compile(r'(nginx|apache2|httpd|php-fpm[0-9.]*|node|nodejs|python[0-9.]*)')
+# Programs that run the site's own code inside the web server's processes.
+SITE_EXE = re.compile(r'(apache2|httpd|php-fpm[0-9.]*)')
+# These hold a listening socket but leave the work to a new child, or only pass
+# bytes on, so their own age hides nothing.
+HANDS_OVER = frozenset(('systemd', 'sshd', 'docker-proxy', 'postgres', 'postmaster'))
 SITE_TREES = ('/var/www', '/www/wwwroot', '/www/dk_project/wwwroot', '/www/server/phpmyadmin', '/www/server/nginx/html', '/www/server/stop')
 # These are discovery prefixes, not blanket watches. A concrete directory below
 # /srv, /opt, or /home is accepted only when a running service names it. The
@@ -213,6 +221,100 @@ def kernel_status():
         raise RuntimeError('无法核对内核审计状态；请检查 auditctl -s 及读取权限')
     return int(values['enabled']), int(values['lost'])
 
+def prior_report(boot):
+    """The last report of this boot. /run is emptied at boot, but check anyway."""
+    try:
+        prior=json.loads(STATUS.read_text()) if trusted(STATUS) and STATUS.stat().st_size<=65536 else {}
+        return prior if isinstance(prior,dict) and boot and prior.get('boot_id')==boot else {}
+    except (OSError,ValueError):return {}
+
+def uptime():
+    return float((PROC/'uptime').read_text().split()[0])
+
+def suppresses_every_task(listed):
+    """Some distributions ship this rule. While it is loaded no new process is audited."""
+    return any(line.split() in (['-a','never,task'],['-a','task,never']) for line in listed.splitlines())
+
+def inferred_start(up):
+    """When auditing was switched on, if that was well after boot and still on record.
+
+    Used once, by a helper that did not see it happen. Anything ambiguous counts
+    as recorded since boot: a wrong claim here would send the owner to restart
+    services for nothing.
+    """
+    if 'audit=1' in (PROC/'cmdline').read_text().split():return 'boot'
+    shown=subprocess.run(['systemctl','show','auditd.service','systemd-journald-audit.socket','-p','Id,ActiveState,ActiveEnterTimestampMonotonic'],capture_output=True,text=True,timeout=10)
+    if shown.returncode:return 'boot'
+    marks=[]
+    for block in shown.stdout.split('\n\n'):
+        unit=dict(line.split('=',1) for line in block.splitlines() if '=' in line)
+        if unit.get('ActiveState')=='active':marks.append((unit['Id'],int(unit['ActiveEnterTimestampMonotonic'])/1e6))
+    if AUDIT_LOG.exists():
+        # Only a log that was never rotated still begins with the first record.
+        if AUDIT_LOG.with_name(AUDIT_LOG.name+'.1').exists():return 'boot'
+        with AUDIT_LOG.open(errors='replace') as f:first=re.search(r'msg=audit\((\d+)',f.readline(4096))
+        if not first:return 'boot'
+        marks.append(('log',int(first[1])-(time.time()-up)))
+    elif any(name=='auditd.service' for name,_ in marks):return 'boot'
+    start=min((at for _,at in marks),default=0)
+    return start if start>120 else 'boot'
+
+def recording_start(prior, recording, up):
+    """'off', 'boot', or the seconds after boot at which recording began.
+
+    Linux gives a process its audit context when it is forked, and only once
+    auditing has been switched on. A process older than that is never recorded,
+    however complete the rules are, until it is started again.
+    """
+    known=prior.get('recording_from')
+    if isinstance(known,(int,float)) or known=='boot':return known
+    if not recording:return 'off'
+    if known=='off' or prior.get('state')=='disabled':return up
+    return inferred_start(up)
+
+def listens(proc, seen):
+    """Whether the process itself holds a listening TCP socket."""
+    space=os.readlink(proc/'ns/net')
+    if space not in seen:
+        seen[space]=set()
+        for name in ('tcp','tcp6'):
+            try:
+                with (proc/'net'/name).open() as f:
+                    rows=(line.split() for line in f)
+                    seen[space].update('socket:[%s]'%row[9] for row in rows if len(row)>9 and row[3]=='0A')
+            except OSError:continue
+    if not seen[space]:return False
+    with os.scandir(proc/'fd') as fds:
+        for count,fd in enumerate(fds):
+            if count>=4096:break
+            try:
+                if os.readlink(fd.path) in seen[space]:return True
+            except OSError:continue
+    return False
+
+def unrecorded_programs(processes, since):
+    """Services older than the first recording, by program. Read-only."""
+    ticks=os.sysconf('SC_CLK_TCK');old=[];parents=set();seen={};rows={}
+    for proc in processes:
+        try:
+            name=Path((proc/'exe').readlink().as_posix().removesuffix(' (deleted)')).name
+            text=(proc/'stat').read_text();fields=text[text.rindex(')')+2:].split()
+        except (OSError,ValueError):continue
+        parents.add((fields[1],name))
+        if int(fields[19])/ticks<since:old.append((proc,name))
+    for proc,name in old:
+        try:
+            if name in HANDS_OVER or own_process(proc):continue
+            if not SERVICE_EXE.fullmatch(name) and not listens(proc,seen):continue
+            # A pool's master only starts workers; the workers are judged themselves.
+            if b': master process' in (proc/'cmdline').read_bytes()[:256]:continue
+            if name in ('apache2','httpd') and (proc.name,name) in parents:continue
+        except OSError:continue
+        row=rows.setdefault(name,{'program':name[:64],'processes':0,'pids':[],'site':bool(SITE_EXE.fullmatch(name))})
+        row['processes']+=1
+        if len(row['pids'])<8:row['pids'].append(int(proc.name))
+    return sorted(rows.values(),key=lambda r:(not r['site'],r['program']))[:32]
+
 def publish_report(report):
     report['updated'] = datetime.datetime.now(datetime.timezone.utc).isoformat()
     atomic(STATUS, json.dumps(report)+'\n', 0o644)
@@ -244,8 +346,11 @@ def refresh():
             return
         if sys.argv[1:]:
             raise RuntimeError('Usage: audit-refresh.py [--remove]')
+        prior=prior_report(report['boot_id'])
+        if 'recording_from' in prior:report['recording_from']=prior['recording_from']
         audit_mode, _ = kernel_status()
         if audit_mode == 0:
+            report['recording_from']=recording_start(prior,False,0)
             report.update(state='disabled', detail='内核审计未启用。部分短时进程和文件变更可能缺少审计证据；如需此覆盖，请由管理员核对系统审计策略。')
             publish_report(report)
             return
@@ -261,7 +366,7 @@ def refresh():
             try:
                 if own_process(proc):continue
                 exe = (proc/'exe').readlink().as_posix()
-                if not re.fullmatch(r'(nginx|apache2|httpd|php-fpm[0-9.]*|node|nodejs|python[0-9.]*)', Path(exe).name):
+                if not SERVICE_EXE.fullmatch(Path(exe).name):
                     continue
                 if not re.fullmatch(r'/[A-Za-z0-9_./+\-]+', exe) or not trusted(Path(exe)):
                     continue
@@ -286,11 +391,8 @@ def refresh():
         kernel_release=os.uname().release
         family=family_supported_arch() and any(' -k donghuang_service_connect' in line for line in rules)
         report['kernel_release']=kernel_release
-        try:
-            prior=json.loads(STATUS.read_text()) if trusted(STATUS) and STATUS.stat().st_size<=65536 else {}
-            if isinstance(prior,dict) and report['boot_id'] and prior.get('boot_id')==report['boot_id'] and prior.get('kernel_release')==kernel_release and prior.get('connect_filter_rejected'):
-                family=False;report['connect_filter_rejected']=True
-        except (OSError,ValueError):pass
+        if prior.get('kernel_release')==kernel_release and prior.get('connect_filter_rejected'):
+            family=False;report['connect_filter_rejected']=True
         report['connect_filter']='ipv4_ipv6' if family else 'broad_fallback'
         report['connect_filter_detail']='按当前内核装载并回读 IPv4 / IPv6 规则' if family else '使用宽规则，可能包含 Unix socket；请核对系统日志写入'
         if family:
@@ -324,6 +426,9 @@ def refresh():
         active = run(['-l'])
         if active.returncode:
             raise RuntimeError('Cannot read kernel audit rules')
+        if suppresses_every_task(active.stdout):
+            report['recording_from']='off'
+            raise RuntimeError('系统审计策略含有 -a never,task，内核不会记录任何新进程的操作。请管理员核对 /etc/audit/rules.d 后移除该规则')
         active_rules={rule_signature(line) for line in active.stdout.splitlines()}
         family_rules={line for line in rules if ' -F saddr_fam=' in line}
         broad={re.sub(r' -F saddr_fam=(?:2|10)(?= )','',line) for line in family_rules}
@@ -439,6 +544,14 @@ def refresh():
         enabled, lost = kernel_status()
         if not enabled:
             raise RuntimeError('规则核对期间内核审计状态发生变化，等待下轮确认')
+        try:
+            up=uptime();begin=recording_start(prior,True,up);report['recording_from']=begin
+            if begin!='boot':
+                report['recording_since']=datetime.datetime.fromtimestamp(time.time()-up+begin,datetime.timezone.utc).isoformat()
+                report['unrecorded']=unrecorded_programs(processes,begin)
+        except (OSError,ValueError,KeyError,IndexError,subprocess.SubprocessError):
+            # Unknown is reported as unknown; the rules above are still proven.
+            report['unrecorded_state']='unavailable'
         report.update(state='active', detail='已核对内核审计状态和限定范围的规则；'+report['connect_filter_detail'], lost=lost, rules=len(rules), uids=sorted(uids))
     except Exception as error:
         report.pop('connect_filter',None)

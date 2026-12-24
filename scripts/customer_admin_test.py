@@ -95,13 +95,18 @@ class AdminTests(unittest.TestCase):
             return [n for n in menu.diagnostic_notes(dict(base,audit_received=received))[1] if 'enable-audit' in n]
         self.assertEqual(len(advice(False)),1)
         self.assertEqual(advice(True),[])
+        older=menu.unrecorded_programs({'unrecorded':[{'program':'php-fpm','processes':5},{'program':'mysqld','processes':1},{'program':'x\n伪造','processes':1},{'program':'node','processes':'3'}]})
+        self.assertEqual(older,'php-fpm（5 个进程）、mysqld（1 个进程）')
+        self.assertIsNone(menu.unrecorded_programs({'unrecorded':[]}));self.assertIsNone(menu.unrecorded_programs({}))
+        noted=[n for n in menu.diagnostic_notes(dict(base,audit_received=True,audit_unrecorded=older))[1] if 'php-fpm' in n]
+        self.assertEqual(len(noted),1);self.assertIn('重新加载',noted[0])
         # Still waiting for the first record is not a finding.
         self.assertEqual(advice(None),[])
         for state,want in (('received','received'),('missing','missing'),('private-untrusted',None),(None,None)):
             with patch.object(menu,'read_diagnostic',return_value=(200,{'audit_delivery':{'state':state}})):
                 self.assertEqual(menu.audit_delivery(18083,'k'),want)
 
-    def run_enable_audit(self, unit, yes=True, answer=None, delivery='received', tools=True):
+    def run_enable_audit(self, unit, yes=True, answer=None, delivery='received', tools=True, older=()):
         menu=load('console-admin.py'); calls=[]; state=dict(unit)
         def ctl(*args):
             calls.append(args)
@@ -112,6 +117,7 @@ class AdminTests(unittest.TestCase):
              patch.object(menu.Path,'exists',return_value=True), patch.object(menu,'ctl',side_effect=ctl), \
              patch.object(menu,'mutation_guard') as guard, patch.object(menu.update,'console_port',return_value=18083), \
              patch.object(menu,'credentials',return_value=('k'*32,'fixture')), patch.object(menu,'audit_delivery',return_value=delivery), \
+             patch.object(menu,'read_diagnostic',return_value=(200,{'audit_health':{'unrecorded':list(older)}})), \
              patch.object(menu.time,'sleep'), patch.object(menu.time,'monotonic',side_effect=range(0,10000,100)), \
              patch.object(menu.sys,'stdin') as stdin, patch('builtins.input',return_value=answer), patch.object(menu.sys,'stdout',new_callable=io.StringIO) as output:
             stdin.isatty.return_value=answer is not None
@@ -127,6 +133,9 @@ class AdminTests(unittest.TestCase):
             self.assertEqual(calls,[persist,('restart','systemd-journald.service','systemd-journald-audit.socket')])
             self.assertTrue(guarded)
             self.assertIn('已收到审计记录',output)
+            self.assertNotIn('重新加载',output)
+        _,error,output,_=self.run_enable_audit(dict(closed,UnitFileState='static'),older=[{'program':'php-fpm','processes':5}])
+        self.assertIsNone(error);self.assertIn('php-fpm（5 个进程）',output);self.assertIn('东皇钟不会代为操作',output)
         # Already open: nothing on the host is touched, only delivery is checked.
         calls,error,_,_=self.run_enable_audit(dict(LoadState='loaded',ActiveState='active',UnitFileState='static'))
         self.assertEqual((calls,error),([],None))

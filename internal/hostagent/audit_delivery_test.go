@@ -105,3 +105,22 @@ func TestSiteIsNotAuditedWhenRecordsNeverArrive(t *testing.T) {
 		}
 	}
 }
+
+// The kernel records only processes started after auditing was switched on. A
+// PHP worker older than that can write a back door into a directory whose rule
+// was read back correctly, and no record will ever exist.
+func TestSiteIsNotAuditedWhileItsProgramIsOlderThanRecording(t *testing.T) {
+	health := AuditHealth{State: "active", Rules: 24, WebReadback: true, WebRoots: []string{"/var/www/html"}}
+	received := AuditDelivery{State: auditDeliveryReceived}
+	health.Unrecorded = []AuditUnrecorded{{Program: "mysqld", Processes: 1}, {Program: "node", Processes: 2}}
+	if got := siteAuditState(health, received, "/var/www/html"); got != "kernel_verified" {
+		t.Fatalf("programs that do not run site code changed the claim: %q", got)
+	}
+	health.Unrecorded = append(health.Unrecorded, AuditUnrecorded{Program: "php-fpm", Processes: 5, Site: true})
+	if got := siteAuditState(health, received, "/var/www/html"); got != "older_processes" {
+		t.Fatalf("an old PHP worker was reported as audited: %q", got)
+	}
+	if got := siteAuditState(health, AuditDelivery{State: auditDeliveryMissing}, "/var/www/html"); got != "not_received" {
+		t.Fatalf("records that never arrive are the larger gap: %q", got)
+	}
+}
