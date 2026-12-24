@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { counted } from "./counted";
 
 type Language = "zh-CN" | "en";
 const key = "donghuang.language";
@@ -14,10 +15,10 @@ let language = initial();
 const listeners = new Set<() => void>();
 export const locale = () => language;
 export function tr(zh: string, en: string, ...values: unknown[]): string {
-  const template = language === "en" ? en : zh;
-  if (!values.length) return template;
+  if (!values.length) return language === "en" ? en : zh;
+  const template = language === "en" ? counted(en, (slot) => values[slot]) : zh;
   // Interpolate once. Never interpret braces or markup in a supplied value.
-  return template.replace(/\{(\d+)\}/g, (_, i) => String(values[Number(i)]));
+  return template.replace(/\{(\d+)\}/g, (_, i) => String(values[Number(i)] ?? ""));
 }
 function syncDocument() {
   document.documentElement.lang = language;

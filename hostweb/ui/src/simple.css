@@ -482,6 +482,10 @@
 .fs-gaps .fs-body {
   flex-basis: 120px;
 }
+/* English actions are long and its words are too: always below. */
+:lang(en) .fs-gaps .fs-body {
+  flex-basis: calc(100% - 30px);
+}
 .fs-gaps .btn {
   align-self: center;
   margin-left: auto;

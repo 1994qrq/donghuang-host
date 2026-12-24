@@ -136,7 +136,7 @@ export function GuidedAuthority({
                       ? tr(" · 端口 {0}", " · Port {0}", item.ports.join(" / "))
                       : ""}
                     {!item.available
-                      ? ` · ${item.reason || tr("需要自定义配置", "Custom configuration required")}`
+                      ? ` · ${recordText(item.reason) || tr("需要自定义配置", "Custom configuration required")}`
                       : ""}
                   </option>
                 ))}
@@ -197,7 +197,7 @@ export function GuidedAuthority({
               )}
               {!data.candidate.available && (
                 <p role="status">
-                  {data.candidate.reason || tr("当前业务尚不支持快捷授权。", "No guided grant available for this application.")}
+                  {recordText(data.candidate.reason) || tr("当前业务尚不支持快捷授权。", "No guided grant available for this application.")}
                 </p>
               )}
               {data.candidate.available && data.files.length > 0 && (
@@ -215,7 +215,7 @@ export function GuidedAuthority({
                           })
                         }
                       >
-                        {tr("全选这 ", "Select all ")}{data.files.length}{tr(" 个文件", " files")}
+                        {tr("全选这 ", "Select all ")}{tr("{0} 个文件", "{0} files", data.files.length)}
                       </button>
                     )}
                     <button
@@ -286,7 +286,7 @@ export function GuidedAuthority({
                 <div className="authority-generated">
                   <strong>{tr("将自动配置", "Automatic settings")}</strong>
                   <ul>
-                    <li>{tr("修改前备份已勾选的 ", "Back up the selected ")}{selected.length}{tr(" 个文件。", " files before editing.")}</li>
+                    <li>{tr("修改前备份已勾选的 ", "Back up the selected ")}{tr("{0} 个文件。", "{0} files before editing.", selected.length)}</li>
                     <li>{tr("由独立账户运行对应语法检查。", "A separate account runs the syntax checks.")}</li>
                     <li>
                       {tr("检查已发现的本机端口：", "Check discovered local ports: ")}

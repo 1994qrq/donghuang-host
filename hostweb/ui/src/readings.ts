@@ -1,4 +1,6 @@
 import { actionSentences } from "./action-text";
+import { counted } from "./counted";
+import { helperSentences } from "./helper-text";
 import { kindReadings, matterEndings, matterSentences } from "./matter-text";
 import { postureSentences } from "./posture-text";
 import { replySentences } from "./reply-text";
@@ -226,7 +228,8 @@ class Rule {
     return text.match(this.expression)?.slice(1) ?? null;
   }
   fill(values: string[]): string {
-    return this.en.replace(slot, (_, i) => inside(values[this.order.indexOf(Number(i))] ?? ""));
+    const value = (i: number) => values[this.order.indexOf(i)] ?? "";
+    return counted(this.en, value).replace(slot, (_, i) => inside(value(Number(i))));
   }
 }
 
@@ -237,7 +240,7 @@ const sentenceRules = rules([
   ...sentences, ...matterSentences,
   ...kindReadings.flatMap(([zh, en]): Pair[] => [[zh, en], [`${zh}：{0}`, `${en}: {0}`]]),
   // Most specific first: some of these are little more than two values and a comma.
-  ...[...postureSentences, ...statusSentences, ...actionSentences, ...vulnerabilitySentences, ...replySentences, ...sourceSentences]
+  ...[...postureSentences, ...statusSentences, ...actionSentences, ...vulnerabilitySentences, ...replySentences, ...sourceSentences, ...helperSentences]
     .sort((a, b) => fixedLength(b) - fixedLength(a)),
 ]);
 
@@ -266,7 +269,7 @@ function english(text: string): string | null {
   if (reading === undefined) {
     reading = chinese.test(text) ? withEnding(text) ?? whole(text) : listed(text);
     // A value that swallowed the next sentence: read them one by one if possible.
-    if (reading === null || /[。；]/.test(reading)) reading = inParts(text) ?? labelled(text) ?? reading;
+    if (reading === null || /[。；]/.test(reading)) reading = inParts(text) ?? labelled(text) ?? heading(text) ?? reading;
     if (known.size >= 4000) known.clear();
     known.set(text, reading);
   }
@@ -313,6 +316,13 @@ function labelled(text: string): string | null {
   const [, label, rest] = text.match(/^([^：\p{Script=Han}]+)：(.+)$/su) ?? [];
   const reading = rest ? english(rest) : null;
   return reading === null ? null : `${label}: ${reading}`;
+}
+
+// "what · where": names put side by side.
+function heading(text: string): string | null {
+  if (!text.includes(" · ")) return null;
+  const parts = text.split(" · ").map(inside).join(" · ");
+  return chinese.test(parts) ? null : parts;
 }
 
 /** The English for a text the host wrote, or the text itself. */

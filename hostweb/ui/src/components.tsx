@@ -95,6 +95,7 @@ export const kindNames: Record<string, string> = labelsForUI(() => ({
   web_access: tr("网站访问", "Web traffic"),
   web_shell: tr("网站程序启动了命令行", "Shell launched by web application"),
   assistant_check: tr("AI 巡检验证时触发", "Triggered during AI verification"),
+  web_mail: tr("网站寄出了邮件", "Mail sent by a web application"),
   web_script_write: tr("网站脚本或权限发生变化", "Web script or permission changed"),
   web_script_rewrite: tr("网站程序反复改写同类脚本", "Web application keeps rewriting similar scripts"),
   web_error_hint: tr("错误日志线索（不能认定来源）", "Error log clue (source unverified)"),
@@ -229,7 +230,7 @@ export function Pager({
   return (
     <div className="pager">
       <span>
-        {tr("共 ", "Total ")}{total.toLocaleString()}{tr(" 条 · 第 ", " records · Page ")}{page} /{" "}
+        {tr("共 ", "Total ")}{tr("{0} 条 · 第 ", "{0} records · Page ", total.toLocaleString())}{page} /{" "}
         {Math.max(1, Math.ceil(total / limit))}{tr(" 页", " ")}
       </span>
       <div>

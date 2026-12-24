@@ -390,6 +390,8 @@
 }
 :lang(en) .login-story h1 { letter-spacing: -.025em; line-height: 1.15; }
 :lang(en) .login-story h1 span { display: block; }
+/* The wide spacing sets Chinese titles apart. Latin words fall into letters. */
+:lang(en) :is(.arsenal-banner h2, .arsenal-card h2, .hero h2, .inbox-clear p) { letter-spacing: 0; }
 :lang(en) .dock-item { letter-spacing: 0; font-size: 12px; text-align: center; }
 :lang(en) .subnav { min-width: 0; overflow-x: auto; }
 @media (max-width: 900px) {

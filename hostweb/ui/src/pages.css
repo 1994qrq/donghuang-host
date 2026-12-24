@@ -456,6 +456,9 @@ button.metric:first-child {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
 }
+.evidence-summary + .ai-status-bar {
+  margin-top: 20px;
+}
 .ai-status-bar > svg {
   color: var(--brand);
 }

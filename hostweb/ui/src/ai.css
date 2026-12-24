@@ -60,9 +60,7 @@
 .ai-strip-item span {
   color: var(--text-muted);
   font-size: var(--text-sm);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .model-grid {
   display: grid;

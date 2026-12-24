@@ -206,7 +206,7 @@ function StartDialog({
               <ul className="chat-start-refs">
                 {preview.refs.map((r) => (
                   <li key={r.kind + r.id}>
-                    <span>{r.handle}</span>
+                    <span>{handleText(r.handle)}</span>
                     {recordText(r.label)}
                   </li>
                 ))}
@@ -270,6 +270,12 @@ function StartDialog({
     </Modal>
   );
 }
+
+// The name the model uses for a record it was given, such as 告警1. In English
+// text it writes "alert 1", so the list says the same.
+const handleText = (handle = "") =>
+  handle.replace(/^(告警|资产|漏洞)(?=\d)/, (kind) =>
+    kind === "告警" ? tr("告警", "Alert ") : kind === "资产" ? tr("资产", "Asset ") : tr("漏洞", "Vulnerability "));
 
 export function AnalyzeButton({
   api,
@@ -385,7 +391,7 @@ function Checks({ items, live }: { items: ChatCheck[]; live?: boolean }) {
   return (
     <details className="chat-checks" open={live || items.length <= 4}>
       <summary>
-        {live ? tr("正在收集调查证据", "Gathering evidence") : tr("本轮调查证据", "Evidence this round")} {items.length}{tr(" 项", " entries")}
+        {live ? tr("正在收集调查证据", "Gathering evidence") : tr("本轮调查证据", "Evidence this round")} {tr("{0} 项", "{0} entries", items.length)}
         <small>{tr("只读，没有改动服务器", "Read only. No host changes.")}</small>
       </summary>
       <ul>
@@ -452,7 +458,7 @@ function Suggestion({
           <small className="muted">{recordText(s.note)}</small>
         )}
         {execution && <p role="status">{recordText(execution.detail)}</p>}
-        {execution?.receipt && <details><summary>{tr("查看执行回执", "View receipt")}</summary><p>{recordText(execution.receipt.detail)}</p><small>{execution.receipt.time} · {execution.receipt.id}</small>{!!execution.receipt.related_alert_ids?.length && <p>{tr("已关联处理 ", "Related records resolved: ")}{execution.receipt.related_alert_ids.length}{tr(" 条记录", " records")}</p>}</details>}
+        {execution?.receipt && <details><summary>{tr("查看执行回执", "View receipt")}</summary><p>{recordText(execution.receipt.detail)}</p><small>{execution.receipt.time} · {execution.receipt.id}</small>{!!execution.receipt.related_alert_ids?.length && <p>{tr("已关联处理 ", "Related records resolved: ")}{tr("{0} 条记录", "{0} records", execution.receipt.related_alert_ids.length)}</p>}</details>}
         {protection && <SourceProtectionCard value={protection} stale={stale} refreshing={refreshing} retry={changed} choose={(req) => {
           if (req.kind === s.action?.kind && executable) recover({...req, conversation_id: conversationID, suggestion_id: s.id});
           else recover(req);
@@ -464,7 +470,7 @@ function Suggestion({
           <>
             {execution?.repair_job_id && <button className="btn subtle" onClick={() => setRepair(true)}>{tr("查看修复回执", "View repair receipt")}</button>}
             {execution?.settle && <button className="btn primary" onClick={() => recover(execution.settle!)}>{tr("关联处理已覆盖记录…", "Resolve covered records…")}</button>}
-            {execution?.recovery && <button className="btn subtle" onClick={() => recover(execution.recovery!)}>{execution.recovery_label}</button>}
+            {execution?.recovery && <button className="btn subtle" onClick={() => recover(execution.recovery!)}>{recordText(execution.recovery_label)}</button>}
             {!execution && actionSupported && <span>{tr("正在核对真实执行状态…", "Checking actual execution…")}</span>}
           </>
         ) : s.status === "open" || !!s.action ? (
@@ -584,7 +590,7 @@ function ReplyFailure({ message, autonomous }: { message: ChatMessage; autonomou
   return <>
     <p>{legacy ? tr("旧版记录未包含模型调用，无法确认这次失败的具体原因。", "This older record has no model history. The cause of failure is unknown.") : autonomous ? recordText(message.error?.replace(/，?请(?:点「重试」|重试).*$/, "。")) : recordText(message.error)}</p>
     {!!message.checks?.length && <p>{tr("已保留 ", "Retained ")}{message.checks.filter(c => !c.failed).length}{tr(" 项核查结果，", " checks, ")}{message.checks.filter(c => c.failed).length}{tr(" 项核查失败。本条没有生成处置结论。", " checks failed. No action conclusion was produced.")}</p>}
-    {last && <details><summary>{tr("第 ", "Round ")}{last.round}{tr(" 轮 · ", " · ")}{attempts.length}{tr(" 次调用", " calls ")}{correction ? tr(" · 第 {0} 轮已自动纠正{1}", " · Round {0} corrected automatically{1}", correction.round, correction.failure_code ? tr("（失败）", " (failed)") : tr("（成功）", " (succeeded)")) : ""}</summary>
+    {last && <details><summary>{tr("第 ", "Round ")}{last.round}{tr(" 轮 · ", " · ")}{tr("{0} 次调用", "{0} calls ", attempts.length)}{correction ? tr(" · 第 {0} 轮已自动纠正{1}", " · Round {0} corrected automatically{1}", correction.round, correction.failure_code ? tr("（失败）", " (failed)") : tr("（成功）", " (succeeded)")) : ""}</summary>
       <ol>{attempts.map((a, i) => <li key={i}>{tr("第 ", "Round ")}{a.round}{tr(" 轮 · ", " · ")}{a.model} · {a.recovery ? tr("自动纠正", "Automatic correction") : tr("回答", "Response")}{tr("：", ": ")}{a.failure_code || tr("通过校验", "Validated")}</li>)}</ol>
     </details>}
   </>;
@@ -748,7 +754,7 @@ function Thread({
           )}
         </header>
         {data.outcome && <div className="investigation-outcome" role="status"><strong>{tr("调查结果 · ", "Findings · ")}{outcomeNames[data.outcome.state] || data.outcome.state}</strong>
-          {data.outcome.component_scope && <small>{tr("共 ", "Total ")}{data.outcome.component_scope.total}{tr(" 条漏洞记录，本轮选取 ", " vulnerability records. Selected this round: ")}{data.outcome.component_scope.selected}{tr(" 条；选取不等于已核实。", ". Selection does not imply verification. ")}{data.outcome.component_scope.source_gaps ? tr(" {0} 条的公告来源不完整。", " {0} records lack complete advisory sources.", data.outcome.component_scope.source_gaps) : ""}</small>}
+          {data.outcome.component_scope && <small>{tr("共 ", "Total ")}{tr("{0} 条漏洞记录，本轮选取 ", "{0} vulnerability records. Selected this round: ", data.outcome.component_scope.total)}{data.outcome.component_scope.selected}{tr(" 条；选取不等于已核实。", ". Selection does not imply verification. ")}{data.outcome.component_scope.source_gaps ? tr(" {0} 条的公告来源不完整。", " {0} records lack complete advisory sources.", data.outcome.component_scope.source_gaps) : ""}</small>}
           <p>{recordText(data.outcome.next)}</p><details><summary>{tr("案件记录与依据", "Case records and evidence")}</summary><p>{recordText(data.outcome.detail)}</p>{data.outcome.verified && <small>{tr("已有执行器核验回执；漏洞是否修复以复测为准。", "Executor receipt verified. Retest to confirm remediation.")}</small>}</details>
           {data.outcome.job_id && <div><small>{tr("作业 ", "Job ")}{data.outcome.job_id}</small> · <a href={data.outcome.operation_kind==="action"?"#changes":`#repairs/${encodeURIComponent(data.outcome.job_id)}`}>{tr("查看执行回执", "View receipt")}</a></div>}
         </div>}
@@ -912,7 +918,7 @@ function Thread({
                           : setFinding(r.id)
                     }
                   >
-                    <b>{r.handle}</b>
+                    <b>{handleText(r.handle)}</b>
                     <span>{recordText(r.label)}</span>
                   </button>
                 ))}
@@ -1052,7 +1058,7 @@ export function ChatPage({
                   bump();
                 }}
               >
-                {tr("确认删除 ", "Confirm deletion ")}{data.duplicates}{tr(" 个", " items")}
+                {tr("确认删除 ", "Confirm deletion ")}{tr("{0} 个", "{0} items", data.duplicates)}
               </button>
               <button className="link-btn" onClick={() => setTidying(false)}>
                 {tr("取消", "Cancel")}
@@ -1097,7 +1103,7 @@ export function ChatPage({
                   {refKinds[c.subject.kind]} · {c.autonomous ? tr("调查更新 ", "Investigation updates ") : ""}{time(c.updated)}
                   {c.autonomous && <b>{key && !first ? tr("历史调查", "Past investigations") : tr("自主调查", "Autonomous investigations")}</b>}
                   {c.open_suggestions > 0 && (
-                    <b>{c.open_suggestions}{tr(" 条建议待定", " suggestions pending")}</b>
+                    <b>{tr("{0} 条建议待定", "{0} suggestions pending", c.open_suggestions)}</b>
                   )}
                 </small>
                 {c.autonomous && c.subject.kind === "alert" && <small>{tr("原事件 ", "Original event ")}{c.observed_at ? time(c.observed_at) : tr("时间未保留", "Time not retained")}{tr(" · 调查开始 ", " · Investigation started ")}{time(c.created)}</small>}

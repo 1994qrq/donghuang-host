@@ -141,6 +141,7 @@ export const statusSentences: readonly Pair[] = [
   ["内网地址，可能是反向代理", "internal address, possibly a reverse proxy"],
   // Rule reasons
   ["Web 服务进程派生了 shell；需核对是否为应用预期行为", "A web service process started a shell. Check whether the application is meant to do this."],
+  ["网站通过系统的发信程序寄出邮件", "A site sent mail through the system's mail program"],
   ["东皇钟更新程序在解压目录里执行安装脚本", "Donghuang's updater ran the install script from its unpacked package"],
   ["东皇钟更新程序在执行新版本做启动检查", "Donghuang's updater ran the new version to check that it starts"],
   ["进程执行了临时目录中的脚本", "A process ran a script from a temporary directory"],

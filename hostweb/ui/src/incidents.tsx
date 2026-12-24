@@ -186,7 +186,7 @@ export function AlertsPage({ api, revision, openAlert, refresh }: Props) {
         {tab !== "suppressions" && <ErrorBox message={error} />}
         {tab === "alerts" && picked.length > 0 && (
           <div className="bulk-bar" role="region" aria-label={tr("批量处理", "Bulk actions")}>
-            <strong>{tr("已选择 ", "Selected ")}{picked.length}{tr(" 条告警", " alerts")}</strong>
+            <strong>{tr("已选择 ", "Selected ")}{tr("{0} 条告警", "{0} alerts", picked.length)}</strong>
             <div>
               <button className="btn subtle" onClick={() => setBulk("resolve")}>
                 {tr("标记已处理", "Mark resolved")}
@@ -305,7 +305,7 @@ export function AlertsPage({ api, revision, openAlert, refresh }: Props) {
                       <strong>{row.kind === "service_connect" ? tr("同一来源反复连接服务", "Repeated connections to a service") : row.pattern === "server_error_burst" ? tr("网站或上游服务错误", "Website or upstream error") : row.pattern === "auth_error_burst" || row.pattern === "auth_response_pattern" ? tr("接口认证或权限拒绝", "API authentication or access denied") : kindNames[row.kind] || recordText(row.summary)}</strong>
                       <small>{row.kind === "service_connect" && !row.summary.includes("采样") ? tr("内核记录了重复连接流量；请在详情核对服务身份和证据。", "Repeated connections recorded by the kernel. Verify the service identity and evidence in details.") : recordText(row.summary)}</small>
                       {tab === "alerts" && ((row as Alert).count || 1) > 1 && (
-                        <small>{tr("同类观察合并 ", "Grouped observations ")}{(row as Alert).count}{tr(" 次 · 首次 ", " times · First ")}{time((row as Alert).first_seen || row.time)}{tr(" · 最近 ", " · Last ")}{time(row.time)}</small>
+                        <small>{tr("同类观察合并 ", "Grouped observations ")}{tr("{0} 次 · 首次 ", "{0} times · First ", (row as Alert).count)}{time((row as Alert).first_seen || row.time)}{tr(" · 最近 ", " · Last ")}{time(row.time)}</small>
                       )}
                     </td>
                     {tab === "alerts" ? (
@@ -485,7 +485,7 @@ function AlertDetail({
         <div>
           <dt>{tr("相关记录", "Related records")}</dt>
           <dd>
-            {data.evidence.length}{tr(" 条", " records")}
+            {tr("{0} 条", "{0} records", data.evidence.length)}
             {data.missing_evidence > 0
               ? tr(" · {0} 条已轮转", " · {0} rotated out", data.missing_evidence)
               : ""}
@@ -504,7 +504,7 @@ function AlertDetail({
       {data.source_protection && <SourceProtectionCard value={data.source_protection} stale={!!error} refreshing={loading} retry={retry} choose={(r) => act({ ...r, alert_id: id })} />}
       {ports.length > 0 && (
         <div className="evidence-summary">
-          <strong>{tr("观察到 ", "Observed ")}{data.port_count}{tr(" 个不同目标端口", " distinct destination ports")}</strong>
+          <strong>{tr("观察到 ", "Observed ")}{tr("{0} 个不同目标端口", "{0} distinct destination ports", data.port_count)}</strong>
           <p>{ports.join(tr("、", ", "))}</p>
           <small>{tr("根据保留的实际日志与监听资产映射。", "Based on retained logs and listener inventory.")}</small>
         </div>
@@ -956,7 +956,7 @@ function ActionForm({
               ))}
               {form.link_related && (
                 <div>
-                  <p>{tr("执行成功后关联处理 ", "After successful execution, mark ")}{preview.related_alerts?.length || 0}{tr(" 条旧探测记录，保留全部证据。漏洞、入侵迹象和新增记录不会一并归档。", " older probe records resolved and keep all evidence. Vulnerabilities, intrusion signals and new records stay open.")}</p>
+                  <p>{tr("执行成功后关联处理 ", "After successful execution, mark ")}{tr("{0} 条旧探测记录，保留全部证据。漏洞、入侵迹象和新增记录不会一并归档。", "{0} older probe records resolved and keep all evidence. Vulnerabilities, intrusion signals and new records stay open.", preview.related_alerts?.length || 0)}</p>
                   {!!preview.related_alerts?.length && <details><summary>{tr("查看关联记录", "Related records")}</summary><ul>{preview.related_alerts.map((item) => <li key={item.id}>{recordText(item.summary) || item.id}</li>)}</ul></details>}
                 </div>
               )}

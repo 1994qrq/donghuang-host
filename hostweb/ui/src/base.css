@@ -439,6 +439,12 @@ label {
 .page-title > :not(:first-child) {
   flex-shrink: 0;
 }
+.tabs + .page-title {
+  margin-top: 20px;
+}
+.help + form {
+  margin-top: 14px;
+}
 .panel {
   min-width: 0;
   border: 1px solid var(--border);
@@ -446,8 +452,68 @@ label {
   background: var(--surface-panel);
   overflow: hidden;
 }
-.panel + .panel {
+.panel + .panel,
+.cols + .panel,
+.panel + .cols {
   margin-top: 20px;
+}
+/* No more weight than wide.css, which sets its own gaps between columns. */
+:where(.cols > .panel) + .settings-grid {
+  margin-top: 20px;
+}
+/* The frame of a section that is not a Panel: autonomy, grants, repair jobs. */
+.section-card {
+  min-width: 0;
+  padding: 22px 24px 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-panel);
+}
+.section-card + .section-card {
+  margin-top: 20px;
+}
+.form-stack > .section-card + .section-card {
+  margin-top: 0;
+}
+.section-card .section-card,
+.dialog-body .section-card {
+  padding: 16px 18px 18px;
+  border-radius: var(--radius-md);
+}
+.section-card.form-stack {
+  gap: 14px;
+}
+.section-card h2 {
+  font-size: var(--title-sm);
+}
+.section-card p {
+  color: var(--text-secondary);
+}
+.section-card > small {
+  color: var(--text-muted);
+}
+.section-card > .link-btn,
+.section-card > .btn {
+  align-self: flex-start;
+}
+.section-card > .dialog-actions {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  margin-top: 0;
+}
+.section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 24px;
+}
+.section-heading > div {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+.section-heading p {
+  margin-top: 4px;
 }
 .panel-head {
   display: flex;

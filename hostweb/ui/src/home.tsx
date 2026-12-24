@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { ArrowRightIcon } from "@phosphor-icons/react";
 import type { API } from "./api";
 import { useResource } from "./api";
-import { ErrorBox, Modal, time } from "./components";
+import { ErrorBox, Modal, sourceName, time } from "./components";
 import { HomeExecutionStatus } from "./execution_status";
 import { programList } from "./audit_programs";
 import type { Attention, AttentionItem, Block, Summary, TodayGroup } from "./types";
@@ -60,7 +60,7 @@ const plainKind: Record<string, string> = labelsForUI(() => ({
   exposure_new: tr("发现新的非回环监听，公网可达性待核对", "New non-loopback listener. Public reachability unverified."),
   ssh_forward: tr("发现 SSH 转发监听，请核对是否为授权会话", "SSH forwarding detected. Check session authorisation."),
   exposure_program_changed: tr("有个端口换成了别的程序在用", "A different program now owns this port"),
-  suspicious_process: tr("临时目录里有人运行了程序", "Program executed from a temporary directory"),
+  suspicious_process: tr("有个运行中的程序要核对来源", "Check where a running program came from"),
   service_stopped: tr("AI 紧急停掉了一个服务", "AI stopped a service in an emergency"),
 }));
 
@@ -145,7 +145,7 @@ function BlockLine({
   return (
     <small className="fs-block">
       <i />
-      {tr("这个来源现在没被封禁 · 记录中封过 ", "Currently unblocked · Prior blocks: ")}{block.times}{tr(" 次", " times")}
+      {tr("这个来源现在没被封禁 · 记录中封过 ", "Currently unblocked · Prior blocks: ")}{tr("{0} 次", "{0} times", block.times)}
       {span ? tr(" · 最近一次 {0}", " · Last at {0}", span) : ""}
     </small>
   );
@@ -290,7 +290,7 @@ export function Home({
     for (const file of quiet.values()) {
       out.push({
         key: `svc-note-${file.service}`,
-        what: tr("{0}那边，看不到谁在登录失败", "{0} login failures unavailable", labelOf(file.service)),
+        what: tr("{0}那边，看不到谁在登录失败", "{0}: login failures unavailable", labelOf(file.service)),
         why: file.note || "",
         go: "settings/sensors",
         action: tr("去设置里看", "View settings"),
@@ -480,7 +480,7 @@ export function Home({
                 )}
                 {!loading && gaps.length > 0 && (
                   <button className="btn" onClick={() => document.getElementById("coverage-gaps")?.focus()}>
-                    {tr("查看 ", "View ")}{gaps.length}{tr(" 项核对建议", " checks to review")}
+                    {tr("查看 ", "View ")}{tr("{0} 项核对建议", "{0} checks to review", gaps.length)}
                   </button>
                 )}
               </div>
@@ -569,7 +569,7 @@ export function Home({
                         <p>{plain(item)}</p>
                         <small>
                           {ago(item.time, now)}
-                          {item.source ? tr(" · 来自 {0}", " · From {0}", item.source) : ""}
+                          {item.source === "local" ? tr(" · 本机", " · This host") : item.source ? tr(" · 来自 {0}", " · From {0}", item.source) : ""}
                         </small>
                         {item.block && <BlockLine block={item.block} now={now} />}
                       </div>
@@ -588,7 +588,7 @@ export function Home({
             )}
             {backlog > 0 && (
               <button className="btn ghost sm fs-more" onClick={() => go("alerts")}>
-                {tr("还有 ", "Plus ")}{backlog}{tr(" 条更早的记录", " earlier records")}
+                {tr("还有 ", "Plus ")}{tr("{0} 条更早的记录", "{0} earlier records", backlog)}
               </button>
             )}
           </section>
@@ -730,7 +730,7 @@ export function Home({
             </ul>
           )}
           <p className="fs-foot-note">
-            {tr("记录里一共挡过 ", "Records cover ")}{blockedEver}{tr(" 个来源。到期自动解除的已经不在上面；要逐个回看，可以打开原始告警。", " blocked sources. Expired blocks are omitted above. See raw alerts for history.")}
+            {tr("记录里一共挡过 ", "Records cover ")}{tr("{0} 个来源。到期自动解除的已经不在上面；要逐个回看，可以打开原始告警。", "{0} blocked sources. Expired blocks are omitted above. See raw alerts for history.", blockedEver)}
           </p>
           {blockedEver > activeBlocks.length && (
             <button
@@ -766,8 +766,8 @@ export function Home({
               {todayGroups.map((g) => (
                 <li key={g.kind}>
                   <div className="hl-head">
-                    <strong>{g.label}</strong>
-                    <span className="fs-tag">{g.count}{tr(" 次", " times")}</span>
+                    <strong>{recordText(g.label)}</strong>
+                    <span className="fs-tag">{tr("{0} 次", "{0} times", g.count)}</span>
                   </div>
                   <p>
                     {clock(g.first)}
@@ -786,7 +786,7 @@ export function Home({
                               openAlert(e.id);
                             }}
                           >
-                            {clock(e.time)} · {e.source || tr("本机行为", "Host activity")}
+                            {clock(e.time)} · {sourceName(e.source)}
                           </button>
                         </li>
                       ))}
@@ -820,7 +820,7 @@ export function Home({
           ) : (
             <>
               <p className="fs-lead">
-                {tr("清单里一共 ", "Inventory: ")}{fimTargets.length}{tr(" 个位置：", " paths, ")}{watched}{tr(" 个正在看着", " monitored")}
+                {tr("清单里一共 ", "Inventory: ")}{tr("{0} 个位置：", "{0} paths, ", fimTargets.length)}{watched}{tr(" 个正在看着", " monitored")}
                 {fimMissing > 0 ? tr("，{0} 个这台机器上本来就没有（不算漏看）", ", {0} absent on this host (expected)", fimMissing) : ""}
                 {fimUnwatched > 0 ? tr("，{0} 个没看上", ", {0} unmonitored", fimUnwatched) : ""}{tr("。", ".")}
               </p>
@@ -864,10 +864,10 @@ function fimKindLabel(kind: string) {
 function labelOf(service: string) {
   switch (service) {
     case "mysql":
-      return tr("数据库", "Databases");
+      return tr("数据库", "Database");
     case "postfix":
     case "dovecot":
-      return tr("邮件服务", "Mail services");
+      return tr("邮件服务", "Mail service");
     case "vsftpd":
       return tr("文件传输", "File transfer");
     default:

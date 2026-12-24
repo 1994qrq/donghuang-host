@@ -43,6 +43,9 @@ export const kindReadings: readonly Pair[] = [
   ["这台服务器在连接内网多台机器", "This server is connecting to several internal machines"],
   ["连接了内网机器的管理端口", "Connection to an internal management port"],
   ["隧道程序在运行", "Tunnelling program running"],
+  ["网站寄出了邮件", "A site sent mail"],
+  ["一次上传写入了网站脚本", "An upload wrote a website script"],
+  ["有网站文件在本机可以读到，外部能否读到未确认", "A website file can be read on this host. External access is unconfirmed."],
   ["SSH 开了转发端口", "SSH opened a forwarded port"],
 ];
 

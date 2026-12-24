@@ -312,7 +312,7 @@ export function SuppressionList({
                     </small>
                   </td>
                   <td>{recordText(r.reason)}</td>
-                  <td>{r.hits}{tr(" 条", " records")}</td>
+                  <td>{tr("{0} 条", "{0} records", r.hits)}</td>
                   <td className="nowrap">{time(r.expires)}</td>
                   <td>
                     <button

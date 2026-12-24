@@ -463,7 +463,7 @@ export function RepairDialog({
               {repairStatus(job)}
             </p>
             {job.plan && <PlanSummary plan={job.plan} />}
-            {job.maintenance_hint && <p>{tr("当前维护建议：", "Maintenance advice: ")}{job.maintenance_hint}</p>}
+            {job.maintenance_hint && <p>{tr("当前维护建议：", "Maintenance advice: ")}{recordText(job.maintenance_hint)}</p>}
             <details>
               <summary>
                 {job.operation === "execute"
@@ -626,12 +626,19 @@ export function RepairPage({ api, revision, receiptID }: { api: API; revision: n
           }
         }}
       />
-      <p>
-        {!data ? tr("修复执行器状态待核对", "Repair executor unverified") : data.available
-          ? tr("修复执行器已就绪", "Repair executor ready")
-          : tr("修复执行器未就绪；安装新版助手后可使用", "Repair executor unavailable. Install the updated helper.")}{" "}
-        · {recordText(data?.permission)}
-      </p>
+      <section className="section-card form-stack">
+      <div className="section-heading">
+        <div>
+          <h2>{tr("手动修复", "Manual repairs")}</h2>
+          <p>{recordText(data?.permission)}</p>
+        </div>
+        <strong>
+          {!data ? tr("修复执行器状态待核对", "Repair executor unverified") : data.available
+            ? tr("修复执行器已就绪", "Repair executor ready")
+            : tr("修复执行器未就绪；安装新版助手后可使用", "Repair executor unavailable. Install the updated helper.")}
+        </strong>
+      </div>
+      <div className="button-row">
       <button
         className="btn primary"
         disabled={!data?.available}
@@ -639,8 +646,9 @@ export function RepairPage({ api, revision, receiptID }: { api: API; revision: n
       >
         {tr("新建修复计划", "New repair plan")}
       </button>
-      <p><a className="link-btn" href="#changes/repairs">{tr("查看修复执行结果与变更记录", "Repair results and changes")}</a> · <a className="link-btn" href="#changes/archive">{tr("查看归档记录", "View archive")}</a></p>
       <button className="btn subtle" aria-expanded={showJobs} onClick={() => { setShowJobs(!showJobs); setJobsPage(0); }}> {showJobs ? tr("收起作业明细", "Hide job details") : tr("查看全部作业（含计划预检）", "All jobs including preflights")} </button>
+      </div>
+      <p><a className="link-btn" href="#changes/repairs">{tr("查看修复执行结果与变更记录", "Repair results and changes")}</a> · <a className="link-btn" href="#changes/archive">{tr("查看归档记录", "View archive")}</a></p>
       {showJobs && <>
       <ErrorBox message={jobList.error || ""}/>
       <p className="help">{jobList.data ? tr("本次读取 {0} 项作业。", "{0} jobs loaded.", jobs.length) : tr("正在读取作业…", "Loading jobs…")} <button className="link-btn" onClick={() => setJobsRefresh(n => n+1)}>{tr("刷新作业", "Refresh jobs")}</button></p>
@@ -685,6 +693,7 @@ export function RepairPage({ api, revision, receiptID }: { api: API; revision: n
       </div>
       {lastPage>0 && <div className="button-row"><button className="btn subtle" disabled={page===0} onClick={() => setJobsPage(page-1)}>{tr("上一页", "Previous")}</button><span>{page+1} / {lastPage+1}</span><button className="btn subtle" disabled={page===lastPage} onClick={() => setJobsPage(page+1)}>{tr("下一页", "Next")}</button></div>}
       </>}
+      </section>
       </>}
       {selected && (
         <Modal

@@ -99,12 +99,10 @@ const rank = (s?: string) => {
 // of the console before anything is folded or drawn.
 const written = (graph: Graph): Graph => ({
   ...graph,
-  nodes: graph.nodes.map((n) => ({
-    ...n,
-    title: recordText(n.title),
-    subtitle: recordText(n.subtitle),
-    lead: recordText(n.title.split("；")[0]),
-  })),
+  nodes: graph.nodes.map((n) => {
+    const title = recordText(n.title);
+    return { ...n, title, subtitle: recordText(n.subtitle), lead: title.split(/；|\. /)[0] };
+  }),
   edges: graph.edges.map((e) => ({
     ...e,
     relation: recordText(e.relation),
@@ -211,13 +209,13 @@ function Story({ graph }: { graph: Graph }) {
       {tr("", ": ")}{event.lead?.replace(/[.。]$/, "")}
       {asset && (
         <>
-          {tr("，碰到了服务 ", " reached service ")}<b className="svc">{asset.title}</b>{tr("（", " (")}
+          {tr("，碰到了服务 ", ". Service reached: ")}<b className="svc">{asset.title}</b>{tr("（", " (")}
           <span className="mono">{asset.subtitle}</span>{tr("）", ")")}
         </>
       )}
       {risks > 0 && (
         <>
-          {tr("，该服务有 ", " with ")}<b className="weak">{risks}{tr(" 项已知弱点", " known weaknesses")}</b>
+          {tr("，该服务有 ", " with ")}<b className="weak">{tr("{0} 项已知弱点", "{0} known weaknesses", risks)}</b>
         </>
       )}
       {judgment?.severity && (
@@ -480,7 +478,7 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
       </div>
       <p className="graph-summary">
         {focus ? tr("聚焦单场事件", "Focus on incident") : tr("主机活动全景", "Host activity")}{tr(" · 展示", " · Showing ")}{" "}
-        {data?.shown_alerts || 0} / {data?.total_alerts || 0}{tr(" 条告警", " alerts")}
+        {data?.shown_alerts || 0} / {tr("{0} 条告警", "{0} alerts", data?.total_alerts || 0)}
         {data && data.nodes.length < (raw?.nodes.length || 0)
           ? tr(" · 已合并 {0} 个重复节点", " · {0} duplicate nodes merged", (raw?.nodes.length || 0) - data.nodes.length)
           : ""}
@@ -498,7 +496,7 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
               <Pill>{names[n.kind]}</Pill>
               <strong>{n.title}</strong>
               <small>
-                {states[n.state]} · {n.evidence_ids.length}{tr(" 条引用", " references")}
+                {states[n.state]} · {tr("{0} 条引用", "{0} references", n.evidence_ids.length)}
                 {n.count && n.count > 1 ? ` · ×${n.count}` : ""}
               </small>
               <ArrowRightIcon />
@@ -697,7 +695,7 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
                   {n.severity ? (
                     <Pill level={n.severity} />
                   ) : (
-                    <small>{n.evidence_ids.length}{tr(" 条引用", " references")}</small>
+                    <small>{tr("{0} 条引用", "{0} references", n.evidence_ids.length)}</small>
                   )}
                   {n.count && n.count > 1 && n.kind !== "vulnerability" && (
                     <b className="fold">×{n.count}</b>
@@ -769,7 +767,7 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
         </div>
       )}
       <p className="chart-note">
-        {data?.missing_evidence || 0}{tr(" 条引用证据已轮转；", " references rotated out. ")}
+        {tr("{0} 条引用证据已轮转；", "{0} references rotated out. ", data?.missing_evidence || 0)}
         {data?.omitted_events || 0}{" "}
         {tr("条保留事件在图中折叠。完整记录可在原始告警查看。图中关联不等于已确认失陷。", " retained events collapsed. See Raw alerts for the full record. A link does not prove compromise.")}
       </p>
@@ -808,7 +806,7 @@ export function ChainPage({ api, revision, openAlert, act }: Props) {
                 <p>{node.subtitle}</p>
                 {node.count && node.count > 1 && !folded && (
                   <p className="muted">
-                    {tr("已把 ", "Merged ")}{node.count}{tr(" 个相同节点合并显示，引用证据取并集。", " identical nodes and combined their evidence.")}
+                    {tr("已把 ", "Merged ")}{tr("{0} 个相同节点合并显示，引用证据取并集。", "{0} identical nodes and combined their evidence.", node.count)}
                   </p>
                 )}
                 {node.kind === "strategy" && (

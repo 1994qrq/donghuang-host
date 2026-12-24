@@ -86,7 +86,7 @@ export function EngagementCard({
           <>
             <div className="engagement-head">
               <Pill level={data.severity || "info"} />
-              <strong>{data.headline}</strong>
+              <strong>{recordText(data.headline)}</strong>
               <span className="review-state">
                 {reviewNames[data.review || "open"] || data.review}
               </span>

@@ -249,7 +249,7 @@ function ModelCard({
         <div>
           <dt>{tr("限额", "Quota")}</dt>
           <dd>
-            {m.per_minute}{tr(" 次/分 · 超时 ", "/min · Timeout ")}{Math.round(m.timeout_ms / 1000)}{tr(" 秒", " seconds")}
+            {m.per_minute}{tr(" 次/分 · 超时 ", "/min · Timeout ")}{tr("{0} 秒", "{0} seconds", Math.round(m.timeout_ms / 1000))}
           </dd>
         </div>
       </dl>
@@ -258,12 +258,12 @@ function ModelCard({
       )}
       {h.state === "cooling" && (
         <p className="card-alert">
-          {tr("冷却到 ", "Cooling down until ")}{time(h.cooldown_until)}{tr("：", ": ")}{h.last_error}
+          {tr("冷却到 ", "Cooling down until ")}{time(h.cooldown_until)}{tr("：", ": ")}{recordText(h.last_error)}
         </p>
       )}
       {h.state === "degraded" && (
         <p className="card-alert soft">
-          {tr("连续失败 ", "Consecutive failures: ")}{h.failures}{tr(" 次：", " times: ")}{h.last_error}
+          {tr("连续失败 ", "Consecutive failures: ")}{tr("{0} 次：", "{0} times: ", h.failures)}{recordText(h.last_error)}
         </p>
       )}
       <TestLine result={test} />
@@ -487,7 +487,7 @@ function ModelForm({
           ))}
         </datalist>
         {models.length > 0 && (
-          <small className="help">{tr("已读取 ", "Loaded ")}{models.length}{tr(" 个模型，可选择或直接填写模型名。", " models. Select one or enter an ID. ")}{catalog?.truncated && tr("列表尚未全部读取，不在列表中的模型也可手工填写。", "List incomplete. You can enter other model IDs manually.")}</small>
+          <small className="help">{tr("已读取 ", "Loaded ")}{tr("{0} 个模型，可选择或直接填写模型名。", "{0} models. Select one or enter an ID. ", models.length)}{catalog?.truncated && tr("列表尚未全部读取，不在列表中的模型也可手工填写。", "List incomplete. You can enter other model IDs manually.")}</small>
         )}
       </label>
       <ModelReasoning key={m.protocol || "legacy"} model={m} catalog={catalog} result={reasoningResult} busy={busy} canFetch={!!m.endpoint && !endpointError}
@@ -629,7 +629,7 @@ function Chain({
     <section className={`route ${purpose.state}`}>
       <header>
         <div>
-          <h3>{purpose.name}</h3>
+          <h3>{recordText(purpose.name)}</h3>
           <p>{purposeHelp[purpose.id]}</p>
           {purpose.inherited && (
             <p className="route-inherit">{tr("未单独设置，当前沿用「漏洞分析」的模型；调整这里的顺序或增删模型即可单独指定。", "Inherits the vulnerability analysis model. Reorder, add or remove models here to override it.")}</p>
@@ -687,7 +687,7 @@ function Chain({
       </ol>
       {unused.length > 0 && (
         <select
-          aria-label={tr("为{0}添加模型", "Add a model for {0}", purpose.name)}
+          aria-label={tr("为{0}添加模型", "Add a model for {0}", recordText(purpose.name))}
           value=""
           onChange={(e) => e.target.value && onChange([...chain, e.target.value])}
         >
@@ -841,7 +841,7 @@ export function AIPage({ api, revision, refresh }: { api: API; revision: number;
           </span>
         </div>
         <div className="ai-strip-item">
-          <small>{total.unknown ? tr("已上报 Token（不完整）", "Reported tokens (partial)") : "Token"}</small>
+          <small>{total.unknown ? tr("已上报 Token（不完整）", "Reported tokens (partial)") : tr("Token", "Tokens")}</small>
           <strong>{(total.tin + total.tout).toLocaleString()}</strong>
           <span>
             {tr("输入 ", "Input ")}{total.tin.toLocaleString()}{tr(" · 输出 ", " · Output ")}{total.tout.toLocaleString()}
@@ -921,7 +921,7 @@ export function AIPage({ api, revision, refresh }: { api: API; revision: number;
                       setProblem(tr("请先在下方「数据外发」开启授权，再给用途分配模型。", "Enable Data sharing before assigning models."));
                       return;
                     }
-                    run(() => save({ routes }), tr("{0}用途链已保存", "Saved model order for {0}", p.name));
+                    run(() => save({ routes }), tr("{0}用途链已保存", "Saved model order for {0}", recordText(p.name)));
                   }}
                 />
               ))}
@@ -994,7 +994,7 @@ export function AIPage({ api, revision, refresh }: { api: API; revision: number;
             <table className="usage-table">
               <thead>
                 <tr>
-                  <th>{tr("模型", "Models")}</th>
+                  <th>{tr("模型", "Model")}</th>
                   <th>{tr("用途", "Task")}</th>
                   <th>{tr("调用", "Calls")}</th>
                   <th>{tr("成功率", "Success rate")}</th>
@@ -1026,7 +1026,7 @@ export function AIPage({ api, revision, refresh }: { api: API; revision: number;
         )}
         {data.recent.length > 0 && (
           <details className="recent-calls">
-            <summary>{tr("最近 ", "Last ")}{data.recent.length}{tr(" 次调用明细", " calls")}</summary>
+            <summary>{tr("最近 ", "Last ")}{tr("{0} 次调用明细", "{0} calls", data.recent.length)}</summary>
             <ol>
               {data.recent.map((c, i) => (
                 <li key={i} className={c.ok ? "ok" : "bad"}>

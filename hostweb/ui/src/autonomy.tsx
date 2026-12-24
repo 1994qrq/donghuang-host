@@ -106,6 +106,11 @@ const labels: Record<string, string> = labelsForUI(() => ({
   closed_unknown: tr("按未知结案", "Close as unknown"),
 }));
 
+/* The agent's reasons come with and without a full stop. */
+function sentence(text: string) {
+  return text && text.replace(/[。.]$/, "") + tr("。", ". ");
+}
+
 export function AutonomyPanel({
   api,
   revision,
@@ -254,6 +259,8 @@ export function AutonomyPanel({
       setUnknownBusy(false);
     }
   };
+  // The heading already says that autonomy is off.
+  const sameAsHeading = !!data && !data.control.enabled && !finishing && data.status === "自主运行未开启";
   return (
     <section className="section-card form-stack">
       <div className="section-heading">
@@ -279,14 +286,14 @@ export function AutonomyPanel({
         <p role="status">{recordText(data.authorization.warning)}</p>
       )}
       <p role="status" aria-live="polite">
-        {error ? tr("自主状态读取失败，请重新读取。", "Cannot read autonomy status. Retry.") : data ? recordText(data.status) || tr("尚无调度记录", "No scheduling history") : tr("读取自主运行状态…", "Reading autonomy status…")}
+        {error ? tr("自主状态读取失败，请重新读取。", "Cannot read autonomy status. Retry.") : data ? sameAsHeading ? "" : recordText(data.status) || tr("尚无调度记录", "No scheduling history") : tr("读取自主运行状态…", "Reading autonomy status…")}
       </p>
       {typeof data?.unknown_observation_count === "number" &&
         data.unknown_observation_count > 0 && (
           <p role="status">
-            {tr("历史未知作业后台核对 ", "Background review of unresolved jobs ")}{data.unknown_observation_count}{tr(" 条", " records")}
+            {tr("历史未知作业后台核对 ", "Background review of unresolved jobs ")}{tr("{0} 条", "{0} records", data.unknown_observation_count)}
             {data.unknown_observation_detail
-              ? ` · ${data.unknown_observation_detail}`
+              ? ` · ${recordText(data.unknown_observation_detail)}`
               : ""}
           </p>
         )}
@@ -319,8 +326,7 @@ export function AutonomyPanel({
       )}
       {!data ? null : !data.authorization.available ? (
         <p>
-          {recordText(data?.authorization.error)}
-          {" "}{tr("请先设置并核对授权。整机授权或包含 root 命令的授权只能由服务器管理员在可信终端安装。", "Check grants first. Host-wide grants and grants with root commands require a server administrator at a trusted terminal.")}
+          {sentence(recordText(data.authorization.error))}{tr("请先设置并核对授权。整机授权或包含 root 命令的授权只能由服务器管理员在可信终端安装。", "Check grants first. Host-wide grants and grants with root commands require a server administrator at a trusted terminal.")}
         </p>
       ) : (
         <>
@@ -334,7 +340,7 @@ export function AutonomyPanel({
                 ? time(new Date(policy.expires_at * 1000).toISOString())
                 : "—"}{" "}
             {tr("· 每小时最多 ", "· At most ")}{policy?.max_per_hour ?? tr("待核实", "Unverified")}{tr(" 次 / 每天最多", " per hour, up to ")}{" "}
-            {policy?.max_per_day ?? tr("待核实", "Unverified")}{tr(" 次执行", " actions per hour")}
+            {policy?.max_per_day ?? tr("待核实", "Unverified")}{tr(" 次执行", " actions per day")}
           </p>
           {!!rootCommands && (
             <p>
@@ -381,7 +387,7 @@ export function AutonomyPanel({
                     {tr("文件：", "Files: ")}{scope.edit_paths?.join(tr("、", ", ")) || tr("未授权文件修改", "File edits not granted")}
                     {tr("；重启：", ". Restart: ")}{scope.restart_units?.join(tr("、", ", ")) || tr("无", "None")}
                     {tr("；容器停止：", ". Stop containers: ")}
-                    {scope.containers?.length || 0}{tr(" 个", " items")}
+                    {tr("{0} 个", "{0} items", scope.containers?.length || 0)}
                   </p>
                   <details>
                     <summary>{tr("查看命令、验证与业务对照", "Compare commands, checks and service state")}</summary>
@@ -466,7 +472,7 @@ export function AutonomyPanel({
       </button>
       {!!data?.cases.length && (
         <details open>
-          <summary>{tr("自主处理记录（最近 ", "Autonomous activity (last ")}{data.cases.length}{tr(" 条）", " records)")}</summary>
+          <summary>{tr("自主处理记录（最近 ", "Autonomous activity (last ")}{tr("{0} 条）", "{0} records)", data.cases.length)}</summary>
           <div className="table-wrap">
             <table>
               <thead>
@@ -632,7 +638,7 @@ export function AutonomyPanel({
         >
           <div className="dialog-body form-stack">
             <p>
-              {tr("开启范围：", "Enable for: ")}<strong>{hostMode ? tr("整机及新发现的调查目标", "Entire host and newly discovered targets") : scopes.join(tr("、", ", "))}</strong>{tr(" · 巡查间隔 ", " · Interval ")}{interval}{tr(" 分钟", " minutes")}
+              {tr("开启范围：", "Enable for: ")}<strong>{hostMode ? tr("整机及新发现的调查目标", "Entire host and newly discovered targets") : scopes.join(tr("、", ", "))}</strong>{tr(" · 巡查间隔 ", " · Interval ")}{tr("{0} 分钟", "{0} minutes", interval)}
             </p>
             {hostMode ? <>
               <p>{tr("授权版本 ", "Grant revision ")}{policy?.revision}{tr("。仅可依据证据临时封禁来源、维护已安装的软件包。服务重启和容器处置须单独确认。升级脚本仍可能中断业务，不保证降级。", ". Temporary source blocks and installed package upgrades only. Service restarts and container actions require separate approval. Package scripts may interrupt service. Downgrades are not guaranteed.")}</p>
@@ -774,7 +780,7 @@ function AutonomyHistory({
             {tr("上一页", "Previous")}
           </button>
           <span>
-            {tr("第 ", "Page ")}{page}{tr(" 页 · ", " · ")}{data?.total || 0}{tr(" 条", " records")}
+            {tr("第 ", "Page ")}{page}{tr(" 页 · ", " · ")}{tr("{0} 条", "{0} records", data?.total || 0)}
           </span>
           <button
             className="btn subtle"

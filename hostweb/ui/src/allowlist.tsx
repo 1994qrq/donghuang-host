@@ -11,6 +11,7 @@ import {
   type ConfigSnapshot,
 } from "./config-change";
 import "./allowlist.css";
+import { recordText } from "./record-text";
 
 type Edit = { kind: "add" | "remove"; source: string; preview: ConfigPreview };
 
@@ -218,7 +219,7 @@ export function AllowlistPage({
           {shrink && (
             <div className="shrink-confirm" role="alert">
               <strong>{tr("这一步会把一个管理地址锁在端口限制之外", "A management address will lose access to a restricted port")}</strong>
-              <p>{shrink.message}</p>
+              <p>{recordText(shrink.message)}</p>
               <p className="quiet">
                 {tr("如果 ", "If ")}{shrink.source}{tr(" 已经是旧地址（比如换了办公室或换了云主机），可以确认移除； 如果这台机器还要用它管理服务，请先去防护页回滚对应的端口限制。", " is obsolete, confirm removal. If it is still needed, remove the relevant port restriction under Protection first.")}
               </p>
@@ -250,7 +251,7 @@ export function AllowlistPage({
           )}
           <Panel
             title={config.error ? tr("上次读取的管理来源", "Last known management sources") : tr("已保存的管理来源", "Saved management sources")}
-            action={<span className="muted">{sources.length}{tr(" 项", " entries")}</span>}
+            action={<span className="muted">{tr("{0} 项", "{0} entries", sources.length)}</span>}
           >
             {sources.length ? (
               <ul className="allowlist-rows">

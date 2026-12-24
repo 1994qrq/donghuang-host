@@ -74,7 +74,7 @@ export function ResourceStatus({ api, snapshotAt, state, children }: {
       </span>
       {b && b.jobs.length > 0 && <span className="budget-jobs">{b.jobs.length}{tr(" 项后台任务", b.jobs.length === 1 ? " background task" : " background tasks")}</span>}
       {lowSpace && <span className="budget-warning">{disk.free_inodes === 0 ? tr("文件节点已耗尽", "No free inodes") : tr("数据分区余量偏低 · 可用 {0}", "Low data space · {0} free", gib(disk.available_bytes))}</span>}
-      {failed.length > 0 && <span className="budget-warning">{result.error ? tr("上次记录：", "Last record: ") : ""}{failed.length}{tr(" 个通道曾写入失败", " channels with write failures")}</span>}
+      {failed.length > 0 && <span className="budget-warning">{result.error ? tr("上次记录：", "Last record: ") : ""}{tr("{0} 个通道曾写入失败", "{0} channels with write failures", failed.length)}</span>}
       {!!snapshotWarning && <span className="budget-warning">{result.error ? tr("上次记录 · ", "Last record · ") : ""}{snapshotWarning}</span>}
       {!!writeWarning && <span className="budget-warning">{result.error ? tr("上次记录 · ", "Last record · ") : ""}{writeWarning}</span>}
       <span className="budget-disclosure"><span className="when-closed">{tr("详情", "Details")}</span><span className="when-open">{tr("收起", "Collapse")}</span><CaretDownIcon aria-hidden="true" size={13}/></span>
@@ -93,7 +93,7 @@ export function ResourceStatus({ api, snapshotAt, state, children }: {
 		  <div><dt>{tr("服务当前使用", "Service usage")}</dt><dd>{b.sample.known?mib(b.sample.memory_used_bytes):tr("待核验", "Pending verification")}</dd></div>
           <div><dt>{tr("服务估算可用余量", "Estimated headroom")}</dt><dd>{b.sample.known?mib(b.sample.memory_headroom_bytes):tr("待核验", "Pending verification")}</dd></div>
           <div><dt>{tr("重任务并发上限", "Concurrent heavy tasks")}</dt><dd>{b.background_workers}</dd></div>
-          <div><dt>{tr("资产采集间隔", "Inventory interval")}</dt><dd>{tr("上轮结束后 ", "After previous run: ")}{b.inventory_interval_seconds}{tr(" 秒", " seconds")}</dd></div>
+          <div><dt>{tr("资产采集间隔", "Inventory interval")}</dt><dd>{tr("上轮结束后 ", "After previous run: ")}{tr("{0} 秒", "{0} seconds", b.inventory_interval_seconds)}</dd></div>
         </dl>
         <p className="muted">{recordText(b.sample.detail)}{tr(" · 采样时间：", " · Sampled ")}{b.sample.at && !b.sample.at.startsWith("0001")?new Date(b.sample.at).toLocaleTimeString():tr("尚未采集", "No data yet")}</p>
         <ul>{b.jobs.map(j=><li key={`${j.name}-${j.since}`}><strong>{recordText(j.name)}</strong> · {states[j.state]||j.state} · {recordText(j.phase)||tr("等待启动", "Waiting to start")}</li>)}</ul>
@@ -106,7 +106,7 @@ export function ResourceStatus({ api, snapshotAt, state, children }: {
         <OwnWriteDetails value={result.data?.persistence?.own_writes}/>
         <p>{tr("主进程物理写入 ", "Main process disk writes ")}{ledger?.process_io_available ? mib(ledger.process_write_bytes_since_agent_start) : tr("不可读", "Unreadable")}{tr(" · 已计量文件载荷 ", " · Metered file payload ")}{ledger ? mib(ledger.attributed_payload_bytes) : tr("待核实", "Unverified")}</p>
         <small>{tr("两个口径有重叠，不要相加。主进程计数不含系统日志服务和独立助手。累计失败记录不表示当前仍失败，需核对最近回执。", "These overlap. Do not add them. Main process excludes logging services and helpers. Check recent receipts for ongoing errors.")}</small>
-        {files.length > 0 ? <details open={failed.length > 0 || undefined}><summary>{tr("查看 ", "View ")}{files.length}{tr(" 个文件通道", " file channels")}</summary>
+        {files.length > 0 ? <details open={failed.length > 0 || undefined}><summary>{tr("查看 ", "View ")}{tr("{0} 个文件通道", "{0} file channels", files.length)}</summary>
           <table><thead><tr><th>{tr("通道", "Channel")}</th><th>{tr("写入次数", "Writes")}</th><th>{tr("载荷", "Payload")}</th><th>{tr("失败次数", "Failures")}</th></tr></thead>
             <tbody>{files.map(([name, info]) => <tr key={name}><th>{name}</th><td>{info.writes ?? tr("未知", "Unknown")}</td><td>{typeof info.persisted_bytes === "number" ? mib(info.persisted_bytes) : tr("未知", "Unknown")}</td><td className={info.failures ? "resource-disk-warning" : ""}>{info.failures ?? tr("未知", "Unknown")}</td></tr>)}</tbody>
           </table></details> : <p>{tr("没有取得通道计数，无法判断写入是否成功。", "No counters. Write success unknown.")}</p>}
@@ -135,8 +135,8 @@ export function ResourceStatus({ api, snapshotAt, state, children }: {
           {result.data.disk.margin_bytes ? tr(" 写入至少保留 {0} 安全余量。", " Keep at least {0} free for writes.", mib(result.data.disk.margin_bytes)) : ""}
           {lowSpace ? tr(" 扣除预留后不足 2 GB 或文件节点耗尽。请在升级前核算包、回滚版本和状态备份的空间，核对数据留存策略或扩容。", " Less than 2 GB after reserves or no free inodes. Check space for packages, rollback and backups before upgrading. Review retention or expand storage.") : ""}
         </p>}
-        {result.data.disk.diagnostics && <p>{tr("运行诊断日志 ", "Diagnostic logs ")}{mib(result.data.disk.diagnostics.used_bytes)} / {mib(result.data.disk.diagnostics.max_bytes)}{tr("，最多 ", ", up to ")}{result.data.disk.diagnostics.files}{tr(" 份，超过 ", " copies, removed after ")}{result.data.disk.diagnostics.retention_days}{tr(" 天自动淘汰。", " days.")}</p>}
-        {result.data.disk.evidence_retention && <p>{tr("安全证据最多 ", "Security evidence limit: ")}{result.data.disk.evidence_retention.event_limit.toLocaleString()}{tr(" 条、告警最多 ", " events, alert limit: ")}{result.data.disk.evidence_retention.alert_limit.toLocaleString()}{tr(" 条。", " records. ")}{recordText(result.data.disk.evidence_retention.policy)}</p>}
+        {result.data.disk.diagnostics && <p>{tr("运行诊断日志 ", "Diagnostic logs ")}{mib(result.data.disk.diagnostics.used_bytes)} / {mib(result.data.disk.diagnostics.max_bytes)}{tr("，最多 ", ", up to ")}{tr("{0} 份，超过 ", "{0} copies, removed after ", result.data.disk.diagnostics.files)}{tr("{0} 天自动淘汰。", "{0} days.", result.data.disk.diagnostics.retention_days)}</p>}
+        {result.data.disk.evidence_retention && <p>{tr("安全证据最多 ", "Security evidence limit: ")}{tr("{0} 条、告警最多 ", "{0} events, alert limit: ", result.data.disk.evidence_retention.event_limit.toLocaleString())}{tr("{0} 条。", "{0} records. ", result.data.disk.evidence_retention.alert_limit.toLocaleString())}{recordText(result.data.disk.evidence_retention.policy)}</p>}
         <small>{tr("这些限额只管理东皇钟自身数据；网站访问日志和全系统 journal 由其所属服务管理。修复备份与文件隔离记录不会作为普通日志删除。", "Limits cover Donghuang data only. Web logs and the system journal have separate retention. Repair backups and quarantine records are not ordinary logs.")}</small>
       </section>}
     </div>
@@ -147,9 +147,9 @@ function ModelBudgetForm({api,value,saved}:{api:API;value:{daily_limit:number;em
   const [daily,setDaily]=useState(String(value.daily_limit));
   const [emergency,setEmergency]=useState(String(value.emergency_limit));
   const [busy,setBusy]=useState(false);const [message,setMessage]=useState("");
-  return <form onSubmit={async e=>{e.preventDefault();setBusy(true);setMessage("");try{await api("/api/v1/autonomy/model-budget",{method:"POST",body:JSON.stringify({daily_limit:Number(daily),emergency_limit:Number(emergency)})});setMessage(tr("额度已保存，今日计数保留", "Limits saved. Today’s counters retained."));saved();}catch(error){setMessage(error instanceof Error?error.message:tr("保存失败，请核对当前设置", "Save failed. Check current settings."));}finally{setBusy(false);}}}>
+  return <form className="budget-limits" onSubmit={async e=>{e.preventDefault();setBusy(true);setMessage("");try{await api("/api/v1/autonomy/model-budget",{method:"POST",body:JSON.stringify({daily_limit:Number(daily),emergency_limit:Number(emergency)})});setMessage(tr("额度已保存，今日计数保留", "Limits saved. Today’s counters retained."));saved();}catch(error){setMessage(error instanceof Error?error.message:tr("保存失败，请核对当前设置", "Save failed. Check current settings."));}finally{setBusy(false);}}}>
     <label>{tr("普通调查每日请求上限 ", "Routine requests per day ")}<input type="number" min={1} max={10000} required value={daily} onChange={e=>setDaily(e.target.value)}/></label>
     <label>{tr("高危入侵额外请求上限 ", "Extra emergency requests ")}<input type="number" min={0} max={1000} required value={emergency} onChange={e=>setEmergency(e.target.value)}/></label>
-    <button type="submit" disabled={busy}>{busy?tr("保存中…", "Saving…"):tr("保存请求额度", "Save limits")}</button><p role="status">{message}</p>
+    <button className="btn" type="submit" disabled={busy}>{busy?tr("保存中…", "Saving…"):tr("保存请求额度", "Save limits")}</button><p role="status">{message}</p>
   </form>;
 }

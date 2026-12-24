@@ -341,7 +341,7 @@ export function CorrelationEvidence({
           ))}
         </>
       )}
-      {c.recommendation && <p>{c.recommendation}</p>}
+      {c.recommendation && <p>{recordText(c.recommendation)}</p>}
       <small>{recordText(c.basis)}</small>
     </section>
   );

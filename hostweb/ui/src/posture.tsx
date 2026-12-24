@@ -267,8 +267,8 @@ function Looked({ items }: { items: ChatCheck[] }) {
       {items.map((c, i) => (
         <li key={i} className={c.failed ? "failed" : ""}>
           <b>{checkNames[c.tool] || c.tool}</b>
-          {c.target && <code>{c.target}</code>}
-          <span>{c.result}</span>
+          {c.target && <code>{recordText(c.target)}</code>}
+          <span>{recordText(c.result)}</span>
         </li>
       ))}
     </ul>
@@ -360,7 +360,7 @@ function AssessCard({ api, onDone }: { api: API; onDone: () => void }) {
             {running && (
               <>
                 <p className="assess-state" role="status">
-                  <i className="chat-live" />{tr("第 ", "Round ")}{Math.max(running.rounds, 1)}{tr(" 轮 · 已查看 ", " · Reviewed ")}{running.lookups}{tr(" 处", " targets")}
+                  <i className="chat-live" />{tr("第 ", "Round ")}{Math.max(running.rounds, 1)}{tr(" 轮 · 已查看 ", " · Reviewed ")}{tr("{0} 处", "{0} targets", running.lookups)}
                   {running.findings.length > 0 &&
                     tr(" · 已发现 {0} 个问题", " · {0} findings", running.findings.length)}
                   {running.model && <small>{running.model}</small>}
@@ -376,14 +376,14 @@ function AssessCard({ api, onDone }: { api: API; onDone: () => void }) {
             {!running && last && (
               <>
                 <p className="assess-state">
-                  {last.model}{tr(" 用 ", " In ")}{last.rounds}{tr(" 轮查看了 ", " rounds, inspected ")}{last.lookups}{tr(" 处，", " targets, ")}
+                  {last.model}{tr(" 用 ", " In ")}{tr("{0} 轮查看了 ", "{0} rounds, inspected ", last.rounds)}{tr("{0} 处，", "{0} targets, ", last.lookups)}
                   {last.findings.length
                     ? tr("保留 {0} 条 AI 风险线索，证据等级与未复核状态列在下面", "{0} AI signals retained. Evidence quality and review status below", last.findings.length)
                     : last.state === "done" && !last.error
                       ? tr("本次查看范围内没有新增发现", "No new findings in inspected scope")
                       : tr("巡检未完成，尚不能排除风险", "Inspection incomplete. Risk remains unknown")}
                   {(last.state !== "done" || last.error) &&
-                    tr("（{0}，结果可能不全；旧发现未复核时继续保留）", " ({0}, possibly incomplete. Unreviewed prior findings remain)", last.error || tr("中途中断", "Interrupted"))}
+                    tr("（{0}，结果可能不全；旧发现未复核时继续保留）", " ({0}, possibly incomplete. Unreviewed prior findings remain)", recordText(last.error) || tr("中途中断", "Interrupted"))}
                   {tr("。", ".")}
                 </p>
                 {last.summary && (
@@ -400,12 +400,12 @@ function AssessCard({ api, onDone }: { api: API; onDone: () => void }) {
                 )}
                 {!!last.dropped && (
                   <p className="assess-summary">
-                    {tr("另有 ", "Plus ")}{last.dropped}{tr(" 条说法没有对应的查看记录，没有采用。", " claims omitted for lack of supporting observations.")}
+                    {tr("另有 ", "Plus ")}{tr("{0} 条说法没有对应的查看记录，没有采用。", "{0} claims omitted for lack of supporting observations.", last.dropped)}
                   </p>
                 )}
                 {last.log.length > 0 && (
                   <details className="assess-all">
-                    <summary>{tr("AI 看过的 ", "Reviewed by AI ")}{last.log.length}{tr(" 处", " targets")}</summary>
+                    <summary>{tr("AI 看过的 ", "Reviewed by AI ")}{tr("{0} 处", "{0} targets", last.log.length)}</summary>
                     <Looked items={last.log} />
                   </details>
                 )}
@@ -436,7 +436,7 @@ function AssessmentCoverage({
   return (
     <details className="assess-all">
       <summary>
-        {tr("目标覆盖 · ", "Target coverage · ")}{items.length}{tr(" 项 ·", " items ·")}{" "}
+        {tr("目标覆盖 · ", "Target coverage · ")}{tr("{0} 项 ·", "{0} items ·", items.length)}{" "}
         {
           items.filter(
             (x) => x.state === "uninspected" || x.state === "inventoried",
@@ -550,7 +550,7 @@ export function PosturePage({ api, revision, refresh, act }: Props) {
             )}
           </strong>
           <span>
-            {tr("共 ", "Total ")}{checks.length}{tr(" 项检查，", " checks, ")}{passed}{tr(" 项通过", " passed")}
+            {tr("共 ", "Total ")}{tr("{0} 项检查，", "{0} checks, ", checks.length)}{passed}{tr(" 项通过", " passed")}
             {unknown ? tr("，{0} 项无法判断", ", {0} unknown", unknown) : ""}
             {data.checked_at && !data.checked_at.startsWith("0001")
               ? tr(" · {0} 检查", " · Checked {0}", time(data.checked_at))

@@ -105,7 +105,7 @@ function RequestRow({ e }: { e: Event }) {
                   </code>
                 ))}
                 {!!facts.omitted && (
-                  <span>{tr(" 另有 ", " Plus ")}{facts.omitted}{tr(" 个参数已隐藏", " parameters hidden")}</span>
+                  <span>{tr(" 另有 ", " Plus ")}{tr("{0} 个参数已隐藏", "{0} parameters hidden", facts.omitted)}</span>
                 )}
                 {!params.length && !facts.omitted && tr("未保留可展示参数", "No displayable parameters retained")}
               </>
@@ -169,7 +169,7 @@ export function IncidentFacts({ data }: { data: Detail }) {
         <RequestRow e={rows[0]} />
         {rows.length > 1 && (
           <details>
-            <summary>{tr("另外 ", "Another ")}{rows.length - 1}{tr(" 条保留的请求", " retained requests")}</summary>
+            <summary>{tr("另外 ", "Another ")}{tr("{0} 条保留的请求", "{0} retained requests", rows.length - 1)}</summary>
             {rows.slice(1).map((e) => (
               <RequestRow key={e.id} e={e} />
             ))}

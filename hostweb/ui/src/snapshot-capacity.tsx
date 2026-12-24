@@ -46,7 +46,7 @@ export function CapacityDetails({ value: c }: { value?: SnapshotCapacity }) {
         <div className="cap-line"><span>{tr("上次确认的证据 · 展开后", "Last confirmed evidence · Expanded size ")}</span><b>{mib(c.logical_bytes)} / {mib(c.write_limit_bytes)} · {percent}%</b></div>
         <progress aria-label={tr("漏洞快照展开后占写入预算", "Expanded snapshot share of write budget")} max={c.write_limit_bytes} value={Math.min(c.logical_bytes,c.write_limit_bytes)} className={c.near_limit ? "near" : ""}/>
         <p>{remaining >= 0 ? tr("写入预算还剩 {0}", "{0} remaining", mib(remaining)) : tr("已超过当前写入预算 {0}", "{0} over current budget", mib(-remaining))}{tr(" · 文件大小 ", " · File size ")}{mib(c.stored_bytes)}{c.encoding === "gzip" ? tr("（已压缩）", " (compressed)") : ""}{tr(" · 读取上限 ", " · Read limit ")}{mib(c.read_limit_bytes)}</p>
-        <p>{tr("发现 ", "Findings ")}{c.findings}{tr(" 条 · 覆盖 ", " · Coverage ")}{c.coverage}{tr(" 条 · 来源 ", " · Sources ")}{c.sources}{tr(" 条，每类上限 ", " · Per category limit ")}{c.item_limit}{tr(" 条。", " records.")}</p>
+        <p>{tr("发现 ", "Findings ")}{c.findings}{tr(" 条 · 覆盖 ", " · Coverage ")}{c.coverage}{tr(" 条 · 来源 ", " · Sources ")}{c.sources}{tr(" 条，每类上限 ", " · Per category limit ")}{tr("{0} 条。", "{0} records.", c.item_limit)}</p>
         <p>{tr("最近保存 ", "Last saved ")}{time(c.last_published_at)}{tr(" · 最近核对 ", " · Last checked ")}{time(c.last_checked_at)}</p>
       </>}
       {c.near_limit && <p>{tr("展开大小或单类记录数已达预算的 90%。请先导出证据并确认恢复方案。压缩能节省磁盘空间，写入仍按展开后的大小检查。", "Expanded size or record count reached 90%. Export evidence and verify recovery. Compression saves disk but limits use expanded size.")}</p>}

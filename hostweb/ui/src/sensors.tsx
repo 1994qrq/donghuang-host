@@ -98,13 +98,13 @@ function ServiceFiles({ files }: { files: NonNullable<ServiceLogCoverage["files"
   return (
     <>
       <p className="muted">
-        {tr("在跟 ", "Tracking ")}{files.length}{tr(" 个文件：", " files: ")}{live.length}{tr(" 个读到过登录记录，", " with login records, ")}
+        {tr("在跟 ", "Tracking ")}{tr("{0} 个文件：", "{0} files: ", files.length)}{tr("{0} 个读到过登录记录，", "{0} with login records, ", live.length)}
         {quiet.length}{tr(" 个还没有。日志里没有记录，不等于没人试过密码。", " without. Missing logs cannot exclude login guesses.")}
       </p>
       <ul>{shown.map(line)}</ul>
       {rest.length > 0 && (
         <details>
-          <summary>{tr("另外 ", "Another ")}{rest.length}{tr(" 个还没读到记录的文件", " files without records")}</summary>
+          <summary>{tr("另外 ", "Another ")}{tr("{0} 个还没读到记录的文件", "{0} files without records", rest.length)}</summary>
           <ul>{rest.map(line)}</ul>
         </details>
       )}
@@ -383,8 +383,7 @@ export function SensorStatusPanel({
                     : d.audit_delivery?.state === "waiting" ? tr("等待第一条记录", "Waiting for the first record")
                     : d.audit_delivery?.state === "received" ? names.active : tr("待检查", "To check")}
                 </Pill>{" "}
-                {tr("· 丢失数 ", "· Lost ")}{d.audit_health?.lost ?? tr("未读取", "Unread")}{tr(" · 规则", " · Rules ")}{" "}
-                {d.audit_health?.rules ?? tr("未读取", "Unread")}{tr(" 条", " records")}
+                {tr("· 丢失数 ", "· Lost ")}{d.audit_health?.lost ?? tr("未读取", "Unread")}{tr(" · 规则 {0} 条", " · Rules {0}", d.audit_health?.rules ?? tr("未读取", "Unread"))}
               </p>
               {d.audit_delivery?.state === "missing" && <p role="status">{tr("内核在记录，但记录没有送到东皇钟。网站脚本写入、网站服务启动命令等检测目前没有数据来源，没有告警不代表没有发生。在服务器运行 ", "The kernel is recording, but records do not reach Donghuang. Checks such as website script writes and commands started by web services have no data, so silence proves nothing. On the server, run ")}<code>sudo donghuang enable-audit</code>{tr("，会先说明影响再执行。", ". It explains the impact before changing anything.")}</p>}
               {d.audit_health?.state === "active" && !!d.audit_health.unrecorded?.length && <div role="status">
@@ -401,12 +400,12 @@ export function SensorStatusPanel({
               </p>
               {!!d.stale_web_records && (
                 <p role="status">
-                  {tr("Web 日志有 ", "Web logs: ")}{d.stale_web_records}{tr(" 条记录超出实时检测时间窗， 对应时段未完成实时检测，请结合日志积压核对防护覆盖。", " records outside live detection window. Check backlog and coverage for this period.")}
+                  {tr("Web 日志有 ", "Web logs: ")}{tr("{0} 条记录超出实时检测时间窗， 对应时段未完成实时检测，请结合日志积压核对防护覆盖。", "{0} records outside live detection window. Check backlog and coverage for this period.", d.stale_web_records)}
                 </p>
               )}
               {!!d.web_client_overflow && (
                 <p role="status">
-                  {tr("来源状态表达到容量限制，", "Source state at capacity. ")}{d.web_client_overflow}{tr(" 条记录未完成来源窗口聚合； 探测证据仍保留，部分速率检测覆盖不足。", " records missed per-source aggregation. Probe evidence retained but rate detection may be incomplete.")}
+                  {tr("来源状态表达到容量限制，", "Source state at capacity. ")}{tr("{0} 条记录未完成来源窗口聚合； 探测证据仍保留，部分速率检测覆盖不足。", "{0} records missed per-source aggregation. Probe evidence retained but rate detection may be incomplete.", d.web_client_overflow)}
                 </p>
               )}
               <small>
@@ -415,12 +414,12 @@ export function SensorStatusPanel({
             </div>
             <div className="receipt"><strong>{tr("网站写入审计", "Web write auditing")}</strong>
               <p>{tr("AI 主动 HTTP 核查：", "AI active HTTP checks: ")}{d.assistant_http?.state === "configured" ? tr("仅允许主机登记的 {0} 项请求", "Only {0} host-approved requests", d.assistant_http.targets) : d.assistant_http?.state === "disabled" ? tr("已关闭，仍可核对配置和日志", "Off. Configuration and log checks available") : d.assistant_http?.state === "invalid" ? tr("主机清单有误，已停止主动请求", "Invalid host list. Active requests stopped") : tr("尚未取得状态", "Status unknown")}{tr("。反向代理可能继续转发请求，请管理员核对上游。", ". Reverse proxies may forward further. Review upstreams.")}</p>
-              {!!d.web_surface_gaps?.length && <details><summary>{tr("站点清单有 ", "Site inventory: ")}{d.web_surface_gaps.length}{tr(" 项缺口", " gaps")}</summary><ul>{d.web_surface_gaps.map((gap,index)=><li key={index}>{recordText(gap)}</li>)}</ul></details>}
+              {!!d.web_surface_gaps?.length && <details><summary>{tr("站点清单有 ", "Site inventory: ")}{tr("{0} 项缺口", "{0} gaps", d.web_surface_gaps.length)}</summary><ul>{d.web_surface_gaps.map((gap,index)=><li key={index}>{recordText(gap)}</li>)}</ul></details>}
               <p>{d.audit_health?.web_readback && d.audit_health.state === 'active' ? tr("内核已回读 {0} 个网站目录", "{0} web directories confirmed by kernel", d.audit_health.web_roots?.length || 0) : tr("没有当前内核回读证明", "No current kernel confirmation")}</p>
               {d.audit_health?.discovery_state && d.audit_health.discovery_state !== 'fresh' && <p>{tr("自动发现清单尚未就绪或已过期；以实际规则为准。", "Discovery missing or stale. Verify actual rules.")}</p>}
               {!!d.audit_health?.web_coverage?.length && <details><summary>{tr("手工配置与自动发现的目录", "Configured and discovered paths")}</summary>{d.audit_health.web_coverage.map(r=><p key={`${r.origin}:${r.path}`}><code>{r.path}</code> · {r.origin==='configured'?tr("手工配置", "Manual"):tr("自动发现", "Discovered")} · {r.state==='kernel_verified' && d.audit_health.state==='active'?tr("内核已回读", "Kernel confirmed"):({missing:tr("目录不存在", "Directory missing"),out_of_scope:tr("超出自动监视范围", "Outside discovery scope"),symlink:tr("符号链接待核实", "Symlink unverified"),not_loaded:tr("未在内核读回", "Missing from kernel readback"),untrusted_parent:tr("上级目录权限不符合要求", "Parent permissions unsuitable"),identity_changed:tr("目录身份在核验时发生变化，等待重新确认", "Directory identity changed. Awaiting confirmation."),identity_unavailable:tr("暂时无法安全核对真实目录", "Cannot safely verify actual path")}[r.state]||tr("未确认", "Unconfirmed"))}</p>)}</details>}
               {!!d.web_surfaces?.length && <details><summary>{tr("逐站点核对访问日志与写入审计（", "Site access logs and write audit (")}{d.web_surfaces.length}{tr("）", ")")}</summary>{d.web_surfaces.map((s,i)=><p key={i}><strong>{s.names?.join(tr("、", ", ")) || s.config}</strong>{!!s.configured_listen_endpoints?.length && <>{tr(" · 配置监听 ", " · Configured listener ")}{s.configured_listen_endpoints.join(tr("、", ", "))}</>} · {siteLog(s)} · {!s.root?tr("未配置本地站点目录；反向代理目标需单独核对", "No local root. Check proxy destinations separately."):s.audit_state==='kernel_verified'?tr("站点根目录审计已回读", "Root audit confirmed"):s.audit_state==='awaiting_records'?tr("站点根目录规则已加载，尚未确认记录能送达", "Root rule loaded, delivery not yet confirmed"):s.audit_state==='older_processes'?tr("站点根目录规则已加载，但网站程序在审计打开前就已运行，需重新加载它才会记录写入", "Root rule loaded, but the site's program is older than auditing. Reload it to record writes"):s.audit_state==='not_received'?tr("站点根目录规则已加载，但未收到记录", "Root rule loaded, no records received"):tr("站点根目录审计未确认", "Root audit unconfirmed")}</p>)}</details>}
-              {!!d.exposure_check_overflow && <p>{tr("本机复核队列已满，本次运行有 ", "Local review queue full. ")}{d.exposure_check_overflow}{tr(" 次未入队；原始告警仍可核对。", " items skipped this run. Raw alerts remain accessible.")}</p>}
+              {!!d.exposure_check_overflow && <p>{tr("本机复核队列已满，本次运行有 ", "Local review queue full. ")}{tr("{0} 次未入队；原始告警仍可核对。", "{0} items skipped this run. Raw alerts remain accessible.", d.exposure_check_overflow)}</p>}
             </div>
             <div className="table-wrap">
               <table>

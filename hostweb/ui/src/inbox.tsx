@@ -270,7 +270,7 @@ function Records({
           </button>
         </li>
       ))}
-      {unplaced > 0 ? <li className="quiet">{tr("另有 {0} 次改动没有列在这里，请在详情里核对", "{0} more changes are not listed here. Check them in the details.", unplaced)}</li> : hidden > 0 && <li className="quiet">{tr("另有 ", "Plus ")}{hidden}{tr(" 条同类记录", " similar records")}</li>}
+      {unplaced > 0 ? <li className="quiet">{tr("另有 {0} 次改动没有列在这里，请在详情里核对", "{0} more changes are not listed here. Check them in the details.", unplaced)}</li> : hidden > 0 && <li className="quiet">{tr("另有 ", "Plus ")}{tr("{0} 条同类记录", "{0} similar records", hidden)}</li>}
     </ul>
   );
 }
@@ -312,7 +312,7 @@ function Matter(props: MatterProps & { selected: boolean; pick: () => void }) {
             <span className="when-narrow">
               {open ? tr("收起", "Collapse") : tr("建议与记录（{0} 条）", "Suggestions and records ({0})", g.alert_ids.length)}
             </span>
-            <span className="when-wide">{tr("记录 ", "Recorded ")}{g.alert_ids.length}{tr(" 条", " records")}</span>
+            <span className="when-wide">{tr("记录 ", "Recorded ")}{tr("{0} 条", "{0} records", g.alert_ids.length)}</span>
             <CaretDownIcon size={13} />
           </button>
         </div>
@@ -396,7 +396,7 @@ function MatterDetail(props: MatterProps) {
           </div>
         )}
         <section className="detail-records">
-          <h4>{tr("记录（", "Records (")}{g.alert_ids.length}{tr(" 条）", " records)")}</h4>
+          <h4>{tr("记录（", "Records (")}{tr("{0} 条）", "{0} records)", g.alert_ids.length)}</h4>
           <Records g={g} openAlert={openAlert} />
         </section>
       </div>

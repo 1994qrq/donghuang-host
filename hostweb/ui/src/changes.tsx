@@ -341,7 +341,7 @@ export function ChangesPage({
             <span>
               {tr("作业批次 ", "Job batch ")}{page} /{" "}
               {Math.max(1, Math.ceil(data.total / data.limit))}{tr(" · 本批", " · This batch: ")}{" "}
-              {data.items.length}{tr(" 条执行或待核对记录", " actions or pending checks")}
+              {tr("{0} 条执行或待核对记录", "{0} actions or pending checks", data.items.length)}
             </span>
             <div>
               <button

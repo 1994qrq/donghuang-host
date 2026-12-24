@@ -226,9 +226,9 @@ function ListenerAssetsPage({ api, revision, refresh, act }: Props) {
           <div>
             <strong>{tr("识别覆盖 · 按服务分组", "Identification coverage · By service")}</strong>
             <p>
-              {evaluation.data.service_groups}{tr(" 组服务身份 ·", " service identities · ")}{" "}
-              {evaluation.data.network_listeners}{tr(" 个网络监听 ·", " network listeners · ")}{" "}
-              {evaluation.data.local_sockets}{tr(" 个本地套接字", " local sockets")}
+              {tr("{0} 组服务身份 ·", "{0} service identities · ", evaluation.data.service_groups)}{" "}
+              {tr("{0} 个网络监听 ·", "{0} network listeners · ", evaluation.data.network_listeners)}{" "}
+              {tr("{0} 个本地套接字", "{0} local sockets", evaluation.data.local_sockets)}
             </p>
           </div>
           <div>
@@ -328,7 +328,7 @@ function ListenerAssetsPage({ api, revision, refresh, act }: Props) {
             {tr("全进程运行证据 · 已检查 ", "Process evidence · Inspected ")}{data.process_sweep.inspected}{tr(" 个用户态进程 · ", " user-space processes · ")}{data.process_sweep.state === "complete" ? tr("两轮观测完整", "Two complete passes") : tr("覆盖待补充", "Coverage incomplete")}
           </summary>
           <p>{tr("观测窗口：", "Observation window: ")}{time(data.process_sweep.started_at)}{tr(" 至 ", " to ")}{time(data.process_sweep.ended_at)}{tr("。检查包含不监听端口的后台进程；两次观测之间启动又退出的短命进程不在这项完整性声明内。", ". Includes non-listening background processes. Processes that start and stop between passes may be missed.")}</p>
-          <p>{tr("记录 ", "Recorded ")}{data.process_sweep.enumerated}{tr(" 个进程条目；内核线程 ", " process entries. Kernel threads: ")}{data.process_sweep.kernel_threads}{tr("，已结束 ", ", exited ")}{data.process_sweep.vanished + data.process_sweep.zombies}{tr("，读取受限 ", ", access limited ")}{data.process_sweep.unreadable}{tr("，映射不完整 ", ", partial mappings ")}{data.process_sweep.maps_incomplete}{tr("，范围未知 ", ", unknown scope ")}{data.process_sweep.unknown_scopes}{tr("。", ".")}</p>
+          <p>{tr("记录 ", "Recorded ")}{tr("{0} 个进程条目；内核线程 ", "{0} process entries. Kernel threads: ", data.process_sweep.enumerated)}{data.process_sweep.kernel_threads}{tr("，已结束 ", ", exited ")}{data.process_sweep.vanished + data.process_sweep.zombies}{tr("，读取受限 ", ", access limited ")}{data.process_sweep.unreadable}{tr("，映射不完整 ", ", partial mappings ")}{data.process_sweep.maps_incomplete}{tr("，范围未知 ", ", unknown scope ")}{data.process_sweep.unknown_scopes}{tr("。", ".")}</p>
           <p>{tr("旧映射归属记录 ", "Stale mapping ownership records: ")}{data.runtime_use_counts?.stale || 0}{tr(" 条；归属未确定的旧映射 ", ". Unattributed old mappings: ")}{data.runtime_use_counts?.unattributed_stale || 0}{tr(" 条。仍有旧代码或范围不明时，软件包升级不会直接显示为已确认修复。", ". Package upgrades cannot confirm remediation while old code or unknown scope remains.")}</p>
         </details>
       )}
@@ -340,7 +340,7 @@ function ListenerAssetsPage({ api, revision, refresh, act }: Props) {
           </strong>
           <p>{recordText(data?.ai?.detail) || tr("资产证据采集后按配置启动 AI 画像。", "AI profiling follows asset collection when configured.")}</p>
         </div>
-        <span className="mono">{data?.ai?.calls || 0}{tr(" 次调用", " calls")}</span>
+        <span className="mono">{tr("{0} 次调用", "{0} calls", data?.ai?.calls || 0)}</span>
         <a href="#settings" className="link-btn">
           {tr("模型设置", "Model settings")}
           <ArrowRightIcon />
@@ -348,7 +348,7 @@ function ListenerAssetsPage({ api, revision, refresh, act }: Props) {
       </div>
       {!!data?.warnings.length && (
         <details className="collection-warnings">
-          <summary>{data.warnings.length}{tr(" 项采集提示", " collection notes")}</summary>
+          <summary>{tr("{0} 项采集提示", "{0} collection notes", data.warnings.length)}</summary>
           <ul>
             {data.warnings.map((w) => (
               <li key={w}>{recordText(w)}</li>

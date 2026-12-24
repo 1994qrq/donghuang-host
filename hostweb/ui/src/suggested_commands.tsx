@@ -26,7 +26,7 @@ export function SuggestedCommands({ lines }: { lines: string[] }) {
             } catch { setStatus(tr("浏览器无法复制，请核对浏览器剪贴板权限。", "Copy unavailable. Check browser permissions.")); }
           }}>{tr("确认复制这一条", "Confirm copy")}</button>{" "}
           <button type="button" className="btn ghost" onClick={()=>setReview(undefined)}>{tr("取消", "Cancel")}</button>
-        </> : <button type="button" className="link-btn" onClick={()=>{ setStatus(""); setReview(identity); }}>{tr("核对并复制第 ", "Review and copy #")}{index+1}{tr(" 条", " records")}</button>}
+        </> : <button type="button" className="link-btn" onClick={()=>{ setStatus(""); setReview(identity); }}>{tr("核对并复制第 {0} 条", "Review and copy command {0}", index+1)}</button>}
       </div>;
     })}
     <small role="status">{status}</small>

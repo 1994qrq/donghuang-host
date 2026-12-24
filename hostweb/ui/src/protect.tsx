@@ -13,6 +13,7 @@ import { useResource } from "./api";
 import { ErrorBox, Modal, shortTime } from "./components";
 import type { Config, Summary } from "./types";
 import { asCIDR } from "./config-change";
+import { recordText } from "./record-text";
 
 type Protection = {
   revision: number;
@@ -174,7 +175,7 @@ export function EnableProtection({
                 <span>
                   {tr("猜 SSH 密码的地址", "SSH password guessing")}
                   <small>
-                    {Math.round(view.window_seconds / 60)}{tr(" 分钟内连续输错 ", " min, consecutive failures: ")}{view.ssh_threshold}{tr(" 次", " times")}
+                    {Math.round(view.window_seconds / 60)}{tr(" 分钟内连续输错 ", " min, consecutive failures: ")}{tr("{0} 次", "{0} times", view.ssh_threshold)}
                   </small>
                 </span>
               </label>
@@ -183,7 +184,7 @@ export function EnableProtection({
                 <span>
                   {tr("反复试探网站漏洞、扫描端口、长时间踩点的公网地址", "Public sources repeatedly probing sites, scanning ports or conducting prolonged reconnaissance")}
                   <small>
-                    {tr("一分钟内 ", "Within a minute, ")}{view.web_threshold}{tr(" 次以上带攻击特征的请求；或短时间探测几十个端口；或长时间盯着一批敏感路径、上传接口。内网地址多半是反向代理，只提醒不封禁", " suspicious requests, dozens of ports probed quickly or persistent probing of sensitive paths or uploads. Private web sources may be proxies and only generate alerts.")}
+                    {tr("一分钟内 ", "Within a minute, ")}{tr("{0} 次以上带攻击特征的请求；或短时间探测几十个端口；或长时间盯着一批敏感路径、上传接口。内网地址多半是反向代理，只提醒不封禁", "{0} suspicious requests, dozens of ports probed quickly or persistent probing of sensitive paths or uploads. Private web sources may be proxies and only generate alerts.", view.web_threshold)}
                   </small>
                 </span>
               </label>
@@ -267,14 +268,14 @@ export function EnableProtection({
               {would.length ? (
                 <>
                   <p className="protect-lead">
-                    {tr("按现在保留的记录，这 ", "From retained records, ")}{would.length}{tr(" 个地址会被自动封禁：", " sources would qualify: ")}
+                    {tr("按现在保留的记录，这 ", "From retained records, ")}{tr("{0} 个地址会被自动封禁：", "{0} sources would qualify: ", would.length)}
                   </p>
                   <ul className="protect-replay">
                     {would.slice(0, 6).map((c) => (
                       <li key={c.kind + c.source}>
                         <code>{c.source}</code>
                         <span>
-                          {c.label}
+                          {recordText(c.label)}
                           {c.count > 1 ? tr(" · {0} 次", " · {0} times", c.count) : ""}
                         </span>
                         <time>{shortTime(c.last)}</time>
@@ -293,10 +294,10 @@ export function EnableProtection({
                     <li key={c.kind + c.source}>
                       <code>{c.source}</code>
                       <span>
-                        {c.label}
+                        {recordText(c.label)}
                         {c.count > 1 ? tr(" · {0} 次", " · {0} times", c.count) : ""}
                       </span>
-                      <em>{tr("不封禁：", "Exempt: ")}{c.spared}</em>
+                      <em>{tr("不封禁：", "Exempt: ")}{recordText(c.spared)}</em>
                     </li>
                   ))}
                 </ul>

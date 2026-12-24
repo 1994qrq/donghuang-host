@@ -90,6 +90,13 @@
   --blue: var(--link);
 }
 
+:root:lang(en) {
+  --font-ui: "DH Latin Marks", "MiSans", "HarmonyOS Sans SC", "PingFang SC",
+    "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  --font-display: "DH Latin Serif Marks", "DH Serif", "Source Han Serif SC",
+    "Noto Serif SC", "Songti SC", "STSong", var(--font-ui);
+}
+
 /* ── 锋刃 ───────────────────────────────────────────────── */
 :root[data-theme="light"] {
   color-scheme: light;

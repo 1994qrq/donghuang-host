@@ -42,6 +42,11 @@
     margin: 0;
   }
 
+  /* The columns above already end in a gap. */
+  .cols:not(.row) + .panel {
+    margin-top: 0;
+  }
+
   /* 体检: each check is a card of its own. */
   .posture-list {
     columns: 620px;

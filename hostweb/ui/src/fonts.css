@@ -25,3 +25,15 @@
   font-display: swap;
   src: url("../fonts/mono-400.woff2") format("woff2");
 }
+/* A Chinese font draws ’ “ ” … as wide as a character, which tears English words
+   apart. The English console takes these few from a Latin font. */
+@font-face {
+  font-family: "DH Latin Marks";
+  src: local("Segoe UI"), local("Helvetica Neue"), local("Roboto"), local("Noto Sans"), local("DejaVu Sans"), local("Arial");
+  unicode-range: U+2013-2014, U+2018-2019, U+201C-201D, U+2026;
+}
+@font-face {
+  font-family: "DH Latin Serif Marks";
+  src: local("Georgia"), local("Noto Serif"), local("DejaVu Serif"), local("Times New Roman");
+  unicode-range: U+2013-2014, U+2018-2019, U+201C-201D, U+2026;
+}

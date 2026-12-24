@@ -881,7 +881,7 @@ export function AuthorityWizard({
             <p>{recordText(receipt?.error)}</p>
           </details>
         )}
-        {receipt?.warning && <p role="status">{receipt.warning}</p>}
+        {receipt?.warning && <p role="status">{recordText(receipt.warning)}</p>}
         {pending && (
           <p role="status">
             {receipt?.state === "running"
@@ -963,7 +963,7 @@ export function AuthorityWizard({
                   )}
               {tr("。", ".")}
             </p>
-            <p>{preview.recovery_boundary}</p>
+            <p>{recordText(preview.recovery_boundary)}</p>
             <details>
               <summary>{tr("完整授权、锁定输入和实际检查回执", "Full grant, locked inputs and check receipts")}</summary>
               <pre className="wrap-anywhere">
