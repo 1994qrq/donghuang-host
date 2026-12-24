@@ -304,6 +304,7 @@ func (a *Agent) MonitorWebLogs(ctx context.Context, root string) {
 			}
 		}
 	}()
+	a.noteEarlierWalk(time.Now())
 	tick := time.NewTicker(5 * time.Second)
 	defer tick.Stop()
 	for ctx.Err() == nil {

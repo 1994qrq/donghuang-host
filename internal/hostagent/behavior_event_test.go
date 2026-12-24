@@ -1,8 +1,13 @@
 package hostagent
 
 import (
+	"os"
+	"path/filepath"
+	"slices"
+	"sort"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The reader of an alert has to be told which situation was actually seen.
@@ -94,5 +99,55 @@ func TestSelfUpdateTree(t *testing.T) {
 		if selfUpdateTree(p) {
 			t.Errorf("%s: must not be treated as our update tree", p)
 		}
+	}
+}
+
+// systemd starts what is a unit or stands in a directory of one. A backup beside
+// them is no new way to start a program, but a script a unit runs may be there.
+func TestAFileSystemdDoesNotReadIsNoNewPersistence(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "proc"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	put := func(name, text string) {
+		t.Helper()
+		name = filepath.Join(root, "etc/systemd/system", name)
+		if err := os.MkdirAll(filepath.Dir(name), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("site.service", "[Service]\nExecStart=/etc/systemd/system/site.sh\n")
+	put("site.sh", "exec /usr/bin/site\n")
+	put("old.service.bak", "was here before\n")
+	a, err := New(DefaultConfig(), t.TempDir(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	if err = a.ScanBehavior(root, now); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{".site.service.failed-0a1b2c", ".site.service.d.failed-0a1b2c/10.conf", "site.service~",
+		"new.timer", ".hidden.service", "site.service.d/10.conf", "multi-user.target.wants/other", "kept/linked.service"} {
+		put(name, "x\n")
+	}
+	put("site.sh", "exec /tmp/other\n")
+	if err = os.Remove(filepath.Join(root, "etc/systemd/system/old.service.bak")); err != nil {
+		t.Fatal(err)
+	}
+	if err = a.ScanBehavior(root, now.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	got := []string{}
+	for _, ev := range a.state.Events {
+		got = append(got, strings.TrimPrefix(ev.Kind, "persistence_")+" "+strings.TrimPrefix(ev.Path, "/etc/systemd/system/"))
+	}
+	sort.Strings(got)
+	want := []string{"changed site.sh", "new .hidden.service", "new kept/linked.service", "new multi-user.target.wants/other", "new new.timer", "new site.service.d/10.conf"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got  %q\nwant %q", got, want)
 	}
 }

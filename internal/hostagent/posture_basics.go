@@ -604,6 +604,18 @@ func noteOwnProbes(now time.Time) string {
 	return "?" + ownProbeQuery + nonce
 }
 
+// noteEarlierWalk expects the lines of a walk that the process before this one
+// made just before it was stopped. An update or a restart must not leave the
+// owner with an alarm about the product's own check.
+func (a *Agent) noteEarlierWalk(now time.Time) {
+	a.mu.Lock()
+	probes := a.localProbes && !a.config.Sensors.NoLocalProbes && !a.status.Replay
+	a.mu.Unlock()
+	if probes {
+		noteOwnProbes(now)
+	}
+}
+
 // ownProbeQuery names the parameter the walk adds to its root request.
 const ownProbeQuery = "dh_probe="
 

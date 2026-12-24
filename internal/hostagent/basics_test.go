@@ -403,6 +403,28 @@ func TestWebServerIsAskedForWhatScannersAskFor(t *testing.T) {
 	}
 }
 
+// The walk of a process that was stopped right after it is read by the next one.
+func TestAWalkBeforeARestartIsStillOurs(t *testing.T) {
+	forget := func() {
+		ownProbes.Lock()
+		ownProbes.until = nil
+		ownProbes.Unlock()
+	}
+	forget()
+	t.Cleanup(forget)
+	a := postureAgent(t, nil)
+	line := []byte(fmt.Sprintf(`127.0.0.1 - - [%s] "GET /.git/HEAD HTTP/1.1" 404 21 "-" "-"`, time.Now().Add(-2*time.Second).Format("02/Jan/2006:15:04:05 -0700")))
+	stopped, stop := context.WithCancel(context.Background())
+	stop()
+	for _, probes := range []bool{false, true} {
+		a.localProbes = probes
+		a.MonitorWebLogs(stopped, t.TempDir())
+		if ev, _ := parseWebLine(line, "auto", time.Now()); (ev.Category == "self_check") != probes {
+			t.Fatalf("probes %v: %+v", probes, ev)
+		}
+	}
+}
+
 func TestDirectoryListingInTheConfigurationAlone(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) }))
 	t.Cleanup(server.Close)

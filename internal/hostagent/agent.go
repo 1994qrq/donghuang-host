@@ -658,7 +658,7 @@ func (a *Agent) ScanBehavior(root string, now time.Time) error {
 	if !baseline {
 		for path, hash := range scan.Files {
 			old, exists := oldFiles[path]
-			if exists && old == hash {
+			if exists && old == hash || !exists && inertUnitFile(path) {
 				continue
 			}
 			kind, summary := "persistence_new", "系统持久化文件新增；需核对是否为授权变更"
@@ -668,7 +668,7 @@ func (a *Agent) ScanBehavior(root string, now time.Time) error {
 			newEvents = append(newEvents, Event{ID: behaviorEventID(kind, path, hash, now), Time: now.UTC(), Kind: kind, Path: path, Hash: hash, Summary: summary, Detail: "文件内容摘要、链接目标和权限位用于本机变化关联，不是防篡改证明"})
 		}
 		for path, oldHash := range oldFiles {
-			if _, exists := scan.Files[path]; exists {
+			if _, exists := scan.Files[path]; exists || inertUnitFile(path) {
 				continue
 			}
 			newEvents = append(newEvents, Event{ID: behaviorEventID("persistence_removed", path, oldHash, now), Time: now.UTC(), Kind: "persistence_removed", Path: path, Hash: oldHash, Summary: "系统持久化文件被移除；需核对是否为授权清理", Detail: "删除事件来自相邻扫描，可能遗漏短暂文件"})

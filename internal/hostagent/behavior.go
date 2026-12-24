@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -393,6 +394,24 @@ func describeProcessEvent(exe string) string {
 	default:
 		return "进程需要核对来源"
 	}
+}
+
+var (
+	unitFile    = regexp.MustCompile(`\.(?:service|socket|device|mount|automount|swap|target|path|timer|slice|scope)$`)
+	unitBesides = regexp.MustCompile(`\.(?:d|wants|requires|upholds)$`)
+)
+
+// inertUnitFile reports a file among the units that systemd does not read: an
+// editor's backup, or what the updater moved aside when it went back a version.
+// Its arrival starts nothing until a unit refers to it, and that is reported. A
+// change is reported in any case: a unit may already run it as a script.
+func inertUnitFile(name string) bool {
+	rest, ok := strings.CutPrefix(name, "/etc/systemd/system/")
+	if !ok {
+		return false
+	}
+	directory, file := path.Split(rest)
+	return !unitFile.MatchString(file) && !unitBesides.MatchString(strings.TrimSuffix(directory, "/"))
 }
 
 func suspiciousPersistence(path string) bool {
