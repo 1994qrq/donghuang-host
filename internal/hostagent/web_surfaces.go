@@ -32,6 +32,8 @@ const (
 	// A panel writes four small files for every site it creates.
 	webSurfaceMaxFiles  = 320
 	webSurfaceMaxBytes  = 512 << 10
+	webSurfaceMaxFile   = 256 << 10
+	webSurfaceMaxWork   = 8 << 20
 	webSurfaceMaxListed = 64
 )
 
@@ -39,6 +41,7 @@ type webSurface struct {
 	Server          string   `json:"server"`
 	Names           []string `json:"names,omitempty"`
 	Root            string   `json:"root,omitempty"`
+	Files           bool     `json:"files,omitempty"` // serves files, also when their directory is not known
 	Backends        []string `json:"backends,omitempty"`
 	Config          string   `json:"config"`
 	AssetID         string   `json:"asset_id,omitempty"`
@@ -52,8 +55,8 @@ type webSurface struct {
 	// it when the logs that are being read are taken into account.
 	LocationLogs []webLocationLog `json:"location_logs,omitempty"`
 	Unlogged     []string         `json:"unlogged,omitempty"`
-	// LocalOnly is a site that only this machine asks for, such as the status
-	// page a panel keeps. Nothing is lost when it writes no log.
+	// LocalOnly is a site meant for this machine alone: nobody else can reach
+	// it, or it has only status pages, as the one a panel keeps.
 	LocalOnly bool `json:"local_only,omitempty"`
 }
 
@@ -125,24 +128,44 @@ func discoverWebSurfaces(ctx context.Context, root string, s inventory.Snapshot)
 	return surfaces, gaps
 }
 
-// server finds the main configuration of the program behind an asset. The
-// first file that can be read is the one in use: a path on the command line
-// comes before the places a distribution or a panel would put it.
+// server finds the main configuration of the program behind an asset. A path on
+// the command line, which only the first of its processes shows, is the one in
+// use, and when it cannot be read no other file stands in for it. Otherwise the
+// first that can be read is taken from the places a distribution or a panel
+// would put it.
 func (r *siteReader) server(kind string, asset inventory.Asset, known []*webServer) *webServer {
+	at := func(config string) *webServer {
+		for _, server := range known {
+			if server.kind == kind && server.config == config {
+				return server
+			}
+		}
+		return &webServer{kind: kind, config: config}
+	}
+	for _, pr := range asset.Processes {
+		if pr.PID <= 0 {
+			continue
+		}
+		named := configPathsFromArgs(strings.Fields(strings.ReplaceAll(r.plain("/proc/"+itoa(pr.PID)+"/cmdline"), "\x00", " ")))
+		if len(named) == 0 {
+			continue
+		}
+		if r.plain(named[0]) != "" {
+			return at(named[0])
+		}
+		if !r.limited {
+			r.gap("站点引用配置无法读取：" + named[0])
+		}
+		return nil
+	}
 	for _, pr := range asset.Processes {
 		if pr.PID <= 0 {
 			continue
 		}
 		for _, config := range serviceConfigCandidates(r.root, kind, pr, r.plain) {
-			if r.plain(config) == "" {
-				continue
+			if r.plain(config) != "" {
+				return at(config)
 			}
-			for _, server := range known {
-				if server.kind == kind && server.config == config {
-					return server
-				}
-			}
-			return &webServer{kind: kind, config: config}
 		}
 	}
 	return nil

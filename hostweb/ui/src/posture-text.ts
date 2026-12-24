@@ -320,7 +320,7 @@ export const postureSentences: readonly Pair[] = [
   ["如果日志在常见目录之外，把路径加到自定义日志里；如果是容器里的网站，需要在容器内单独部署主机代理。", "If the log is in an unusual directory, add its path to the custom logs. A website in a container needs an agent inside it."],
   ["有网站的一部分访问没有日志：{0}", "Some requests are not logged: {0}"],
   ["网站的日志在读，但配置里有几处单独关掉了日志，或者写到了没有读取的文件：{0}", "The website's log is read, but parts of the configuration turn logging off or write to a file that is not read: {0}"],
-  ["对这些地址的访问不会出现在告警里。图片、样式一类的文件不算在内。", "Requests to these addresses do not appear in alerts. Images and style sheets are not counted."],
+  ["对这些地址的访问不会出现在告警里。图片、样式一类的文件不算在内，除非那一段把请求转给了网站后面的程序。", "Requests to these addresses do not appear in alerts. Images and style sheets are not counted, unless that part passes requests on to the program behind the site."],
   ["如果是健康检查一类不重要的地址，点「这是有意的」。", "If they are unimportant, such as health checks, select “Intentional”."],
   ["如果是登录、上传或者接口，把配置里这一段的 access_log 一行删掉，然后重新加载网站服务。", "If they are logins, uploads or an API, delete the access_log line from that part of the configuration and reload the web server."],
   ["在宝塔面板里打开这个网站的「设置 → 配置文件」，把 CustomLog 一行的 /dev/null 换成 /www/wwwlogs/ 加网站名再加 -access_log，然后保存。", "In the BT Panel, open the website's “设置 → 配置文件” (settings, configuration file). On the CustomLog line, replace /dev/null with /www/wwwlogs/ plus the site name plus -access_log, and save."],

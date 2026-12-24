@@ -71,7 +71,7 @@ type SensorStatus = {
 };
 function siteLog(site: { watched: boolean; log_state?: string; unlogged?: string[] }) {
   if (site.log_state === "disabled") return tr("配置已关闭访问日志，此入口的 HTTP 请求内容未采集", "Access logging disabled. Requests not collected here.");
-  if (site.log_state === "local") return tr("只对本机开放，不需要访问日志", "Open to this machine only. No access log needed.");
+  if (site.log_state === "local") return tr("给本机自己用的，不需要访问日志", "For this machine's own use. No access log needed.");
   if (!site.watched) return tr("本站访问日志未确认", "Site access log unconfirmed");
   if (site.log_state === "partial") return tr("访问日志在读，但这些地址不记日志：{0}", "Access log being read, except for: {0}", (site.unlogged || []).join(tr("、", ", ")));
   if (site.log_state === "shared") return tr("访问日志在读，与其他网站共用一份，分不清是哪个网站的请求", "Access log being read. Shared with other sites, so requests cannot be told apart.");

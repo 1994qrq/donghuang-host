@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"donghuang/internal/inventory"
 )
@@ -234,19 +235,130 @@ func TestEachRunningServerIsReadFromItsOwnFile(t *testing.T) {
 	}
 }
 
-// The site nginx installs is called localhost and answers everybody.
-func TestOnlyASecondLocalhostIsLocal(t *testing.T) {
-	const stock = "server { listen 80; server_name localhost; root /usr/share/nginx/html; }"
+// A site of this machine is one that nobody else reaches. The name decides
+// nothing: whoever asks for "localhost" by name gets that site from anywhere.
+func TestOnlyAnUnreachableSiteIsLocal(t *testing.T) {
+	const (
+		first  = "server { listen 80; server_name a.test; } "
+		stock  = "server { listen 80; server_name localhost; root /usr/share/nginx/html; }"
+		status = "server { listen 80; server_name 127.0.0.1; allow 127.0.0.1; location /nginx_status { stub_status on; access_log off; } location /phpfpm_74_status { fastcgi_pass unix:/tmp/php-cgi-74.sock; } }"
+		shut   = "server { listen 80; server_name in.test; root /srv/in; allow 127.0.0.1; allow ::1; deny all; "
+	)
 	for cfg, want := range map[string]bool{
-		"http { access_log off; " + stock + " }":                                                                                            false,
-		"http { access_log off; server { listen 80; server_name a.test; } " + stock + " }":                                                  true,
-		"http { access_log off; server { listen 80; server_name a.test; } " + strings.Replace(stock, "80;", "80 default_server;", 1) + " }": false,
-		"http { access_log off; server { listen 127.0.0.1:80; server_name 127.0.0.1; location / { proxy_pass http://127.0.0.1:81; } } }":    true,
-		"http { access_log off; server { listen 127.0.0.1:80; server_name tunnel.test; root /srv/tunnel; } }":                               false,
+		stock:         false,
+		first + stock: false,
+		first + strings.Replace(stock, "80;", "80 default_server;", 1):                                          false,
+		"server { listen 127.0.0.1:80; server_name 127.0.0.1; location / { proxy_pass http://127.0.0.1:81; } }": true,
+		"server { listen 127.0.0.1:81; root /srv/in; }":                                                         true,
+		"server { listen 127.0.0.1:80; server_name tunnel.test; root /srv/tunnel; }":                            false,
+		first + status: true,
+		status:         false,
+		first + status[:len(status)-1] + "location /adminer { fastcgi_pass unix:/tmp/php-cgi-74.sock; } }":           false,
+		first + status[:len(status)-1] + "location /shipping { proxy_pass http://127.0.0.1:81; } }":                  false,
+		first + status[:len(status)-1] + "location ~ ^/(status|ping)$ { fastcgi_pass unix:/tmp/php-cgi-74.sock; } }": true,
+		first + status[:len(status)-1] + "location /files { alias /srv/files; } }":                                   false,
+		shut + "}":                                                            true,
+		shut + "satisfy any; auth_basic x; }":                                 false,
+		shut + "location /pay { allow all; } }":                               false,
+		shut + "location /pay { deny 203.0.113.9; } }":                        false,
+		strings.Replace(shut, "allow ::1;", "allow 203.0.113.0/24;", 1) + "}": false,
 	} {
-		sites := coverageOf(sitesIn(t, "nginx", "/etc/nginx/nginx.conf", cfg), nil)
+		sites := coverageOf(sitesIn(t, "nginx", "/etc/nginx/nginx.conf", "http { access_log off; "+cfg+" }"), nil)
 		if got := sites[len(sites)-1].LogState == "local"; got != want {
 			t.Errorf("%s: %+v", cfg, sites[len(sites)-1])
+		}
+	}
+}
+
+// Many sites name their directory in a location, or relative to the server's
+// own directory. They serve files all the same.
+func TestASiteServesFilesHoweverItNamesThem(t *testing.T) {
+	for cfg, want := range map[string]string{
+		"server { listen 80 default_server; location / { root html; } }":                                        "/opt/nginx/html",
+		"server { listen 80 default_server; location / { root /srv/a; } location /b { root /srv/b; } }":         "/srv/a",
+		"server { listen 80 default_server; location / { root /srv/a; } root /srv/c; }":                         "/srv/c",
+		"server { listen 80 default_server; root $some_root; }":                                                 "/opt/nginx/conf/nginx.conf",
+		"server { listen 80 default_server; location /d/ { alias /srv/d/; } }":                                  "/srv/d",
+		"server { listen 80 default_server; return 444; }":                                                      "",
+		"server { listen 80 default_server; location = /50x.html { root html; } location / { return 301 /; } }": "",
+	} {
+		sites := sitesIn(t, "nginx", "/opt/nginx/conf/nginx.conf", "http { access_log off; "+cfg+" }")
+		list := siteList{sites: coverageOf(sites, nil)}.serving()
+		if want == "" && len(list.sites) == 0 {
+			continue
+		}
+		if len(list.sites) != 1 || !list.sites[0].Files || list.sites[0].label() != want {
+			t.Errorf("%s: %+v", cfg, sites)
+		}
+	}
+}
+
+// A location for pictures that hands them to a program also takes
+// /login.php/a.css.
+func TestPicturesAnsweredByAProgramAreNotSilent(t *testing.T) {
+	const site = `http { server { server_name a.test; access_log /var/log/a.log; location ~* \.(js|css|png)$ { %access_log off; expires 7d; } } }`
+	for with, want := range map[string][]string{"": nil, "proxy_pass http://127.0.0.1:3000; ": {`~* \.(js|css|png)$`}} {
+		sites := sitesIn(t, "nginx", "/etc/nginx/nginx.conf", strings.Replace(site, "%", with, 1))
+		sites[0].AssetID = "web"
+		if s := coverageOf(sites, readingLogs("web", "/var/log/a.log"))[0]; !slices.Equal(s.Unlogged, want) {
+			t.Errorf("%q: %+v", with, s)
+		}
+	}
+}
+
+// The file on the command line is the one in use. When it cannot be read, the
+// one a distribution would use says nothing about this server.
+func TestAnUnreadableConfigIsNotReplacedByAnother(t *testing.T) {
+	files := map[string]string{
+		"/proc/10/cmdline":      "nginx: worker process",
+		"/proc/11/cmdline":      "nginx: master process /usr/sbin/nginx -c /srv/own/nginx.conf",
+		"/etc/nginx/nginx.conf": "http { server { listen 80; server_name old.test; root /srv/old; } }",
+	}
+	asset := webServerAt("web", "/usr/sbin/nginx", 80, 10)
+	master := asset.Processes[0]
+	master.PID = 11
+	asset.Processes = append(asset.Processes, master)
+	sites, gaps := discoverWebSurfaces(context.Background(), hostFiles(t, files), inventory.Snapshot{Assets: []inventory.Asset{asset}})
+	if len(sites) != 0 || !stringIn(gaps, "站点引用配置无法读取：/srv/own/nginx.conf") {
+		t.Fatalf("sites %+v gaps %v", sites, gaps)
+	}
+	files["/srv/own/nginx.conf"] = "http { server { listen 80; server_name own.test; root /srv/own/www; } }"
+	sites, gaps = discoverWebSurfaces(context.Background(), hostFiles(t, files), inventory.Snapshot{Assets: []inventory.Asset{asset}})
+	if len(sites) != 1 || len(gaps) != 0 || sites[0].Names[0] != "own.test" {
+		t.Fatalf("sites %+v gaps %v", sites, gaps)
+	}
+}
+
+// Files are read once each, but what they include of each other is not bounded
+// by that: eight files of this kind would otherwise be expanded for hours.
+func TestIncludesOfEachOtherEnd(t *testing.T) {
+	files := map[string]string{"/etc/nginx/nginx.conf": "http { include /etc/nginx/x/*.conf; }"}
+	for _, name := range []string{"a", "b", "c", "d", "e", "f", "g", "h"} {
+		files["/etc/nginx/x/"+name+".conf"] = strings.Repeat("include /etc/nginx/x/*.conf;\n", 200)
+	}
+	start := time.Now()
+	_, gaps := discoverWebSurfaces(context.Background(), hostFiles(t, files), inventory.Snapshot{Assets: []inventory.Asset{webServerAt("web", "/usr/sbin/nginx", 80, 10)}})
+	if !stringIn(gaps, "站点配置读取达到预算或已中断，部分站点未核实") || time.Since(start) > 30*time.Second {
+		t.Fatalf("gaps %v after %v", gaps, time.Since(start))
+	}
+}
+
+func TestApacheVariablesDoNotGrowWithoutEnd(t *testing.T) {
+	var doubling strings.Builder
+	doubling.WriteString("Define v0 0123456789abcdef\n")
+	for i := 1; i < 40; i++ {
+		doubling.WriteString("Define v" + itoa(i) + " ${v" + itoa(i-1) + "}${v" + itoa(i-1) + "}\n")
+	}
+	doubling.WriteString("Define top /srv\nDefine site ${top}/shop\n<VirtualHost *:80>\nServerName shop.test\nDocumentRoot ${site}\n</VirtualHost>\n" +
+		"Define long " + strings.Repeat("x", 1000) + "\nServerAlias " + strings.Repeat("${long}", 200) + "\n")
+	r := newSiteReader(context.Background(), t.TempDir())
+	sites := readSites("apache", "/etc/httpd/conf/httpd.conf", doubling.String(), r)
+	if len(sites) != 1 || sites[0].Root != "/srv/shop" || !stringIn(r.gaps, "站点引用配置无法读取：/etc/httpd/conf/httpd.conf") {
+		t.Fatalf("sites %+v gaps %v", sites, r.gaps)
+	}
+	for name, value := range r.vars {
+		if len(value) > apacheMaxValue {
+			t.Fatalf("%s holds %d characters", name, len(value))
 		}
 	}
 }

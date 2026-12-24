@@ -25,6 +25,7 @@ type siteReader struct {
 	vars    map[string]string // ${NAME} in Apache files
 	files   int
 	bytes   int64
+	spent   int64 // work done on includes, however often a file is named
 	cache   map[string]*string
 	gaps    []string
 	limited bool
@@ -55,7 +56,7 @@ func (r *siteReader) text(name string) (string, bool) {
 	}
 	r.files++
 	r.cache[name] = nil
-	data, err := r.file(name, min(r.bytes, 64<<10))
+	data, err := r.file(name, min(r.bytes, webSurfaceMaxFile))
 	if err != nil {
 		return "", false
 	}
@@ -109,8 +110,20 @@ func (r *siteReader) included(from, target string) []string {
 	return names
 }
 
+// charge counts work rather than files: a few small files that include each
+// other in turn are read once each and expanded thousands of times.
+func (r *siteReader) charge(work int) bool {
+	if r.spent += int64(work); r.ctx.Err() != nil || r.spent > webSurfaceMaxWork {
+		r.limited = true
+	}
+	return !r.limited
+}
+
 // each runs over the text of every file an include names.
 func (r *siteReader) each(from, target string, open map[string]bool, run func(name, body string)) {
+	if !r.charge(2 << 10) {
+		return
+	}
 	for _, name := range r.included(from, target) {
 		if open[name] || len(open) > 8 {
 			continue
@@ -122,6 +135,9 @@ func (r *siteReader) each(from, target string, open map[string]bool, run func(na
 			}
 			r.gap("站点引用配置无法读取：" + name)
 			continue
+		}
+		if !r.charge(len(body)) {
+			return
 		}
 		open[name] = true
 		run(name, body)
@@ -158,11 +174,21 @@ type webLocationLog struct {
 // known only at the end: a site without a log of its own uses the server's.
 type foundSite struct {
 	webSurface
-	logs [][]string
+	logs   [][]string
+	within string // the first directory that only a location names
+	// passes are the locations that hand requests to a program, quiet those for
+	// pictures and styles that write no log.
+	passes, quiet []string
+	// allowed are the addresses let in before the site turns away all others.
+	allowed []string
+	denies  bool
+	opened  bool // a part of the site has access rules of its own
 }
 
+// A site that only sends visitors elsewhere, or turns them away, has nothing
+// in it to attack.
 func (f *foundSite) empty() bool {
-	return len(f.Names) == 0 && f.Root == "" && len(f.Backends) == 0
+	return len(f.Names) == 0 && f.Root == "" && !f.Files && len(f.Backends) == 0
 }
 
 func (f *foundSite) part(where, log string) {
@@ -181,6 +207,15 @@ func (f *foundSite) settle(r *siteReader, inherited [][]string, prefix string) w
 	logs := f.logs
 	if len(logs) == 0 {
 		logs = inherited
+	}
+	if f.Root == "" {
+		f.Root = f.within
+	}
+	// A picture by name only: /login.php/a.css is answered by the program.
+	for _, where := range f.quiet {
+		if stringIn(f.passes, where) {
+			f.part(where, "")
+		}
 	}
 	off := false
 	for _, log := range logs {
@@ -220,6 +255,9 @@ func readSites(kind, file, text string, r *siteReader) []webSurface {
 	case "nginx":
 		r.base = path.Dir(file)
 		s := &nginxScan{r: r, file: file, open: map[string]bool{file: true}, answers: map[uint16]*foundSite{}}
+		if path.Base(r.base) == "conf" {
+			s.prefix = path.Dir(r.base) // PREFIX/conf/nginx.conf
+		}
 		s.run(text)
 		return s.result()
 	case "apache":
@@ -241,19 +279,16 @@ type nginxScan struct {
 	stack []string
 	site  *foundSite
 	depth int // len(stack) directly inside site
-	sites []*foundSite
-	logs  [][]string // what a site without its own access_log uses
+	// prefix is the directory a name in the configuration is relative to.
+	prefix string
+	sites  []*foundSite
+	logs   [][]string // what a site without its own access_log uses
 	// answers is the site that takes a port's requests for unknown names.
 	answers map[uint16]*foundSite
 }
 
 func (s *nginxScan) result() []webSurface {
 	out := []webSurface{}
-	// The compiled-in prefix is the parent of a conf directory.
-	prefix := ""
-	if path.Base(s.r.base) == "conf" {
-		prefix = path.Dir(s.r.base)
-	}
 	for _, site := range s.sites {
 		if len(site.ListenPorts) == 0 && len(site.ListenEndpoints) == 0 {
 			site.ListenPorts = []uint16{80}
@@ -266,22 +301,30 @@ func (s *nginxScan) result() []webSurface {
 	}
 	for _, site := range s.sites {
 		site.LocalOnly = s.localOnly(site)
-		out = append(out, site.settle(s.r, s.logs, prefix))
+		out = append(out, site.settle(s.r, s.logs, s.prefix))
 	}
 	return out
 }
 
-// localOnly needs more than the name: the site nginx installs is called
-// localhost and answers the whole internet as long as it is the first one.
+// localOnly is decided by who can reach the site, not by its name: whoever asks
+// for "localhost" by name gets the site of that name from anywhere.
 func (s *nginxScan) localOnly(site *foundSite) bool {
-	if len(site.Names) == 0 || slices.ContainsFunc(site.Names, func(name string) bool { return !loopbackName(name) }) {
-		return false
+	named := slices.ContainsFunc(site.Names, func(name string) bool { return name != "_" })
+	foreign := slices.ContainsFunc(site.Names, func(name string) bool { return name != "_" && !loopbackName(name) })
+	if len(site.ListenEndpoints) > 0 && !foreign && !slices.ContainsFunc(site.ListenEndpoints, func(address string) bool { return !loopbackName(address) }) {
+		return true // a tunnel may lead to a site with a name of its own
 	}
-	if len(site.ListenEndpoints) > 0 && !slices.ContainsFunc(site.ListenEndpoints, func(address string) bool { return !loopbackName(address) }) {
+	if site.denies && !site.opened && !slices.ContainsFunc(site.allowed, func(address string) bool { return !loopbackName(address) }) {
 		return true
 	}
-	return !slices.ContainsFunc(site.ListenPorts, func(port uint16) bool { return s.answers[port] == site })
+	// A panel asks for the state of its services under a name of this machine
+	// and leaves the door open. There is nothing else behind it.
+	return named && !foreign && !site.Files &&
+		!slices.ContainsFunc(site.passes, func(where string) bool { return !statusPage.MatchString(where) }) &&
+		!slices.ContainsFunc(site.ListenPorts, func(port uint16) bool { return s.answers[port] == site })
 }
+
+var statusPage = regexp.MustCompile(`(?i)[/|(](?:\w+_)?(?:status|ping|healthz?)\)?\$?$`)
 
 func loopbackName(name string) bool {
 	return name == "localhost" || name == "::1" || strings.HasPrefix(name, "127.") || strings.HasPrefix(name, "[::1]") || strings.HasPrefix(name, "localhost:")
@@ -344,31 +387,82 @@ func (s *nginxScan) directive(name string, args []string) {
 		}
 		return
 	}
-	switch name {
-	case "proxy_pass", "fastcgi_pass", "uwsgi_pass", "grpc_pass":
-		s.site.Backends = appendNames(s.site.Backends, args[0])
-		return
-	case "access_log":
-		if len(s.stack) > s.depth {
-			s.locationLog(args)
-		} else {
-			s.site.logs = append(s.site.logs, args)
-		}
-		return
-	}
 	if len(s.stack) > s.depth {
+		s.inLocation(name, args)
 		return
 	}
 	switch name {
+	case "access_log":
+		s.site.logs = append(s.site.logs, args)
 	case "server_name":
 		s.site.Names = appendNames(s.site.Names, strings.Join(args, " "))
 	case "root":
+		s.site.Files = true
 		if s.site.Root == "" {
-			s.site.Root = cleanRoot(args[0])
+			s.site.Root = s.directory(args[0])
 		}
 	case "listen":
 		s.listen(args[0], args[1:])
+	case "allow":
+		if !s.site.denies {
+			s.site.allowed = append(s.site.allowed, args[0])
+		}
+	case "deny":
+		s.site.denies = s.site.denies || args[0] == "all"
+	case "satisfy":
+		s.site.opened = s.site.opened || args[0] == "any"
 	}
+}
+
+// inLocation takes from a part of a site what says something about the whole:
+// that there are files or a program behind it, and what is not logged.
+func (s *nginxScan) inLocation(name string, args []string) {
+	where := s.location()
+	switch name {
+	case "proxy_pass", "fastcgi_pass", "uwsgi_pass", "grpc_pass", "scgi_pass":
+		s.site.Backends = appendNames(s.site.Backends, args[0])
+		s.site.passes = appendString(s.site.passes, where)
+	case "access_log":
+		off := args[0] == "off" || args[0] == "/dev/null"
+		switch {
+		case staticFilesOnly(where):
+			if off {
+				s.site.quiet = appendString(s.site.quiet, where)
+			}
+		case off:
+			s.site.part(where, "")
+		default:
+			s.site.part(where, args[0])
+		}
+	case "root", "alias":
+		if strings.HasPrefix(where, "=") {
+			return // one file, such as an error page
+		}
+		s.site.Files = true
+		if s.site.within == "" {
+			s.site.within = s.directory(args[0])
+		}
+	case "allow", "deny", "satisfy":
+		s.site.opened = s.site.opened || name != "deny" || args[0] != "all"
+	}
+}
+
+func (s *nginxScan) location() string {
+	for i := len(s.stack) - 1; i >= s.depth; i-- {
+		if rest, ok := strings.CutPrefix(s.stack[i], "location"); ok {
+			return strings.TrimSpace(rest)
+		}
+	}
+	return s.stack[len(s.stack)-1]
+}
+
+// directory is where a site's files are. A relative name is known only when the
+// configuration lies inside the server's own directory.
+func (s *nginxScan) directory(raw string) string {
+	if !path.IsAbs(raw) && s.prefix != "" && !strings.Contains(raw, "$") {
+		raw = path.Join(s.prefix, raw)
+	}
+	return cleanRoot(raw)
 }
 
 func (s *nginxScan) listen(address string, options []string) {
@@ -385,24 +479,6 @@ func (s *nginxScan) listen(address string, options []string) {
 	}
 	if stringIn(options, "default_server") || stringIn(options, "default") {
 		s.answers[uint16(port)] = s.site
-	}
-}
-
-func (s *nginxScan) locationLog(args []string) {
-	where := s.stack[len(s.stack)-1]
-	for i := len(s.stack) - 1; i >= s.depth; i-- {
-		if rest, ok := strings.CutPrefix(s.stack[i], "location"); ok {
-			where = strings.TrimSpace(rest)
-			break
-		}
-	}
-	if staticFilesOnly(where) {
-		return
-	}
-	if args[0] == "off" || args[0] == "/dev/null" {
-		s.site.part(where, "")
-	} else {
-		s.site.part(where, args[0])
 	}
 }
 
@@ -522,7 +598,15 @@ type apacheScan struct {
 	listen []string
 }
 
-var apacheExport = regexp.MustCompile(`(?m)^\s*export\s+([A-Z_]+)=([^\s#]+)`)
+var (
+	apacheExport   = regexp.MustCompile(`(?m)^\s*export\s+([A-Z_]+)=([^\s#]+)`)
+	apacheVariable = regexp.MustCompile(`\$\{[^}]*\}`)
+)
+
+const (
+	apacheMaxValue = 1 << 10
+	apacheMaxLine  = 64 << 10
+)
 
 // Debian keeps the log directory in a shell file that the start script reads.
 func (s *apacheScan) variables() {
@@ -549,8 +633,20 @@ func (s *apacheScan) fields(line string) []string {
 		return nil
 	}
 	if strings.Contains(line, "${") {
-		for name, value := range s.r.vars {
-			line = strings.ReplaceAll(line, "${"+name+"}", value)
+		grown := len(line)
+		line = apacheVariable.ReplaceAllStringFunc(line, func(use string) string {
+			value, known := s.r.vars[use[2:len(use)-1]]
+			if !known {
+				return use
+			}
+			if grown += len(value); grown > apacheMaxLine {
+				return ""
+			}
+			return value
+		})
+		if grown > apacheMaxLine {
+			s.r.gap("站点引用配置无法读取：" + s.file)
+			return nil
 		}
 	}
 	out, quote, field := []string{}, byte(0), strings.Builder{}
@@ -606,7 +702,8 @@ func (s *apacheScan) directive(name string, args []string) {
 			s.r.base = path.Clean(args[0])
 		}
 	case "define":
-		if len(args) > 1 {
+		// An over-long value stays unknown; a path that uses it is a gap.
+		if delete(s.r.vars, args[0]); len(args) > 1 && len(args[1]) <= apacheMaxValue {
 			s.r.vars[args[0]] = args[1]
 		}
 	case "include", "includeoptional":
@@ -621,6 +718,9 @@ func (s *apacheScan) directive(name string, args []string) {
 	case "servername", "serveralias":
 		site.Names = appendNames(site.Names, strings.Join(args, " "))
 	case "documentroot":
+		if site.Files = true; !path.IsAbs(args[0]) {
+			args[0] = path.Join(s.r.base, args[0])
+		}
 		site.Root = cleanRoot(args[0])
 		if s.site == nil {
 			site.Config = s.file

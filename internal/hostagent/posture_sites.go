@@ -228,7 +228,7 @@ func (s webSurface) siteLogState() string {
 func (l siteList) serving() siteList {
 	out := siteList{asset: l.asset}
 	for _, s := range l.sites {
-		if s.Root != "" || len(s.Backends) > 0 {
+		if s.Root != "" || s.Files || len(s.Backends) > 0 {
 			out.sites = append(out.sites, s)
 		}
 	}
@@ -291,7 +291,7 @@ func (l siteList) partialFinding() PostureFinding {
 		Title:    "有网站的一部分访问没有日志：" + l.names(),
 		Evidence: "网站的日志在读，但配置里有几处单独关掉了日志，或者写到了没有读取的文件：" + l.configs(),
 		Items:    l.items(func(s webSurface) string { return s.label() + "：" + strings.Join(s.Unlogged, "、") }),
-		Explain:  "对这些地址的访问不会出现在告警里。图片、样式一类的文件不算在内。",
+		Explain:  "对这些地址的访问不会出现在告警里。图片、样式一类的文件不算在内，除非那一段把请求转给了网站后面的程序。",
 		Steps:    []string{"如果是健康检查一类不重要的地址，点「这是有意的」。", "如果是登录、上传或者接口，把配置里这一段的 access_log 一行删掉，然后重新加载网站服务。", checkAgain}}
 }
 
