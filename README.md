@@ -2,25 +2,83 @@
 
 [![Donghuang · Open source security for Linux servers](docs/brand/cover-en.svg)](https://safe.anyroute.top/en/)
 
-Donghuang is security software for people who run their own Linux server: site owners, small companies, teams without a security person.
+Donghuang is security software for Linux servers, made to deal with AI attack tools.
 
-It watches sign-ins, ports, processes, website folders and website access logs. When someone guesses SSH passwords, scans your site for holes, or an unknown script turns up in a website folder, it tells you which IP it was, when, and what changed. You can block the address yourself or let it do that for you.
+Give an AI pentest tool such as ARTEX a web address and it works on its own: it walks directories, looks for APIs, guesses passwords, tries known holes and uploads backdoors, for hours if need be. It is in no hurry. It may send three or four requests a minute, each to a different path, and look much like an ordinary visitor. Counting requests per minute rarely finds it.
 
-A new installation only alerts. It blocks nobody until you turn that on, and it works without any AI model. The console is in English and Chinese.
+Donghuang answers with these:
+
+- **[Attack patterns](#attack-patterns)**: each IP is followed for 30 minutes, so slow probing shows up too.
+- **[Decoys](#decoys)**: 40 paths that only attack tools ask for. One request raises an alert and can get the IP blocked.
+- **[AI patrol](#ai-patrol)**: the AI looks around the server by itself for holes in the system and in your programs.
+- **[The Thirty-Six Stratagems](#the-thirty-six-stratagems)**: what to do about it. Each action is named after one.
+
+A new installation only alerts and blocks nobody. Without an AI model everything except the patrol still works. The console is in English and Chinese.
 
 ![Two SSH alerts in the console](docs/brand/replay-en.png)
 
 *The console with data from the [demo script](scripts/demo.py): nine failed sign-ins from one address, then a successful one with a public key.*
 
-## What it does
+## Attack patterns
 
-- **Notices attacks.** SSH password guessing, port scans, website vulnerability scans, guessing on website login pages.
-- **Notices changes on the server.** A website that starts a shell, a new script in a website folder, a new start-up entry, a program that opens a port.
-- **Blocks IPs.** By hand, or automatically if you turn it on. The first block lasts 10 minutes. If the address comes back within seven days, the next ones last 1, 6 and 24 hours and end by themselves. From the fifth on, the address stays blocked until you lift it. Addresses on your allowlist are never blocked.
-- **Checks for vulnerabilities.** It compares installed packages with your distribution's advisories and tells you which package to upgrade and whether a restart is needed.
-- **AI assistant, optional.** Add your own model and ask "any odd sign-ins last night?". It looks at the logs and processes on the server before it answers.
+| What the tool does | How Donghuang notices |
+| --- | --- |
+| Goes slowly, a different path each time | The requests of each IP are remembered for 30 minutes, across all sites on the server |
+| Looks for secret files, backups, API documents | Three different paths of this kind count as a scan |
+| Guesses passwords | Counts failed SSH sign-ins. For login pages such as WordPress, which answer a wrong password with a normal page, it checks whether the IP keeps hitting the login page |
+| Guesses from many IPs at once | Twenty failures from five or more IPs within two minutes raise an alert of their own |
+| Scans ports | Counts the ports it touched, from the firewall log |
+| Gets in | A site that starts a shell, a new script in a site folder, an outgoing connection, a new port, a new start-up entry, a scan of the internal network |
 
-Automatic blocking only ever blocks an address. It never closes your ports.
+None of this needs AI, and none of it trusts what browser the visitor claims to be.
+
+One simulated run on a test machine, v0.2.5 with automatic blocking on:
+
+- One request every 15 seconds, a new path each time, posing as Chrome. The 12th request was the third to a sensitive path. The IP was blocked then, 2 minutes and 48 seconds after the start.
+- Another IP browsed normally and then asked for one decoy path. When it came back 15 seconds later, it could no longer connect.
+- At the same time one IP was reading pages normally and another kept following dead links. Neither was blocked.
+
+## Decoys
+
+Donghuang watches 40 paths such as `/actuator/env`, `/.env.backup`, `/www.zip` and `/shell.php`. People and search engines do not ask for them. The word lists of attack tools contain them all.
+
+No fake files are put on your server. The site answers with its usual 404, so the visitor sees no difference and gets nothing. One request is a high-risk alert, and with automatic blocking on, the IP is blocked at once.
+
+If your site really has a file of that name and serves it, the request does not count as a decoy hit.
+
+## AI patrol
+
+Add your own model first and agree to send it log excerpts. There are two ways to use it:
+
+- **One inspection.** Under Inventory → Posture, press “Start AI inspection”. The AI decides what to look at and in which order, and what it finds decides the next step. It has 18 read-only tools to read files and logs, inspect processes, go through sign-ins, search code, and see ports and firewall rules. One inspection takes up to 24 rounds with up to 8 lookups each. It changes nothing.
+- **All the time.** Turn on “Autonomous protection”. Open ports, installed software, known vulnerabilities, scheduled tasks, start-up entries and high-risk alerts then join its queue. It checks every 30 minutes by default, and you can set anything from 5 minutes to a day. A new high-risk alert is looked at sooner.
+
+It looks for two kinds of holes. The first is in the system and its software: installed packages are compared with the official advisories every six hours, and that works without AI. The second is what no list contains, such as a database without a password, backups and source code left in a website folder, or a port that should not be public. Every problem it reports must point to something it really looked up. Otherwise it is dropped.
+
+Autonomous protection may block an IP for a while and upgrade installed packages. That is why you have to confirm it once in a root terminal on the server. A click in the browser is not enough. For restarting a service, changing a file or ending a process it can only make a suggestion, and you confirm it. Stopping a service is a separate switch, off by default.
+
+You can also just ask it “any odd sign-ins last night?”. It looks first and then answers.
+
+## The Thirty-Six Stratagems
+
+Each action is named after one of the Chinese [Thirty-Six Stratagems](https://en.wikipedia.org/wiki/Thirty-Six_Stratagems). Six work today:
+
+| Stratagem | When | What it does | Can it be undone |
+| --- | --- | --- | --- |
+| 隔岸观火 Watch the fire from across the river | Just installed, and you do not know yet what is normal | Watches and records, does nothing | Nothing to undo |
+| 以逸待劳 Rest while the enemy tires | One IP keeps connecting | Limits how fast each IP may connect to a port | Yes, or it expires |
+| 关门捉贼 Shut the door to catch the thief | Someone guesses passwords or scans your site | Blocks the IP, automatically if you like | Yes |
+| 空城计 The empty fort | A database or panel only for your own people | Lets only the IPs you enter reach the port | Yes, or it expires |
+| 上屋抽梯 Take away the ladder | An unknown script in a site folder | Quarantines the file, ends the process, disables the start-up entry. The AI may only suggest it, you confirm | Files and start-up entries yes, processes no |
+| 走为上计 Retreat is the best option | A service has been taken over | Stops that service | You can start it again |
+
+![The stratagems in the console](docs/brand/strategies-en.png)
+
+*Protection → Strategies in the console. The two uses of the block are from the simulated attack above.*
+
+The first block lasts 10 minutes. If the address comes back within seven days, the next ones last 1, 6 and 24 hours and end by themselves. From the fifth on, the address stays blocked until you lift it. Addresses on your allowlist are never blocked. Automatic blocking only ever blocks an address. It never closes your ports.
+
+The other thirty are marked “Planned” in the console and do not work yet. Most of them are about decoys, for example a [fake pass](https://safe.anyroute.top/en/lab/06/) without any rights: whoever uses it gives themselves away.
 
 ## Install
 
@@ -54,6 +112,7 @@ If you cannot connect, run `sudo donghuang status` on the server to see the serv
 ## Before you rely on it
 
 - **It is not a WAF.** It reads logs. It learns about a request after the website has received it, so it cannot stop the first one, only what follows. You still need updates and backups.
+- **It blocks IPs.** An attacker who switches to another IP has to give themselves away again before that one is blocked.
 - **No access log, no website alerts.** After installing, look at the bottom of Settings to see which sites' logs are being read.
 - **Behind a CDN or another reverse proxy**, the server may only see the proxy's address. Leave automatic blocking for website attacks off in that case.
 - **The vulnerability check goes online.** It may send package names and versions to [OSV](https://osv.dev/). The AI features send log excerpts to the model provider you entered, and only after you agree. Secrets are removed first, but some may be missed.

@@ -32,7 +32,8 @@ The main program keeps reading the logs and counts by source IP and time window.
 | --- | --- |
 | Failed SSH sign-ins | 8 within 2 minutes |
 | Attack requests to a website | 5 within 1 minute |
-| Asking for paths that only attackers look for, or repeatedly for secret files, backups and diagnostic pages | Counted over 30 minutes |
+| Asking for a decoy path | Once |
+| Asking for secret files, backups and diagnostic pages | 3 different paths within 30 minutes |
 | Port scan | 32 different TCP ports |
 
 Asking for many pages that do not exist is recorded but not blocked, because crawlers and dead links do that too. An IP is never blocked automatically only because it was there at the time of an alert.

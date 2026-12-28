@@ -15,6 +15,7 @@ The site and repository covers share a bronze bell engraving. The red seal reads
 | One-color printing | [Monochrome bell](mark-mono.svg) |
 | Profile and browser | [Square avatar](avatar.svg) · [Compact favicon](../../hostweb/ui/public/favicon.svg) |
 | Console replay | [Chinese](replay.png) · [English](replay-en.png) |
+| Stratagems page | [Chinese](strategies.png) · [English](strategies-en.png) |
 | Repository | [English cover](cover-en.svg) · [Chinese cover](cover-zh.svg) |
 
 Allow one handle width around the full bell. Keep its proportions and orientation. Use the compact version below 30 px. For a narrow column, choose the bell over a shrunken signature. The covers use paths rather than linked fonts or remote images.

@@ -15,6 +15,7 @@
 | 单色印刷 | [单色钟形标识](mark-mono.svg) |
 | 账号与浏览器 | [方形头像](avatar.svg) · [简化小图标](../../hostweb/ui/public/favicon.svg) |
 | 控制台回放 | [中文](replay.png) · [英文](replay-en.png) |
+| 三十六计页面 | [中文](strategies.png) · [英文](strategies-en.png) |
 | 项目首页 | [英文封面](cover-en.svg) · [中文封面](cover-zh.svg) |
 
 完整标识四周至少留一个悬钮的宽度。保持原有比例和方向。小于 30 像素时请用简化版；窄栏优先使用单独图标。封面文字已转为矢量路径，不加载远程字体或图片。
