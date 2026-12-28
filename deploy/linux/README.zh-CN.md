@@ -1,119 +1,179 @@
 [English](README.md) · **简体中文**　/　[东皇钟](../../README.zh-CN.md)
 
-# Linux 部署与验收
+# 安装、升级、回滚、卸载
 
-[预检](#安装前) · [本地与签名包](#两种来源) · [验签](#离线核验正式包) · [首次登录](#登入与首次核对) · [授权](#查看与撤销自主授权) · [恢复](#升级恢复与卸载)
+能上网的新服务器，直接用[首页的一行命令](../../README.zh-CN.md#安装)就行。这一页讲其他情况。
 
-推荐使用[已固定安装器摘要的命令](../../README.zh-CN.md#一键安装--linux)。已审阅的 `bootstrap.sh` 绑定 `1994qrq/donghuang-releases`，可用 `sudo bash deploy/linux/bootstrap.sh --check` 只核对稳定版签名。控制台检查更新可暂存包；安装需单独确认。
+[装之前先检查](#装之前先检查) · [服务器不能上网](#服务器不能上网) · [离线验签](#离线验签) · [常用命令](#常用命令) · [审计记录和磁盘](#审计记录和磁盘) · [AI 授权](#ai-授权怎么查看和撤销) · [升级](#升级) · [回滚](#回滚) · [卸载](#卸载)
 
-**选择安装方式。** 新机器优先用上面的一键签名安装。已有安装请用控制台版本菜单，先核对[恢复条件](#升级恢复与卸载)。服务器不能直接下载时，先在可信电脑[离线核验正式包](#离线核验正式包)，再传到目标机。请勿混用不同版本的文件。
+## 装之前先检查
 
-[第一次值守与常见问题](../../docs/OPERATIONS.zh-CN.md) · [版本与验证记录](../../docs/RELEASES.zh-CN.md)
-
-## 安装前
-
-在目标机执行 `bash deploy/linux/bootstrap.sh --doctor`，或在已核验的解压目录执行 `bash bootstrap.sh --doctor`。无需 root 或网络。退出码 0 表示基础依赖检查通过，2 表示平台不适用，3 表示需要补依赖。检查不能证明网络规则能装载或所有传感器已就绪。
-
-| 项目 | 预检与现场核对 |
-|---|---|
-| 系统 | Linux，systemd 为 PID 1，运行中的管理器版本至少 235；需可读 procfs、journal 以及执行 nftables 的主机权限 |
-| 发行版 | Ubuntu 22.04 起、Debian 12 起；安装器也识别部分现代 RPM 系。识别不等于完成本版本实机验证。Alibaba Cloud Linux 3 自带 Python 3.6，请并行安装 `python3.11` |
-| 架构 | amd64、arm64 可构建。CPU、内核配置和权限会影响进程跟踪。Debian 12 默认拒绝内核跟踪点（`kernel.perf_event_paranoid=3`），此时改用内核进程事件连接器：脚本显示为它的解释器，瞬间结束的进程只计数。没有安装验收的组合请先在隔离机测试 |
-| 依赖 | Bash、Python 3.10+、systemd 工具、nftables、用户管理和常规系统工具。审计增强还依赖 auditctl、内核审计和 journal 审计接收 |
-| 不适用 | CentOS/RHEL 6、7，Alpine/OpenRC，未提供主机权限和 systemd 的容器。安装新的包管理器不能解决 init 版本问题 |
-
-准备独立的恢复登录通道。检查 `/var/tmp`、`/var/lib`、`/usr/local`、`/var/backups` 所在分区的可用空间和 inode；数据分区不足 2 GB 时建议先评估扩容或留存策略。实际需要的空间取决于包、当前安装、状态、回滚快照和业务增长，不是固定值。
-
-## 两种来源
-
-**自建测试包。** 按 [构建说明](../../docs/BUILD.zh-CN.md#打包) 从干净检出打包。将 `dist/donghuang-host-linux-amd64.tar.gz` 通过可信渠道传到空的私有目录，并把文件摘要与构建端记录独立比对。下例为 x86_64 首次安装，ARM64 请替换架构名。先装齐依赖。不要用解压脚本覆盖正在运行的版本。
+在源码目录或解压后的安装包里运行，不需要 root，不联网，也不改任何东西：
 
 ```bash
-sha256sum donghuang-host-linux-amd64.tar.gz
+bash deploy/linux/bootstrap.sh --doctor   # 源码目录
+bash bootstrap.sh --doctor                # 解压后的安装包
+```
+
+退出码 0 表示可以装，2 表示系统不支持，3 表示缺依赖，会写明缺什么。
+
+| 项目 | 要求 |
+| --- | --- |
+| 系统 | systemd 235 以上。CentOS/RHEL 6 和 7、Alpine 不行，换包管理器也没用，因为 systemd 太旧或者没有 |
+| 测试过的发行版 | Ubuntu 22.04、Ubuntu 24.04、Debian 12、Alibaba Cloud Linux 3。Debian 13，以及 Rocky、Alma、RHEL、Anolis 的较新版本能识别，没有逐个测试 |
+| CPU | amd64、arm64 |
+| 依赖 | Python 3.10 以上、nftables、curl。Alibaba Cloud Linux 3 自带的 Python 太旧，先运行 `sudo dnf install python3.11`，不影响系统自带的 |
+| 磁盘 | 第一次安装，`/var/tmp` 至少 192 MiB，`/usr/local` 96 MiB，`/var/lib` 64 MiB。剩余空间不到 2 GB 时，先清理再装 |
+| 容器 | 要装在宿主机上，不能装在普通容器里 |
+
+Debian 12 上，系统默认不让普通程序使用内核跟踪点，东皇钟会换一种方式记录进程。区别是：脚本会显示成它的解释器，一闪而过的进程只计数。
+
+安装程序会添加系统服务、几个 root 助手和一张自己的 nftables 表。“只提醒”指的是不封人，不是不改动系统。
+
+## 服务器不能上网
+
+在能上网的电脑上，从[下载页](https://github.com/1994qrq/donghuang-releases/releases/latest)取对应架构的压缩包，先[验签](#离线验签)，再传到服务器上安装：
+
+```bash
 tar -xzf donghuang-host-linux-amd64.tar.gz
 cd donghuang-host-linux-amd64
 sha256sum -c SHA256SUMS
 bash bootstrap.sh --doctor
 sudo bash install.sh
-sudo donghuang status
 ```
 
-**官方签名版本。** 只从已经核对来源、版本及信任公钥的发行说明取得入口。在有匹配的签名稳定版本后，使用 `sudo bash bootstrap.sh --check` 检查通道。此命令需要 root，使用临时目录和互斥锁。确认签名、版本和架构后再通过 `sudo bash bootstrap.sh` 安装或升级。稳定通道不接受预发布标签和低于 v0.2.0 的包。源码可构建不代表同一版本已经公开签发。
+想换端口，最后一行加 `--port 28083`。自己构建的包也这样装。已经装过的服务器不要用这个方法，看[升级](#升级)。
 
-`install.sh` 会部署系统服务、特权助手及网络集成。默认观察描述的是处置方式，并不表示安装过程不会更改主机。未绑定下载仓的入口仍支持 `--doctor`，在线检查会在下载前停止。环境变量无法指定下载仓。`--check` 核对的是签名频道，不等于逐文件验签或本机预检。
+不能上网时，漏洞公告要手动导入，在漏洞页的扫描设置里。
 
-## 离线核验正式包
+## 离线验签
 
-在可信的源码检出中运行以下命令。把从同一个正式版本取得的 `CHANNEL`、`CHANNEL.sig` 和 `donghuang-host-linux-amd64.tar.gz` 放在 `downloads/`，把 `v0.2.4` 替换为独立确认的期望版本。ARM64 请使用对应包和 `--arch arm64`。
+在源码目录里，把同一个版本的 `CHANNEL`、`CHANNEL.sig` 和压缩包放进 `downloads/`，然后运行：
 
 ```bash
-python3 -I -B scripts/verify_release.py downloads --version v0.2.4 --arch amd64
+python3 -I -B scripts/verify_release.py downloads --version v0.2.5 --arch amd64
 ```
 
-需要 Python 3.10+ 和可信的系统 OpenSSL。校验器使用本份源码 `deploy/linux/bootstrap.sh` 中的公钥。当前公钥 DER SPKI 的 SHA-256 是 `9d6b42d855aa64bcc61d49c34dbe206ecc425472ceb868b6ac7074c9cd373a95`。请通过独立渠道核实公钥指纹和版本。勿从待核对的安装包里取验签工具或信任密钥。
+退出码 0 表示签名、版本、大小、SHA-256 和包里每个文件都对得上。报错就不要装。
 
-退出码 0 表示签名、预期版本、包大小、摘要、ELF 架构和逐文件清单匹配。失败时不要安装。离线验签无法获知是否有更新版本、密钥吊销或本机运行条件。安装时仍要核对实际使用的文件与预检结果。自建包和未签发的预览包按源码构建流程核实。
+验签用的公钥写在源码的 `deploy/linux/bootstrap.sh` 里，它的 SHA-256 是：
 
-## 登入与首次核对
+```text
+9d6b42d855aa64bcc61d49c34dbe206ecc425472ceb868b6ac7074c9cd373a95
+```
 
-安装默认监听 `127.0.0.1:18083`。在**自己的管理电脑**上执行以下命令，用实际账号和主机替换示例，核对主机身份并保持终端开启。
+不要用压缩包里自带的脚本来验证这个压缩包。
+
+## 常用命令
+
+运行 `sudo donghuang` 会出现菜单，也可以直接用：
+
+| 命令 | 用途 |
+| --- | --- |
+| `sudo donghuang status` | 版本、端口、有没有在运行 |
+| `sudo donghuang doctor` | 检查日志、审计、权限和磁盘。退出码 0 没发现问题，1 有要看的地方，2 没有正常运行 |
+| `sudo donghuang key` | 显示控制台令牌 |
+| `sudo donghuang reset-key` | 换一个新令牌 |
+| `sudo donghuang set-key` | 自己设一个令牌，至少 32 个字符 |
+| `sudo donghuang port 28083` | 换端口。换完记得改 SSH 转发命令和反向代理 |
+| `sudo donghuang enable-audit` | 打开系统的审计记录，执行前会说明影响并询问 |
+| `sudo donghuang update` | 升级到最新正式版 |
+| `sudo donghuang logs` | 东皇钟自己的运行日志 |
+
+没有数据库、没有网站的服务器，`doctor` 返回 1 也可能是正常的，看它写的原因。
+
+## 审计记录和磁盘
+
+网站启动命令、写脚本、往外连接，这些要靠内核的审计记录才看得到。
+
+**有没有收到。** Debian 12 和 Ubuntu 22.04 默认就有。Ubuntu 24.04 和 Alibaba Cloud Linux 3 要运行一次 `sudo donghuang enable-audit`，它会重启 journald。想改回去：`sudo systemctl disable --now systemd-journald-audit.socket`，再重启 `systemd-journald`。
+
+**已经在运行的程序。** 内核只记录审计打开之后启动的程序。原来就在跑的 PHP、nginx 要重新加载一次，例如 `systemctl reload php-fpm`。`doctor` 会列出是哪几个。东皇钟不会替你重启它们。
+
+**磁盘。** 审计记录写在系统日志里。很多系统上，rsyslog 会把每一条再抄进 `/var/log/messages` 和 `/var/log/kern`，有的服务器一天能多出几百 MB。从 v0.2.5 起，安装和升级时会加一个 `/etc/rsyslog.d/10-donghuang.conf`，让 rsyslog 不再抄东皇钟的记录，系统日志里那一份还在。
+
+有下面任何一种情况时，安装程序不会加这个文件，只会告诉你一声：
+
+- rsyslog 把日志转发到别的机器；
+- rsyslog 里已经有处理审计记录的规则；
+- 服务器上有别的审计规则；
+- `/etc/rsyslog.conf` 被改过，不读取 `/etc/rsyslog.d`。
+
+不想要这个文件，删掉它再运行 `sudo systemctl restart rsyslog`。装了 auditd 的服务器，`/var/log/audit/audit.log` 里另有一份，由 auditd 自己管理。东皇钟不会改 `journald.conf`。
+
+命令行参数会被记进日志，不要把密码写在参数里。[说明](../../SECURITY.zh-CN.md#命令行里的密码会进日志)
+
+## AI 授权怎么查看和撤销
+
+整机授权和带 root 命令的授权，在服务器的 root 终端里操作：
 
 ```bash
-ssh -N -L 127.0.0.1:18083:127.0.0.1:18083 admin@server.example
+sudo donghuang authorize --show      # 看现在授权了什么
+sudo donghuang authorize --revoke    # 全部撤销
+sudo donghuang authorize --help      # 其他参数
 ```
 
-在浏览器打开 `http://127.0.0.1:18083`，通过服务器交互终端的 `sudo donghuang key` 查看令牌。不要在不可信主机上记住会话。更改端口后同步更新转发目标。临时演示使用独立端口和令牌文件，请不要混用。
+要授权时，先在控制台里生成预览，再运行 `sudo donghuang authorize --install-preview 预览编号`。第一次运行只会打印授权范围，不会生效。看清楚之后，按它提示的参数再运行一次。这一步要自己来，不要交给 AI 或脚本。
 
-1. 核对 `sudo donghuang status`、首页的采集状态、进程写入和时间。健康接口通过不等于每个站点和漏洞源可用。
-2. 在设置中核对每个站点的日志、监听和目录审计。多个端口共用一个日志时不要硬绑单个资产；优先使用带真实 `server_port` 的服务端日志。无法确定来源或完全没有访问记录的入口需要人工核查。
-3. 初装默认观察。先核对管理 IP 白名单和第二条登录通道，按需启用规则封禁。AI、自主授权与紧急停服须单独决定。原始日志和命令可能留下凭据，详见 [安全边界](../../SECURITY.zh-CN.md)。
+撤销之后，已经做完的操作不会退回，紧急停服和自动封 IP 也不会跟着关。
 
-装好后运行 `sudo donghuang doctor`。这是安装后的本机诊断，不同于安装器的 `--doctor`。退出码 0 表示本次检查未见待核对项，1 表示需核对，2 表示核心未就绪或无法完成诊断。没有 Web 或数据库服务的主机也可能返回 1。`sudo donghuang doctor --json` 只输出固定的状态和计数；仍请检查版本、容量和安全配置等信息是否适合对外分享。
+## 升级
 
-## 查看与撤销自主授权
+在控制台的「版本与更新」里点升级，或者在服务器上运行 `sudo donghuang update`。
 
-自 v0.2.1 起只接受 v3 整机授权声明。请重新预览，在 root 交互终端确认新版授权后再单独开启。重启服务、停止和恢复容器均不属于整机自主权限。独立的紧急停服和业务范围授权请分别核对。包维护脚本仍可能重启服务。
+升级前会自动备份到 `/var/backups/donghuang/releases`，配置、令牌、告警和处置记录都会保留。有 AI 对话、巡检、扫描或修复正在进行时，会等它们结束再升级，网页可以关掉。开始备份之前可以取消。24 小时没轮到就作废。
 
-在服务器本机运行 `sudo donghuang authorize --help` 查看参数，`sudo donghuang authorize --show` 只读查看授权。`available=false` 表示尚无已安装的授权。显示的范围、命令、主机标识和目录仅供本机核对，勿粘贴到公开工单。
+升级时服务会重启几秒，期间不会封新的 IP，已经封的继续有效。
 
-需要整机或固定 root 命令授权时，在控制台创建预览。进入服务器可信 root 交互终端，运行 `donghuang authorize --install-preview 预览编号`（替换成这次的编号）。首次不带确认参数会打印完整范围并拒绝写入。核对修订号、命令、恢复限制和失败记录后，按终端提示重复命令并补齐对应确认参数。不要把确认操作交给模型、管道或无人值守脚本。预览过期、已用或目标及账本发生变化时须重新预览。
-
-安装授权后，回到控制台刷新授权，选择范围并单独开启运行。要停止新动作，先暂停自主运行，再按需执行 `sudo donghuang authorize --revoke`。撤销不会撤回已完成的操作，也不会自动关闭规则封禁和独立紧急停服。核对已接收作业的最终回执。
-
-## 审计与日志
-
-在 x86_64 和 arm64 上，助手按实际服务范围装载 IPv4 和 IPv6 `saddr_fam` 规则，双向回读完整后才撤下宽规则。拒绝或回读不符时尝试恢复 `broad_fallback`（可能包含 Unix socket），本次启动不重复试装。内核锁定时只读核对，覆盖不足报错。查看「设置 → 传感器实际采集状态」中的过滤模式和丢失计数。地址族匹配不能补齐按程序路径审计的范围缺口，root 服务启动的其他可执行文件未必受同一连接规则覆盖。
-
-新装默认沿用宿主机的 journal 审计接收状态。关闭、屏蔽或缺失的接收套接字不会因主服务启动被拉起。升级时，旧主服务已依赖且仍在工作的静态审计套接字保留启动依赖。其他由系统启用的接收由系统管理。主服务就绪不能证明审计已经接通，内核读回规则也不能：`doctor` 分别给出 `audit_active`（规则已加载）和 `audit_received`（记录已送达）。Debian 12 和 Ubuntu 22.04 默认接收审计记录，Ubuntu 24.04 和 Alibaba Cloud Linux 3 默认不接收。
-
-Linux 在进程启动时决定能不能记录它，而且只在审计已经打开之后才生效。打开审计之前就在运行的网站服务，规则再完整也记不到，要等它重新加载或重启。`enable-audit`、`doctor` 和传感器页面会列出这些程序。请在方便的时候重新加载，例如 `systemctl reload php-fpm`，宝塔主机可以在软件商店里重载，也可以重启服务器。东皇钟不会替你重启它们。
-
-主机执行审计可能把命令及参数写进 journal、audit 日志或系统转发目的地，不要传入明文秘密。装有 audit 工具的系统可在默认安装时加载东皇钟规则。需要打开接收时运行 `sudo donghuang enable-audit`；用解压的安装包安装时，也可以加 `sudo bash install.sh --enable-journal-audit`。两者都可能重启 journald，请先确认宿主机策略。恢复原状：`sudo systemctl disable --now systemd-journald-audit.socket`，再重启 `systemd-journald`。默认安装不替你改写 `journald.conf`。用 `journalctl --disk-usage` 核对占用。容量上限管理保留量，不能保证降低每日写入。审计、内核和 rsyslog 可能各保留副本。
-
-## 升级、恢复与卸载
-
-配置在 `/etc/donghuang`，私有状态在 `/var/lib/donghuang-host`，工具在 `/usr/local/bin` 和 `/usr/local/share/donghuang-host`。升级先核对当前版本、端口、备份、待定作业和剩余空间。自建包可在本机用下列命令安装，替换路径并从可信记录取得摘要。不要在未核对来源时仅凭文件自己的校验和授予 root 权限。
+不能上网的服务器，把压缩包传过去，用你自己核对过的 SHA-256：
 
 ```bash
-sudo /usr/local/bin/donghuang-update --archive /absolute/path/to/package.tar.gz --sha256 VERIFIED_SHA256
+sudo /usr/local/bin/donghuang-update --archive /绝对路径/包名.tar.gz --sha256 核对过的SHA256
 ```
 
-查看更新回执和就绪结果。上一次成功升级且存在兼容快照时可用 `sudo /usr/local/bin/donghuang-update --rollback`；备份位于 `/var/backups/donghuang/releases`。若状态超出目标版本可读范围或校验失败，不要删除侧日志强行回滚。回滚后核对版本、配置、登录、采集、处置回执与执行器。升级和密钥轮换可能重启服务。
+程序文件损坏时，用[已经核对过的安装脚本](../../README.zh-CN.md#安装)加 `--repair` 重装同一版本，令牌不会变。
 
-在本机核对 `/var/lib/donghuang-updater/last-upgrade.json` 和 `sudo donghuang doctor`。`installed` 搭配 `rollback_error` 表示回滚在程序替换前被拒绝；`rolling_back` 表示替换阶段尚未确认完成；`rollback_failed` 表示恢复未确认，可能已经换回旧版文件；只有 `rolled_back` 表示人工回滚后的就绪核验已通过。遇到不确定结果先核实运行状态，不要连续重试。
+## 回滚
 
-网络初始化单次命令最多等待 20 秒，启动阶段总预算 60 秒；日常命令仍限制 5 秒。超时或权限不足不能证明内核不支持某个特性。网络检查失败时，主进程仍可能在线，请以就绪检查和执行回执为准。
+```bash
+sudo /usr/local/bin/donghuang-update --rollback
+```
 
-在已验证且与运行程序匹配的解压目录内，`sudo bash uninstall.sh` 默认保留配置和证据。先检查隔离区、被停服务和待定操作，按提示处理。卸载不恢复业务文件、已安装软件版本或外部服务状态。更多管理命令见 [随包指南](CUSTOMER.md)。
+回到上一次升级之前的版本。不要用旧的压缩包直接覆盖，旧版本可能读不了新数据，这条命令会负责转换。
 
-## 快照容量与回滚
+回滚只退回东皇钟自己，不会撤销它做过的处置，也不会退回你升级过的软件包。退回 v0.2.4 时，`/etc/rsyslog.d/10-donghuang.conf` 会留着，不影响使用。
 
-在「资产漏洞 → 漏洞快照容量」或 `donghuang doctor --json` 里核对 `logical_bytes`（展开后的证据）、`stored_bytes`（文件长度）、写入预算与读取上限。4096 条及以上的扫描结果使用流式 gzip，仍以 `snapshot.json` 原子替换，接口导出普通 v1 JSON。最近核对时间可能晚于已保存证据的时间，未变化的自动扫描不会重复发布。
+结果写在 `/var/lib/donghuang-updater/last-upgrade.json`：
 
-常规写入按 Go 内存选 48 或 128 MiB。显示的预算是上限，实际写入时还要检查暂存空间。单类最多 50,000 项。达到 90% 会提示，超限、读回异常和存储失败都要保留原证据。128 MiB 以上的保留历史不能直接交给旧读取器。升级前应按展开大小为备份、原子替换和停服转换预留空间。
+| 状态 | 意思 |
+| --- | --- |
+| `rolled_back` | 回滚成功 |
+| `installed`，并且有 `rollback_error` | 没有回滚，程序没动，原因写在里面 |
+| `rolling_back` | 做到一半，还没有结果 |
+| `rollback_failed` | 没能确认成功。先运行 `sudo donghuang doctor` 看现在是什么版本，不要反复重试 |
 
-迁移回执中的 `original_bytes` 和 `original_sha256` 可对照原文件核验。`evidence_sha256` 对应展开后的 JSON，用于跨存储格式核对证据。未压缩的原文件两项摘要相同。
+## 卸载
 
-只在已核对目标版本、主机资源和独立恢复方案后，才考虑通过管理员管理的 `donghuang-host.service` drop-in 设置 `Environment=DONGHUANG_VULN_SNAPSHOT_MIB=192`。需至少 768 MiB Go 内存预算，并能为临时写入预留 192 MiB、额外余量 128 MiB 和存储安全余量。若预算不足，按实际资源逐档回退。改动需在维护窗口加载并重启服务。恢复默认值也不会缩小已保存的历史。已超过旧版上限时，不要用回滚替代容量规划。
+在和当前版本一致的安装包目录里运行：
 
-`snapshot-codec-gzip` 标识漏洞快照读取能力。向缺少该标记的旧版切换时，更新器先检查展开大小、完整性、记录数和临时空间，停服后核对已发布证据，按需恢复为等价的普通 JSON。若目标无法读取，更新器会拒绝切换，需保留现有程序、备份和回执。切换旧版本请用本机 `donghuang-update`，直接覆盖程序或运行旧安装脚本会跳过转换。
+```bash
+sudo bash uninstall.sh           # 保留配置和记录
+sudo bash uninstall.sh --purge   # 连配置和记录一起删掉
+```
+
+卸载前先看看隔离区里有没有要恢复的文件、有没有被停掉的服务。卸载不会恢复它们。
+
+## 文件在哪里
+
+| 内容 | 位置 |
+| --- | --- |
+| 程序 | `/usr/local/bin`、`/usr/local/share/donghuang-host` |
+| 配置 | `/etc/donghuang` |
+| 数据 | `/var/lib/donghuang-host` |
+| 备份 | `/var/backups/donghuang/releases` |
+
+## 漏洞结果太多，提示容量不够
+
+一次扫描的结果最多保存 48 或 128 MiB（按内存大小自动选），每类最多 50,000 条。用到 90% 时会提示；超过了，新结果不保存，旧结果保留。大小在「资产漏洞 → 漏洞快照容量」里看。
+
+内存足够的服务器，可以给 `donghuang-host.service` 加一个 systemd drop-in，写上 `Environment=DONGHUANG_VULN_SNAPSHOT_MIB=192`，然后重启东皇钟。这需要程序能用到 768 MiB 以上的内存。内存不够时，它会自动用回小一档的上限。

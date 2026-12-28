@@ -1,130 +1,179 @@
 **English** · [简体中文](README.zh-CN.md)　/　[Donghuang](../../README.md)
 
-# Install and operate on Linux
+# Install, upgrade, roll back, remove
 
-[Preflight](#before-installing) · [Local build](#install-a-local-build) · [Signed releases](#verify-a-signed-release-offline) · [First sign-in](#first-sign-in) · [Grants](#review-and-revoke-grants) · [Recovery](#upgrade-recover-and-uninstall)
+On a new server with internet access, use the [one-line command](../../README.md#install) on the front page. This page covers everything else.
 
-Use the [digest-pinned installer](../../README.md#install-on-linux). The reviewed `bootstrap.sh` binds `1994qrq/donghuang-releases`. Verify the stable channel with `sudo bash deploy/linux/bootstrap.sh --check`. Console checks may stage a package. Installation requires separate confirmation.
+[Check first](#check-first) · [No internet access](#no-internet-access) · [Check the signature](#check-the-signature-offline) · [Commands](#commands) · [Audit records and disk space](#audit-records-and-disk-space) · [AI grants](#view-and-revoke-ai-grants) · [Upgrade](#upgrade) · [Roll back](#roll-back) · [Remove](#remove)
 
-**Choose a route.** For a new host, use the signed installer above. For an existing host, use the console version menu and check [recovery requirements](#upgrade-recover-and-uninstall). For a machine without direct downloads, [verify the signed archive](#verify-a-signed-release-offline) on a trusted workstation before transferring it. Do not mix files from different versions.
+## Check first
 
-[First shift and common issues](../../docs/OPERATIONS.md) · [Release verification](../../docs/RELEASES.md)
-
-## Before installing
-
-Run `bash deploy/linux/bootstrap.sh --doctor` from the checkout, or `bash bootstrap.sh --doctor` in a verified package directory. This check requires neither root nor network access. Exit codes: `0` basic requirements met, `2` incompatible platform, `3` missing dependencies. It cannot prove that network rules load or all sensors work.
-
-| Requirement | What to verify on the target |
-| --- | --- |
-| System | Linux with systemd as PID 1, running manager version 235+, readable procfs and journal, and permission to manage nftables on the host |
-| Distribution | Ubuntu 22.04+, Debian 12+, and selected modern RPM distributions are recognized. Recognition is not a live acceptance result. Alibaba Cloud Linux 3 ships Python 3.6; install `python3.11` next to it. |
-| Architecture | Build targets `amd64` and `arm64`. CPU count, kernel features and permissions can affect process telemetry. Debian 12 refuses kernel tracepoints by default (`kernel.perf_event_paranoid=3`), so the agent follows the kernel process connector instead: scripts appear as their interpreter, and processes that end at once are only counted. Test unverified combinations in isolation. |
-| Tools | Bash, Python 3.10+, systemd tools, nftables, account management and standard system utilities. Optional audit coverage needs auditctl, kernel auditing and journal audit reception. |
-| Outside scope | CentOS/RHEL 6 or 7, Alpine/OpenRC and ordinary containers without host privileges and systemd. A different package manager will not fix an incompatible init system. |
-
-Keep a second way to log in. Check free space and inodes on the filesystems containing `/var/tmp`, `/var/lib`, `/usr/local` and `/var/backups`. If the data volume has less than 2 GB free, assess capacity and retention first. Allow for archives, installed files, state, rollback copies and application growth.
-
-## Install a local build
-
-Follow the [source build instructions](../../docs/BUILD.md#package). Transfer `dist/donghuang-host-linux-amd64.tar.gz` into an empty private directory on an isolated target. Compare the archive digest with the original build record **before extracting it**. Substitute `arm64` for ARM64. The following is for a new installation, with dependencies already installed.
+Run one of these in the source directory or in an unpacked package. It needs no root and no network and changes nothing:
 
 ```bash
-sha256sum donghuang-host-linux-amd64.tar.gz
+bash deploy/linux/bootstrap.sh --doctor   # source directory
+bash bootstrap.sh --doctor                # unpacked package
+```
+
+Exit code 0 means you can install, 2 means the system is not supported, 3 means something is missing, and it says what.
+
+| Item | Needed |
+| --- | --- |
+| System | systemd 235 or later. CentOS/RHEL 6 and 7 and Alpine do not work, and another package manager does not help, because their systemd is too old or absent |
+| Tested distributions | Ubuntu 22.04, Ubuntu 24.04, Debian 12, Alibaba Cloud Linux 3. Debian 13 and recent Rocky, Alma, RHEL and Anolis are recognised but have not each been tested |
+| CPU | amd64, arm64 |
+| Software | Python 3.10 or later, nftables, curl. The Python in Alibaba Cloud Linux 3 is too old. Run `sudo dnf install python3.11` first; the system's own Python stays as it is |
+| Disk | For a first installation, 192 MiB in `/var/tmp`, 96 MiB in `/usr/local` and 64 MiB in `/var/lib`. With less than 2 GB free, clean up first |
+| Containers | Install it on the host, not in an ordinary container |
+
+Debian 12 does not let ordinary programs use kernel tracepoints by default, so Donghuang records processes in another way there. Scripts appear as their interpreter, and processes that end at once are only counted.
+
+The installer adds system services, a few root helpers and its own nftables table. “Only alerts” means that it blocks nobody. It does not mean that the system stays unchanged.
+
+## No internet access
+
+On a computer with internet access, download the archive for your architecture from the [release page](https://github.com/1994qrq/donghuang-releases/releases/latest) and [check its signature](#check-the-signature-offline). Copy it to the server and install:
+
+```bash
 tar -xzf donghuang-host-linux-amd64.tar.gz
 cd donghuang-host-linux-amd64
 sha256sum -c SHA256SUMS
 bash bootstrap.sh --doctor
 sudo bash install.sh
-sudo donghuang status
 ```
 
-`install.sh` installs system services, privileged helpers and network integration. Observation mode describes how findings are handled; it does not mean that installation leaves the host untouched. Use the updater for an existing installation.
+Add `--port 28083` to the last line for another port. Packages you built yourself are installed the same way. Do not use this on a server that already has Donghuang. See [Upgrade](#upgrade).
 
-## Verify a signed release offline
+Without internet access, advisories have to be imported by hand in the scan settings on the vulnerability page.
 
-Only use this procedure for a signed stable release. From a separately trusted source checkout, place the matching `CHANNEL`, `CHANNEL.sig` and `donghuang-host-linux-amd64.tar.gz` in `downloads/`. Replace the example version with the one independently expected. Use `--arch arm64` with its archive, or omit the flag to verify both.
+## Check the signature offline
+
+In the source directory, put `CHANNEL`, `CHANNEL.sig` and the archive of the same version into `downloads/`, then run:
 
 ```bash
-python3 -I -B scripts/verify_release.py downloads --version v0.2.4 --arch amd64
+python3 -I -B scripts/verify_release.py downloads --version v0.2.5 --arch amd64
 ```
 
-The verifier requires Python 3.10+ and trusted system OpenSSL. No root, network access, on-disk extraction or execution of the package is needed. It uses the public key embedded in this checkout's `deploy/linux/bootstrap.sh`. Verify its SHA-256 fingerprint (DER SPKI) through a separate trusted source:
+Exit code 0 means that the signature, version, size, SHA-256 and every file in the archive match. Do not install after an error.
+
+The public key is in `deploy/linux/bootstrap.sh` in the source. Its SHA-256 is:
 
 ```text
 9d6b42d855aa64bcc61d49c34dbe206ecc425472ceb868b6ac7074c9cd373a95
 ```
 
-Exit `0` means the signature, expected version, archive size and digest, ELF architecture and per-file inventory agree. Stop on any error. Offline verification cannot establish freshness, revocation status or compatibility. Never take the verification tool or trust key from the package under review.
+Do not check an archive with a script taken from that same archive.
 
-**Online installation.** This requires a separately verified entry point bound to the intended download repository. `sudo bash bootstrap.sh --check` checks the signed channel using a temporary directory and lock. It does not validate every package member or replace `--doctor`. Confirm the version and architecture before using `sudo bash bootstrap.sh` for installation or upgrade. The stable channel rejects prereleases and versions below `v0.2.0`. An unbound bootstrap supports diagnostics but stops before downloading. Changing an environment variable will not enable it. Use the [local path](#install-a-local-build) for self-built packages.
+## Commands
 
-## First sign-in
+`sudo donghuang` alone opens a menu. You can also use the commands directly:
 
-Default endpoint: `127.0.0.1:18083`. Run the following on **your workstation**, replacing the example account and host. Verify the host identity and keep the tunnel open.
+| Command | Purpose |
+| --- | --- |
+| `sudo donghuang status` | Version, port, and whether it is running |
+| `sudo donghuang doctor` | Checks logs, audit, permissions and disk. Exit code 0: nothing found; 1: something to look at; 2: not running properly |
+| `sudo donghuang key` | Show the console token |
+| `sudo donghuang reset-key` | Replace the token with a new one |
+| `sudo donghuang set-key` | Choose your own token, at least 32 characters |
+| `sudo donghuang port 28083` | Change the port. Then change your SSH tunnel command and any reverse proxy |
+| `sudo donghuang enable-audit` | Turn on the system's audit records. It explains the effect and asks first |
+| `sudo donghuang update` | Upgrade to the latest release |
+| `sudo donghuang logs` | Donghuang's own running log |
+
+On a server without a database or a website, `doctor` may return 1 and still be fine. Read the reason it gives.
+
+## Audit records and disk space
+
+A website that runs a command, writes a script or connects outwards can only be seen through the kernel's audit records.
+
+**Whether they arrive.** Debian 12 and Ubuntu 22.04 have them by default. On Ubuntu 24.04 and Alibaba Cloud Linux 3, run `sudo donghuang enable-audit` once. It restarts journald. To go back, run `sudo systemctl disable --now systemd-journald-audit.socket` and restart `systemd-journald`.
+
+**Programs that were already running.** The kernel only records programs started after auditing was turned on. PHP and nginx processes from before need one reload, for example `systemctl reload php-fpm`. `doctor` names them. Donghuang does not restart them for you.
+
+**Disk space.** Audit records are kept in the system journal. On many systems rsyslog copies each of them into `/var/log/messages` and `/var/log/kern` as well, which can add hundreds of megabytes a day. From v0.2.5 on, installing or upgrading adds `/etc/rsyslog.d/10-donghuang.conf`, so that rsyslog no longer copies Donghuang's records. The ones in the journal stay.
+
+The installer does not add this file, and only tells you so, if:
+
+- rsyslog forwards logs to another machine;
+- rsyslog already has a rule for audit records;
+- the server has audit rules of its own;
+- `/etc/rsyslog.conf` was changed and no longer reads `/etc/rsyslog.d`.
+
+If you do not want the file, delete it and run `sudo systemctl restart rsyslog`. Servers with auditd keep another copy in `/var/log/audit/audit.log`, managed by auditd itself. Donghuang does not change `journald.conf`.
+
+Command arguments are written to the log, so keep secrets out of them. [More](../../SECURITY.md#secrets-on-the-command-line-end-up-in-the-logs)
+
+## View and revoke AI grants
+
+Host-wide grants, and grants with root commands, are managed in a root terminal on the server:
 
 ```bash
-ssh -N -L 127.0.0.1:18083:127.0.0.1:18083 admin@server.example
+sudo donghuang authorize --show      # what is granted now
+sudo donghuang authorize --revoke    # revoke all of it
+sudo donghuang authorize --help      # other options
 ```
 
-Open `http://127.0.0.1:18083` locally. View the token only with `sudo donghuang key` in an interactive terminal on the server. Do not remember a session on an untrusted machine. Adjust the forwarding destination if the server port changes. For the temporary demo, use its own token file and port, not the installed service's credentials.
+To grant something, first create a preview in the console, then run `sudo donghuang authorize --install-preview PREVIEW_ID`. The first run only prints the scope and has no effect. Read it, then run it again with the options it names. Do this yourself. Do not leave it to an AI or a script.
 
-1. Compare `sudo donghuang status` with the console version, sensor state, timestamps and process writes. A healthy service need not have every feed or site connected.
-2. Check site log mapping, listeners and directory auditing under **Settings**. Do not assign a shared log to just one listener. Prefer server-generated `server_port` values. Manually review ambiguous or silent endpoints.
-3. Check **Protection → IP allowlist** and your second login route before enabling blocking. Model access, autonomous permissions and emergency stops are separate choices. Read [the security policy](../../SECURITY.md).
+Revoking does not undo what has been done, and it does not turn off emergency stop or automatic blocking.
 
-After installation, `sudo donghuang doctor` is a separate read-only check. Exit `0` means no item flagged by this check, `1` needs review, `2` core not ready or diagnostic incomplete. A host with no web or database service can return `1`. `sudo donghuang doctor --json` contains a fixed set of status fields and counters. Review it before sharing, even without raw logs.
+## Upgrade
 
-## Review and revoke grants
+Press upgrade under “Version and updates” in the console, or run `sudo donghuang update` on the server.
 
-Since v0.2.1, only v3 host-wide declarations are accepted. Review a fresh preview, authorise it at a root terminal and enable it separately. Host-wide autonomy cannot restart services or stop or restore containers. Review emergency stops and scoped grants separately. Package scripts may still restart services.
+A backup is made in `/var/backups/donghuang/releases` first. Configuration, token, alerts and past actions are kept. If an AI chat, inspection, scan or repair is running, the upgrade waits for it, and you may close the page. You can cancel until the backup starts. A job that has not started after 24 hours is dropped.
 
-Run `sudo donghuang authorize --help` on the server. `sudo donghuang authorize --show` is read-only. `available=false` means there is no installed grant. Do not share the listed commands, targets, host identity or paths in a public report.
+The service restarts for a few seconds. No new IPs are blocked in that time. Existing blocks stay in force.
 
-For a host-wide grant or fixed root commands, create a preview in the console. In a trusted interactive root terminal run `donghuang authorize --install-preview PREVIEW_ID`, substituting the current ID. Without confirmation flags it displays the scope and refuses to write. Check the revision, commands, recovery limits and failure record before following the terminal's confirmation instructions. Do not delegate confirmation to a model, pipe or unattended script. An expired or consumed preview, changed target or changed ledger requires a fresh preview.
-
-Refresh the console, select the scope and enable it separately. To stop new autonomous work, pause it first and then use `sudo donghuang authorize --revoke` as appropriate. Revocation does not undo actions or disable deterministic blocks or emergency stops. Review final receipts for accepted work.
-
-## Audit and log costs
-
-On x86_64 and arm64 the helper tries scoped IPv4 and IPv6 `saddr_fam` rules. Both must read back correctly before retiring broad coverage. Rejection triggers `broad_fallback` (including Unix sockets) without repeated trials this boot. Locked kernels are only checked. Incomplete coverage is an error. Check the mode and lost counts in **Settings → Actual sensor coverage**. Executable-specific coverage is limited: children running different executables do not necessarily inherit a root service's connection coverage.
-
-A new installation respects the existing audit reception state. The host service does not start a disabled, masked or missing audit socket. Where a previous installation explicitly relied on an active static socket, the upgrade preserves that dependency. Other reception enabled by the OS stays under OS control. Core readiness is not proof of audit reception, and neither are rules read back from the kernel: `doctor` reports `audit_active` (rules loaded) and `audit_received` (records arriving) separately. Debian 12 and Ubuntu 22.04 receive audit records by default; Ubuntu 24.04 and Alibaba Cloud Linux 3 do not.
-
-Linux decides at process start whether a program can be recorded, and only once auditing has been switched on. A web server that was already running stays invisible until it is reloaded or restarted, however complete the rules are. `enable-audit`, `doctor` and the sensor page name such programs. Reload them at a time that suits you, for example `systemctl reload php-fpm`, or from the app store of a BT panel, or reboot. Donghuang does not restart them.
-
-Installation can load audit rules when audit tools are available. Command arguments may be recorded by the journal, audit logs or forwarding systems. Keep secrets out of command lines. To open the input later, run `sudo donghuang enable-audit`; from an extracted package, `sudo bash install.sh --enable-journal-audit` does the same during installation. Either may restart journald. Review host policy first. To undo it, run `sudo systemctl disable --now systemd-journald-audit.socket` and restart `systemd-journald`. The installer does not modify `journald.conf`. `journalctl --disk-usage` measures retained space. Limiting retention does not cap daily writes. Kernel, audit and rsyslog copies may coexist.
-
-## Upgrade, recover and uninstall
-
-Check the running version, port, jobs, backup and free space. Configuration lives in `/etc/donghuang`, private state in `/var/lib/donghuang-host`, and tools in `/usr/local/bin` and `/usr/local/share/donghuang-host`. For local builds, substitute an absolute archive path and a digest obtained independently from the trusted build:
+On a server without internet access, copy the archive there and use the SHA-256 you checked yourself:
 
 ```bash
-sudo /usr/local/bin/donghuang-update --archive /absolute/path/to/package.tar.gz --sha256 VERIFIED_SHA256
+sudo /usr/local/bin/donghuang-update --archive /absolute/path/package.tar.gz --sha256 CHECKED_SHA256
 ```
 
-Review the update receipt and readiness. After a successful upgrade, use `sudo /usr/local/bin/donghuang-update --rollback` only if a compatible previous snapshot exists in `/var/backups/donghuang/releases`. Do not remove side logs to force rollback. Verify the version, configuration, sign-in, collection, receipts and repair helper afterwards. Upgrades and key rotation may restart the service.
+If program files are damaged, run the [install script you have checked](../../README.md#install) with `--repair` to reinstall the same version. The token stays the same.
 
-Read `/var/lib/donghuang-updater/last-upgrade.json` locally alongside `sudo donghuang doctor`:
+## Roll back
+
+```bash
+sudo /usr/local/bin/donghuang-update --rollback
+```
+
+This returns to the version before the last upgrade. Do not copy an old archive over the installation: an older version may not be able to read newer data, and this command converts it.
+
+Only Donghuang itself goes back. Actions it has taken and packages you upgraded stay as they are. After going back to v0.2.4, `/etc/rsyslog.d/10-donghuang.conf` stays in place and does no harm.
+
+The result is written to `/var/lib/donghuang-updater/last-upgrade.json`:
 
 | State | Meaning |
 | --- | --- |
-| `installed` with `rollback_error` | Rollback refused before replacing the program. |
-| `rolling_back` | Replacement has not been confirmed complete. |
-| `rollback_failed` | Recovery is unconfirmed; older files may already have been restored. |
-| `rolled_back` | Manual rollback and its readiness check succeeded. |
+| `rolled_back` | It worked |
+| `installed` with a `rollback_error` | Nothing was rolled back and the program was not touched. The reason is given |
+| `rolling_back` | Under way, no result yet |
+| `rollback_failed` | Success could not be confirmed. Run `sudo donghuang doctor` to see which version is running. Do not keep retrying |
 
-On uncertainty, inspect the running service before retrying. Individual network initialization commands have up to 20 seconds within a 60-second startup budget. Routine commands have 5 seconds. Timeouts and permission failures do not prove the kernel lacks a feature. The process may remain up while network checks fail.
+## Remove
 
-Inspect quarantined files, stopped services and pending work before uninstalling. Use `sudo bash uninstall.sh` in a verified package directory matching the running version. By default it preserves configuration and evidence. It cannot restore application files, package versions or remote services. See the [packaged operator guide](CUSTOMER.md).
+In the directory of the package that matches the running version:
 
-## Snapshot capacity and rollback
+```bash
+sudo bash uninstall.sh           # keeps configuration and records
+sudo bash uninstall.sh --purge   # deletes them too
+```
 
-In **Inventory → Vulnerability snapshot size** or `sudo donghuang doctor --json`, compare `logical_bytes` (expanded evidence), `stored_bytes` (file length), write budget and read limit. Snapshots with at least 4,096 findings use streaming gzip, atomically replacing `snapshot.json`. The API still exports plain v1 JSON. An unchanged automatic check can be newer than the saved evidence.
+Before that, check the quarantine for files you want back, and for services that were stopped. Removing Donghuang does not restore them.
 
-Normal write budgets are 48 or 128 MiB depending on Go memory, with a separate staging space check and a limit of 50,000 records per category. Review at 90%. Exceeding a limit, failed validation or a write failure must preserve previous evidence. A retained snapshot larger than 128 MiB expanded cannot be given directly to an older reader. Budget for backups, atomic replacement and conversion using expanded size.
+## Where things are
 
-`original_bytes` and `original_sha256` in a migration receipt describe the original file. `evidence_sha256` covers expanded JSON across storage formats. The two hashes match for an uncompressed source.
+| What | Where |
+| --- | --- |
+| Programs | `/usr/local/bin`, `/usr/local/share/donghuang-host` |
+| Configuration | `/etc/donghuang` |
+| Data | `/var/lib/donghuang-host` |
+| Backups | `/var/backups/donghuang/releases` |
 
-An administrator may explicitly set `Environment=DONGHUANG_VULN_SNAPSHOT_MIB=192` in a `donghuang-host.service` drop-in after checking recovery options. It requires at least 768 MiB Go memory budget, 192 MiB staging, another 128 MiB headroom and the storage safety reserve. A lower tier applies when resources are insufficient. Reload and restart in a maintenance window. Reverting the setting will not shrink saved history.
+## Too many scan results to save
 
-The `snapshot-codec-gzip` marker declares read support. Before switching to a build without it, the updater checks expanded size, integrity, record count and scratch space. After stopping the service it validates published evidence and converts to equivalent plain JSON when needed. On refusal retain the binary, backup and receipt. A direct binary replacement or old install script skips this conversion.
+One scan may save up to 48 or 128 MiB, chosen by memory, and 50,000 entries of each kind. You are told at 90%. Beyond the limit the new result is not saved and the old one stays. The size is shown under Inventory → Vulnerability snapshot size.
+
+With enough memory, add a systemd drop-in for `donghuang-host.service` with `Environment=DONGHUANG_VULN_SNAPSHOT_MIB=192` and restart Donghuang. The program must be allowed at least 768 MiB of memory. Otherwise it uses the next smaller limit.

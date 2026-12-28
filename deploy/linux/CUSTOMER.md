@@ -1,16 +1,14 @@
-[English](#english) · [简体中文](#简体中文)
+[简体中文](#简体中文) · [English](#english)
 
-# Donghuang · 东皇钟
+# 东皇钟 · Donghuang
 
-## English
+## 简体中文
 
-Since v0.2.1, only v3 host-wide declarations are accepted. Review a fresh preview, authorise it at a root terminal and enable it separately. Host-wide autonomy cannot restart services or stop or restore containers. Review emergency stops and scoped grants separately. Package scripts may still restart services.
+这是安装包里自带的说明，只写最常用的。完整的在 [GitHub](https://github.com/1994qrq/donghuang-host/blob/main/deploy/linux/README.zh-CN.md) 和[官网手册](https://safe.anyroute.top/guide/)。
 
-**Linux host security · Operator guide**
+### 安装
 
-### Fresh installation
-
-Use a trusted SSH terminal. Verify the source, architecture, release and archive digest independently **before** extracting the package. Run the following inside the verified directory on a new target. For upgrades use the installed updater. No compiler is required on the target.
+安装前先另开一个 SSH 窗口留着。在解压后的目录里运行：
 
 ```bash
 sha256sum -c SHA256SUMS
@@ -18,59 +16,71 @@ bash bootstrap.sh --doctor
 sudo bash install.sh
 ```
 
-Package checksums cover integrity only. The offline, non-root `--doctor` reports distribution, architecture, running systemd, package manager and missing dependencies. Exit `0`: basic requirements met; `2`: incompatible; `3`: missing dependencies. A first install can use `--port 28083`. For a signed stable version, use a separately trusted, bound installer. `sudo bash bootstrap.sh --check` verifies the release channel, not the local prerequisites. Unbound builds cannot query the online channel. An older entry point cannot learn of key revocation offline.
+第二行只做检查：0 表示可以装，2 表示系统不支持，3 表示缺依赖。想换端口，最后一行加 `--port 28083`。已经装过的服务器不要这样装，看下面的“升级”。
 
-Target x86_64 or ARM64 with systemd 235+ as PID 1, nftables and Python 3.10+. The installer recognizes Ubuntu 22.04/24.04, Debian 12/13, Alibaba Cloud Linux 3 and selected Rocky, Alma, RHEL and Anolis systems with suitable dependencies. Recognition does not establish full advisory coverage or native testing. 32-bit systems, Alpine/OpenRC and ordinary containers are outside scope. **CentOS 7 is unsupported:** its systemd 219 lacks `StateDirectory=`. Changing the package manager will not fix this. On a modern RPM host `dnf` or `yum` is needed only for missing dependencies; availability of `yum` does not imply automated package repair support. The installer does not add repositories or replace system Python.
+需要 systemd 235 以上、Python 3.10 以上、nftables，支持 x86_64 和 arm64。CentOS 7 的 systemd 太旧，装不了，换包管理器也没用。
 
-### First sign-in and protection
+### 打开控制台
 
-Interactive installation can display a complete administrator token. Keep terminal output private. On your workstation open the printed SSH tunnel, substituting your own account and host. For the default port:
+控制台只在服务器本机监听。在**自己的电脑**上运行下面的命令，换成你平时登录服务器用的账号和地址，窗口保持打开：
 
 ```bash
 ssh -N -L 127.0.0.1:18083:127.0.0.1:18083 admin@server.example
 ```
 
-Keep the tunnel open. Visit `http://127.0.0.1:18083` on the workstation. Do not expose a new public port or put the token in a URL. Use **管理令牌** (admin token) → **进入控制台** (enter console). Switch between English and Simplified Chinese at sign-in or in the top bar. Server messages, AI replies and evidence may use another language. Check **首页** (home), **设置** (settings and sensors), **资产漏洞 → 资产** (inventory) and **待处理** (inbox). Allow inventory and advisory checks to finish. Incomplete coverage does not establish safety. Online checks can send package names and versions to OSV.
+用电脑上的浏览器打开 `http://127.0.0.1:18083`，填入管理令牌。令牌在安装结束时显示过，也可以在服务器上运行 `sudo donghuang key` 再看。它等于管理员密码，不要写进网址，也不要发给别人。
 
-The default is observation; basic detection needs no model. Review provider, data and costs before enabling **AI 助手 → 模型** (models). Deterministic blocking, autonomous response and emergency stops are independent. Pausing autonomy does not disable emergency stops. Host-wide or root-command grants require an interactive root terminal. The agent is non-root but can read sensitive state and manage network rules. Website script writes, commands started by web services and similar checks need the system journal to receive audit records. Ubuntu 24.04 ships with that input closed. `donghuang doctor` and the console say whether records arrive; `sudo donghuang enable-audit` opens the input after explaining the impact, and restarts journald. Audit records may include full arguments, so keep credentials off command lines. Journald rates cover all host sources.
+右上角可以切换中文和英文。
 
-Use **防护 → IP 白名单** (management allowlist) and keep a second login route. Check the IP actually observed by the server. Use an address or canonical CIDR. Review blocks that will be removed before confirming. Allowed sources are exempt from this product's source blocks, inbound source restrictions and rate limits. They do not get console access or exemption from other firewalls or application authentication.
+### 装好之后先做的事
 
-If a target is unknown, check that the access log belongs to one listener before using **手动日志映射** (manual mapping). For a shared log, include the actual server-side `server_port` in JSON. This improves future evidence and cannot reconstruct past requests. Network events do not establish HTTP content; a block does not fix a vulnerable service.
+1. 到「防护 → IP 白名单」，把自己的 IP 加进去。
+2. 到「设置」最下面，看每个网站的访问日志有没有读到。
+3. 新装时只提醒，不封人。想自动封攻击 IP，在「设置」里打开。
 
-### Administration and recovery
+网站启动命令、写脚本要靠系统的审计记录才看得到。运行 `sudo donghuang doctor` 看有没有收到，没有就运行 `sudo donghuang enable-audit`。Ubuntu 24.04 和 Alibaba Cloud Linux 3 默认没开。审计记录会写下命令的完整参数，不要把密码写在命令行里。
 
-Run `sudo donghuang` for the local menu. Commands that display a token are for a trusted interactive terminal only. Never post the output in an issue or chat.
+查漏洞会把软件包的名称和版本号发给 OSV。AI 功能不填模型、不同意发送，就不会用。
 
-| Command | Purpose |
+### 常用命令
+
+| 命令 | 用途 |
 | --- | --- |
-| `sudo donghuang status` | Running version, address and forwarding command |
-| `sudo donghuang doctor` | Local readiness, monitoring scope, permissions and disk counters |
-| `sudo donghuang doctor --json` | Fixed fields; review before sharing. Exit `0` clear for this check, `1` review needed, `2` unavailable or incomplete |
-| `sudo donghuang authorize --show` | Review root grants locally. See `authorize --help` for management options. |
-| `sudo donghuang key` | View the complete administrator token |
-| `sudo donghuang reset-key` / `set-key` | Generate a new token or enter one privately (32+ characters); displays the active token |
-| `sudo donghuang port 28083` | Check, change and verify the port; restore configuration on failure |
-| `sudo donghuang enable-audit` | Let the system journal receive audit records, then confirm that Donghuang gets them. Asks first. The kernel never records programs that were already running when auditing was first switched on; the command names them so you can reload them |
-| `sudo donghuang update` | Use the configured signed channel, if available |
+| `sudo donghuang` | 打开菜单 |
+| `sudo donghuang status` | 版本、端口、SSH 转发命令 |
+| `sudo donghuang doctor` | 检查日志、审计、权限和磁盘 |
+| `sudo donghuang key` | 显示令牌 |
+| `sudo donghuang reset-key`、`set-key` | 换一个新令牌，或者自己设一个（至少 32 个字符） |
+| `sudo donghuang port 28083` | 换端口 |
+| `sudo donghuang enable-audit` | 打开系统的审计记录，会先询问 |
+| `sudo donghuang update` | 升级到最新正式版 |
+| `sudo donghuang authorize --show`、`--revoke` | 查看、撤销给 AI 的授权 |
 
-Unattended installation does not log the token. Change any `DONGHUANG_HOST_TOKEN` override where it was set. Port and key changes briefly restart the service and may be refused during active observation or response. Update any reverse proxy upstream and host settings yourself.
+### 升级、回滚、卸载
 
-Programs: `/usr/local/bin`. Helpers: `/usr/local/share/donghuang-host`. Configuration: `/etc/donghuang`. Private state: `/var/lib/donghuang-host`. Backups: `/var/backups/donghuang/releases`. The online installer's initial minimum checks are 192 MiB under `/var/tmp`, 96 MiB under `/usr/local` and 64 MiB under `/var/lib`. Upgrades need additional backup space based on existing data. The program selects memory limits based on the host and needs no container daemon.
+在控制台的「版本与更新」里升级，或者运行 `sudo donghuang update`。升级前会自动备份，配置、令牌和记录都会保留。
 
-In **版本与更新** (version and updates), verify the source and digest. Accepted console jobs wait for active investigations, observations, scans and repairs. You may close the browser. Cancel before backup or authorized observation handover. A job that has not started in 24 hours expires; it is not forced. Local packages can be installed by the trusted administrator with `sudo /usr/local/bin/donghuang-update --archive /absolute/path/to/package.tar.gz --sha256 VERIFIED_SHA256`. Substitute a verified path and digest. Do not overwrite running files.
+不能上网的服务器：
 
-For an official signed build, a trusted installer with `--repair` can restore damaged same-version files. To restore a compatible previous version, use `sudo /usr/local/bin/donghuang-update --rollback`. Verify readiness and review `/var/lib/donghuang-updater/last-upgrade.json` locally. `installed` with `rollback_error` means refusal before replacement. `rolling_back` is unfinished; `rollback_failed` is unconfirmed. Only `rolled_back` confirms manual recovery. Do not repeatedly retry or delete side logs. In a matching verified directory, `sudo bash uninstall.sh` preserves settings and evidence by default. Neither rollback nor uninstall reverses business actions.
+```bash
+sudo /usr/local/bin/donghuang-update --archive /绝对路径/包名.tar.gz --sha256 核对过的SHA256
+```
 
-Before downgrading, check expanded and stored sizes, record counts and last successful save. Large snapshots can be compressed in place; normal write budgets are 48 or 128 MiB, up to 50,000 entries per category. At 90%, export evidence and check recovery options. The optional 192 MiB write tier needs at least 768 MiB Go memory budget and sufficient scratch space. An older reader's limits can prevent downgrade. The updater checks limits before stopping, then verifies and converts when required. Never infer encoding from `.json` alone. Normal exports remain plain JSON.
+回到上一个版本：`sudo /usr/local/bin/donghuang-update --rollback`。不要用旧的压缩包直接覆盖。结果看 `sudo donghuang doctor`，或者 `/var/lib/donghuang-updater/last-upgrade.json`。显示 `rolling_back` 或 `rollback_failed` 时，先弄清楚现在是什么版本，不要反复重试。
 
-## 简体中文
+卸载：在和当前版本一致的安装包目录里运行 `sudo bash uninstall.sh`，会保留配置和记录。加 `--purge` 连这些一起删掉。
 
-自 v0.2.1 起只接受 v3 整机授权声明。请重新预览、在 root 交互终端核对并安装后单独开启。整机自主不能重启服务或处置容器；紧急停服和业务范围授权独立。包维护脚本仍可能重启服务。
+### 文件位置
 
-**Linux 主机安全 · 随包操作指南**
+程序在 `/usr/local/bin` 和 `/usr/local/share/donghuang-host`，配置在 `/etc/donghuang`，数据在 `/var/lib/donghuang-host`，备份在 `/var/backups/donghuang/releases`。
 
-在可信 Linux 服务器的 SSH 终端安装。先从独立可信渠道核对版本、架构和包摘要。下面三步在**已验证、已解压的首次安装包**目录执行；升级已有版本请走更新器。目标机无需编译工具。
+## English
+
+This is the short guide that comes with the package. The full one is on [GitHub](https://github.com/1994qrq/donghuang-host/blob/main/deploy/linux/README.md) and in the [online guide](https://safe.anyroute.top/en/guide/).
+
+### Install
+
+Open a second SSH session first and keep it open. In the unpacked directory, run:
 
 ```bash
 sha256sum -c SHA256SUMS
@@ -78,51 +88,60 @@ bash bootstrap.sh --doctor
 sudo bash install.sh
 ```
 
-包内校验和只检查完整性。官方稳定通道需使用独立核对过的安装入口，通过 `sudo bash bootstrap.sh --check` 查询并验签。未绑定下载仓的构建不会查询在线频道。首次安装可加 `--port 28083`。离线保存的旧入口不会自行获得吊销信息。
+The second line only checks: 0 means you can install, 2 means the system is not supported, 3 means something is missing. Add `--port 28083` to the last line for another port. Do not do this on a server that already has Donghuang. See “Upgrade” below.
 
-**先看本机能否安装：** 在已核验的包目录执行 `bash bootstrap.sh --doctor`。诊断本身不联网、不安装、不需要 `sudo`；会显示发行版、CPU、正在运行的 systemd 版本、包管理器以及当前能否满足基础依赖。退出码 0 表示基础条件齐全，2 表示平台不兼容，3 表示仍有依赖要补。`--check` 是检查签名发行版本，不代表本机已通过安装预检。
+You need systemd 235 or later, Python 3.10 or later and nftables, on x86_64 or arm64. CentOS 7 does not work because its systemd is too old, and another package manager does not change that.
 
-**CentOS Linux 7 不受支持。** 它通常运行 systemd 219，而主服务使用的 `StateDirectory=` 需要 systemd 235 或更新版本。安装 `dnf`、把 `yum` 链接成 `dnf` 或退出 Conda 都不能解决。建议新建 Rocky Linux 9 或 Ubuntu 24.04 主机，在迁移业务时再安装防护；装在另一台机器不能代替对原主机的保护。在受支持的现代 RPM 系统上，只有缺依赖时才需要 `dnf` 或 `yum`；安装器不会添加软件源或替换系统 Python。使用 `yum` 补依赖不代表可以用它执行自动软件包修复。
+### Open the console
 
-**第一次登录。** 安装成功会显示版本、回环地址、SSH 转发命令及完整管理密钥。把转发命令复制到**自己的电脑**运行，用平时 SSH 登录的账号和服务器地址，保持窗口打开；然后在自己电脑的浏览器打开输出的 `http://127.0.0.1:端口`。SSH 加密这段连接，不必开放新的公网端口。已在服务器设置 HTTPS 反代的用户也可以继续使用自己的域名。不要把管理密钥放在 URL 里。
+The console listens only on the server itself. On **your own computer**, run this with your account and server, and leave the window open:
 
-登录后先看首页的采集状态，再到「资产」确认监听服务。默认只观察，不配置模型也能使用基础检测。资产和漏洞结果会在后台逐步出现，覆盖不全不代表安全。需要 AI 时再进入「AI 模型」核对接口、外发和费用。规则封禁、自主处置、紧急停服分别配置。网站脚本写入、网站服务启动命令等检测，需要系统日志接收审计记录；Ubuntu 24.04 默认没有打开。`donghuang doctor` 和控制台会写明有没有收到记录；`sudo donghuang enable-audit` 会先说明影响，再打开接收并重启 journald。执行审计可能记录完整命令参数，请勿把秘密放进命令行。
+```bash
+ssh -N -L 127.0.0.1:18083:127.0.0.1:18083 admin@server.example
+```
 
-即使未配置模型，在线漏洞检查也可能向 OSV 提交组件名称和版本。非 root 代理仍可读取敏感状态和管理网络规则。整机授权或包含 root 命令的授权须在 root 交互终端核实，暂停自主运行不会关闭紧急停服。资源栏的 journald 速率包含主机全部日志来源。
+Open `http://127.0.0.1:18083` in the browser on your computer and enter the admin token. It was shown at the end of the installation, and `sudo donghuang key` on the server shows it again. It is the administrator's key. Do not put it in a URL or give it to anyone.
 
-**管理 IP 白名单。** 在「防护 → IP 白名单」查看、添加或移除运维来源。单个 IPv4 或 IPv6 可直接填写；整段地址请写规范 CIDR。预览会列出将撤销的已有来源封禁，确认后才保存。名单按服务器看到的来源 IP 匹配，不授予控制台登录权限。请预先准备第二条登录通道。
+You can switch between English and Chinese at the top right.
 
-名单内的来源不会被东皇钟封 IP，也不受东皇钟对入站端口的来源限制和限速。云安全组、其他防火墙和应用鉴权仍独立生效。在「告警与事件」可查看已识别的探测及当时的处置理由；日志未接入、来源映射不明确或积压会影响覆盖。网络连接记录不能替代 HTTP 内容检查，封禁来源也不能替代给服务修复漏洞。核对扫描结果时，请对齐测试时段、服务器实际看到的来源和目标服务，再到漏洞页核对组件版本、适用条件和复扫结果。
+### First steps
 
-如果显示「未能定位目标服务」，先核实这份日志是否只属于一个监听资产。专用日志可在设置的「手动日志映射」指定日志路径和已核实的监听资产 ID；多个端口共用一份访问日志时，不要硬指定其中一个，可让 Web 服务在 JSON 访问日志中记录服务端实际的 `server_port`。这会改善后续记录，不能倒推旧请求。
+1. Add your own IP under Protection → IP allowlist.
+2. At the bottom of Settings, check that the access log of each website is being read.
+3. A new installation only alerts and blocks nobody. Turn on automatic blocking in Settings if you want it.
 
-**日常管理。** 在服务器上运行 `sudo donghuang` 可见编号菜单，也可以直接执行：
+Commands and scripts started by a website can only be seen through the system's audit records. `sudo donghuang doctor` says whether they arrive. If not, run `sudo donghuang enable-audit`. Ubuntu 24.04 and Alibaba Cloud Linux 3 have them switched off by default. Audit records contain the full arguments of commands, so keep secrets off the command line.
 
-| 命令 | 用途 |
-|---|---|
-| `sudo donghuang doctor` | 安装后的只读诊断：核对核心就绪、监测范围、三个权限开关与磁盘读数 |
-| `sudo donghuang authorize --show` | 在本机查看 root 授权；勿把范围、命令和主机信息贴进工单。管理参数见 `sudo donghuang authorize --help` |
-| `sudo donghuang doctor --json` | 固定字段的可分享摘要，分享前先核对；不输出原始日志、令牌、账号和站点名。0 表示检查未发现待核对项，1 表示有待核对项，2 表示核心未就绪或诊断无法完成 |
-| `sudo donghuang status` | 运行状态、实际版本、地址和 SSH 命令 |
-| `sudo donghuang key` | 在交互终端显示完整管理密钥 |
-| `sudo donghuang reset-key` | 生成新密钥并显示；验证旧密钥失效 |
-| `sudo donghuang set-key` | 隐藏输入自选密钥（至少 32 个字符），再显示已生效的密钥 |
-| `sudo donghuang port 28083` | 先检查占用，再修改并验证端口；失败恢复原配置 |
-| `sudo donghuang enable-audit` | 让系统日志接收审计记录，并确认东皇钟真的收到；执行前会先询问。审计首次打开之前就在运行的程序，内核不会记录，命令会列出它们，请在方便时重新加载 |
-| `sudo donghuang update` | 仅在已绑定签名下载仓时查询并安装稳定版 |
+The vulnerability check sends package names and versions to OSV. The AI features stay unused until you enter a model and agree to send data.
 
-无人值守安装不会把密钥写进安装日志。忘记密钥时登录服务器，运行 `sudo donghuang key` 即可。已有 `DONGHUANG_HOST_TOKEN` 环境覆盖时，查看以运行中服务为准，更换要在原环境配置中完成。改端口或更换密钥会短暂重启主服务；已开启独立观察或正在执行处置时，管理命令会拒绝中断它。若使用反代，改端口还要同步反代的上游和 Host，菜单不会替你改网站配置。
+### Commands
 
-**空间与更新。** 程序与管理命令在 `/usr/local/bin`，助手与版本在 `/usr/local/share/donghuang-host`，配置在 `/etc/donghuang`，主机私有数据在 `/var/lib/donghuang-host`。安装时只下载本机架构并清理临时目录。首次预检至少要求 `/var/tmp` 192 MiB、`/usr/local` 96 MiB、`/var/lib` 64 MiB 可用；升级还要按已有数据大小为备份预留空间。升级保留配置、密钥和处置记录，备份在 `/var/backups/donghuang/releases`。内存限制随主机容量选择，不需要额外的容器守护进程。
+| Command | Purpose |
+| --- | --- |
+| `sudo donghuang` | Open the menu |
+| `sudo donghuang status` | Version, port and the SSH tunnel command |
+| `sudo donghuang doctor` | Check logs, audit, permissions and disk |
+| `sudo donghuang key` | Show the token |
+| `sudo donghuang reset-key`, `set-key` | Get a new token, or choose your own (at least 32 characters) |
+| `sudo donghuang port 28083` | Change the port |
+| `sudo donghuang enable-audit` | Turn on the system's audit records; asks first |
+| `sudo donghuang update` | Upgrade to the latest release |
+| `sudo donghuang authorize --show`, `--revoke` | Show or revoke what the AI may do |
 
-从 v0.1.66 的控制台起，打开「版本与更新」，确认后台升级后就可以关闭页面。已有 AI 会话、巡检、扫描和修复会先完成；面板显示等待原因，条件满足后自动备份、安装。排队时可取消，开始备份或结束已授权的观察后不可取消。未勾选提前结束时，会等待连续观察自然结束。预约只适用于确认的版本和安装包，24 小时仍未开始会过期，不会强制安装；结果和备份位置仍在同一面板中。
+### Upgrade, roll back, remove
 
-本地构建可用 `sudo /usr/local/bin/donghuang-update --archive /absolute/path/to/package.tar.gz --sha256 VERIFIED_SHA256`，请填写已核实的绝对路径和独立取得的摘要。签名发行的同版文件损坏可重跑已核验的在线安装器并加 `--repair`；不会重新生成管理员密钥。上一次升级的本机回滚入口为 `sudo /usr/local/bin/donghuang-update --rollback`，回滚后仍检查服务状态。它不等于撤销业务系统上的处置。常规卸载：在解压的已验证发行包中执行 `sudo bash uninstall.sh`，默认保留配置和证据。
+Upgrade under “Version and updates” in the console, or with `sudo donghuang update`. A backup is made first. Configuration, token and records are kept.
 
-回滚中断或就绪未通过时，先用 `sudo donghuang doctor` 核对启动版本、网络与采集状态，再在服务器本机阅读 `/var/lib/donghuang-updater/last-upgrade.json`。`rolling_back` 表示结果尚未确认，`rollback_failed` 表示未能确认恢复，均不要直接重复执行。`installed` 搭配 `rollback_error` 表示在替换程序前拒绝，先处理记录中的问题。不要上传原始回执或删除状态侧日志。
+On a server without internet access:
 
-**回退前先看漏洞历史大小。** 用 `donghuang doctor` 或资源栏核对展开大小、文件大小、每类记录数和最新成功保存时间。大批扫描会在原位置压缩，文件大小无法代表展开后的占用。接近 90% 时先导出证据，核对可恢复版本、内存和磁盘。常规写入上限按资源选择 48 或 128 MiB。每类记录最多 50,000 条。超出写入预算时新结果不能发布，旧快照仍须保留。
+```bash
+sudo /usr/local/bin/donghuang-update --archive /absolute/path/package.tar.gz --sha256 CHECKED_SHA256
+```
 
-新版本还支持管理员显式选择 192 MiB 写入预算，需至少 768 MiB Go 内存预算和充足的临时空间。超过旧版条数或展开大小限制会阻止降级。回滚务必通过已安装的 `donghuang-update`，它在停服前检查旧版限制，停服后按需展开、验证并保存旧版可读的副本。不要手工替换二进制、清除证据或单凭 `.json` 后缀判断编码。默认导出仍为普通 JSON。
+To return to the previous version, run `sudo /usr/local/bin/donghuang-update --rollback`. Do not copy an old archive over the installation. `sudo donghuang doctor` and `/var/lib/donghuang-updater/last-upgrade.json` show the result. If it says `rolling_back` or `rollback_failed`, find out which version is running before you try again.
 
-**适用环境。** x86_64 与 ARM64、systemd、nftables、Python ≥ 3.10。面向 Ubuntu 22.04/24.04、Debian 12/13、Alibaba Cloud Linux 3 及可获得相应依赖的 Rocky/Alma/RHEL/Anolis 等系统。能安装与某发行版所有漏洞数据均已覆盖是两件事；实测平台以发布页逐项列出的记录为准。32 位、Alpine/OpenRC 和普通容器不在支持范围。
+To remove it, run `sudo bash uninstall.sh` in the directory of the package that matches the running version. Configuration and records are kept. `--purge` deletes them too.
+
+### Where things are
+
+Programs are in `/usr/local/bin` and `/usr/local/share/donghuang-host`, configuration in `/etc/donghuang`, data in `/var/lib/donghuang-host` and backups in `/var/backups/donghuang/releases`.

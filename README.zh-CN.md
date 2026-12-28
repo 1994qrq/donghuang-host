@@ -1,88 +1,91 @@
-[English](README.md)　 **简体中文**　 ·　 [官网](https://safe.anyroute.top/)　 [安装](#一键安装--linux)　 [使用手册](https://safe.anyroute.top/guide/)　 [更新日志](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.4)
+[English](README.md)　 **简体中文**　 ·　 [官网](https://safe.anyroute.top/)　 [使用手册](https://safe.anyroute.top/guide/)　 [更新日志](docs/RELEASES.zh-CN.md)　 [下载](https://github.com/1994qrq/donghuang-releases/releases/latest)
 
 [![东皇钟 · 开源 Linux 主机安全管家](docs/brand/cover-zh.svg)](https://safe.anyroute.top/)
 
-**东皇钟**运行在你自己的 Linux 服务器上。它把登录、端口、进程和文件变化按时间连起来，让你能从一条告警追到证据，也能查到一次封禁是否还生效。
+东皇钟是装在 Linux 服务器上的安全软件，写给自己管服务器的人：个人站长、小公司、没有专职安全人员的团队。
 
-新装默认**只观察**。基础检测和规则封禁都不需要模型。管理页只监听本机，支持中文和英文。
+它会一直看着登录、端口、进程、网站目录和网站访问日志。有人在猜 SSH 密码、扫描网站漏洞，或者网站目录里多了一个来路不明的脚本，它会告诉你是哪个 IP、什么时间、动了什么。你可以手动封掉对方，也可以让它自动封。
 
-**[试试 SSH 封禁阈值 →](https://safe.anyroute.top/#player)**　[下载签名包](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.4)　[先看系统要求](deploy/linux/README.zh-CN.md#安装前)
+刚装好时它只提醒，不封任何人。不接 AI 也能正常使用。界面有中文和英文。
 
-## 一键安装 · Linux
+![控制台里的两条 SSH 告警](docs/brand/replay.png)
 
-在**服务器**的 Bash 终端运行。支持 amd64 和 arm64，需要 systemd 235+、Python 3.10+、nftables、curl、sha256sum 和管理员权限。请保留另一条可用的 SSH 连接。
+*控制台截图，数据来自[演示脚本](scripts/demo.py)：同一个地址连续九次登录失败，随后用公钥登录成功了一次。*
+
+## 它能做什么
+
+- **发现有人在攻击。** 猜 SSH 密码、扫描端口、扫描网站漏洞、猜网站后台密码。
+- **发现服务器被动过。** 网站启动了命令行、网站目录多了脚本、出现新的开机启动项、有程序新开了端口。
+- **封 IP。** 手动封，或者打开自动封禁。第一次封 10 分钟，七天内再犯，依次封 1 小时、6 小时、24 小时，到时间自动解封。白名单里的 IP 不会被封。
+- **查漏洞。** 拿装好的软件包和发行版的安全公告对照，告诉你该升级哪个包，升级后要不要重启。
+- **AI 助手，可选。** 填上你自己的模型接口，就可以直接问它“昨晚有没有异常登录”。它会先去查服务器上的日志和进程，再回答你。
+
+自动封禁只封对方的 IP，不会关掉你的端口。
+
+## 安装
+
+在**服务器**上用 Bash 运行。安装前先另开一个 SSH 窗口留着，万一出问题还能进得去。
 
 ```bash
 (set -eu; f=$(mktemp); trap 'rm -f -- "$f"' EXIT; curl -qfsS --proto '=https' https://safe.anyroute.top/install.sh -o "$f"; echo "516e70ef6de7a8780fb3f90302850f6be106f8a342147d73e95be05dc012b6d8  $f" | sha256sum -c -; if [ "$(id -u)" = 0 ]; then bash "$f"; else sudo bash "$f"; fi)
 ```
 
-命令固定安装脚本的 SHA-256。脚本校验发行签名和对应架构的安装包，再安装系统服务、特权助手和网络规则。它会获取最新签名稳定版。需要固定版本或离线核对时，请看[部署与验签](deploy/linux/README.zh-CN.md)。
+命令会先核对安装脚本的 SHA-256，脚本再核对安装包的签名，然后装上最新的正式版。
 
-**装好后怎么打开？**
+需要 systemd 235 以上、Python 3.10 以上、nftables 和 root 权限，支持 amd64 和 arm64。在 Ubuntu 22.04、Ubuntu 24.04、Debian 12 和 Alibaba Cloud Linux 3（含宝塔面板）上测试过。Rocky、Alma、RHEL、Anolis 的较新版本也能识别，但没有逐个测试。CentOS 7 装不了。服务器不能上网、想装指定版本，或者想自己验签，看[安装说明](deploy/linux/README.zh-CN.md)。
 
-1. 在服务器运行 `sudo donghuang status`，确认服务和端口。用 `sudo donghuang doctor` 检查采集范围。
-2. 在**自己的电脑**上另开终端。将下方的 `admin@server.example` 换成实际的 SSH 用户和服务器地址，确认主机身份后保持连接。
+## 打开控制台
+
+控制台只在服务器本机监听，外网访问不到，所以要用 SSH 转发到自己电脑上看。
+
+1. 在**自己的电脑**上运行，把 `admin@server.example` 换成你平时登录服务器用的账号和地址。窗口保持打开。
 
    ```bash
    ssh -N -L 127.0.0.1:18083:127.0.0.1:18083 admin@server.example
    ```
 
-3. 在电脑浏览器打开 `http://127.0.0.1:18083`。在服务器的可信交互终端运行 `sudo donghuang key`，把令牌填进本机控制台。不要把它发给维护者或填进官网。
+2. 用电脑上的浏览器打开 `http://127.0.0.1:18083`。
+3. 在服务器上运行 `sudo donghuang key`，把显示的令牌填进去。令牌等于管理员密码，不要发给别人。
 
-已有安装请在控制台版本菜单检查更新。**从 v0.2.1 之前升级**时，旧整机授权已失效。先核对[处置权限](SECURITY.zh-CN.md#动作与权限)和[恢复条件](deploy/linux/README.zh-CN.md#升级恢复与卸载)，确有需要再授权。公开安装器不接受 RC 版本。
+连不上时，在服务器上运行 `sudo donghuang status` 看服务和端口，或者运行 `sudo donghuang doctor` 做一次检查。更多情况看[常见问题](docs/OPERATIONS.zh-CN.md)。
 
-## 免安装体验
+**打开自动封禁之前**，先到「防护 → IP 白名单」把自己的 IP 加进去。
 
-一个账号连续九次认证失败，接着同一地址用公钥登录成功。值班时最值得先核对的，就是这次成功登录。谁持有密钥？当时有维护安排吗？
+## 用之前要知道
 
-[![离线回放的两条 SSH 告警，按相同示例地址关联](docs/brand/replay.png)](https://safe.anyroute.top/#player)
+- **它不是 WAF。** 它看的是日志。攻击请求到了网站、写进日志之后它才知道，所以挡不住第一次，只能挡住后面的。补丁和备份还是要做。
+- **网站没开访问日志，就看不到针对网站的攻击。** 装好后到「设置」最下面，看看每个网站的日志读到了没有。
+- **网站前面有 CDN 或另一台反向代理时**，服务器看到的可能是 CDN 的地址。这种情况不要打开针对网站攻击的自动封禁。
+- **查漏洞要联网。** 它可能把软件包的名称和版本号发给 [OSV](https://osv.dev/)。AI 功能要你先同意，才会把日志片段发给你填的模型服务商。发之前会去掉敏感信息，但可能有遗漏。
+- **AI 紧急停服默认关闭。** 打开后，如果有充分证据说明某个服务已经被攻破，AI 可以把它停掉。不想让服务被停，就别打开。
 
-*发布版控制台局部截图，数据来自[离线示例](scripts/demo.py)。11 条事件产生 2 条告警，归成 1 个事项。示例使用文档保留地址，没有向服务器发起真实登录。*
+每个开关管什么、会不会影响业务，写在[安全说明](SECURITY.zh-CN.md#每个开关管什么)里。
 
-<details>
-<summary>用本地控制台重放，或从源码首次安装</summary>
+## 不安装，先看看
 
-在 Linux 上用普通账号进入可信的 Git 检出目录。准备 Go 1.26.12 和 Python 3.10+。依赖下载并校验后，演示在本机运行，不安装系统服务。
+官网有一个[可以动手试的小演示](https://safe.anyroute.top/#player)。想在自己的 Linux 上跑一遍真的控制台，准备好 Go 1.26.12 和 Python 3.10 以上，下载源码后运行：
 
 ```bash
 go mod download
-go mod verify
 python3 -I -B scripts/demo.py
 ```
 
-打开 `http://127.0.0.1:18883`，在第二个可信终端读取程序提示的临时令牌文件。按 `Ctrl+C` 结束演示并清理临时状态。演示端口和令牌与正式安装不同。
+打开 `http://127.0.0.1:18883`，令牌在程序提示的临时文件里。按 `Ctrl+C` 结束，临时文件会清掉。演示不装系统服务，也不会连接别的机器。
 
-### 从源码首次安装
+## 文档
 
-准备编译环境，用普通账号运行 `bash scripts/install-from-source.sh --doctor`。要安装时再运行 `bash scripts/install-from-source.sh`。最后一步需要 sudo。源码安装生成本地版，详见[构建指南](docs/BUILD.zh-CN.md)。
+- [安装、升级、回滚、卸载](deploy/linux/README.zh-CN.md)
+- [控制台怎么看](docs/CONSOLE.zh-CN.md)
+- [常见问题](docs/OPERATIONS.zh-CN.md)
+- [权限、数据和漏洞报告](SECURITY.zh-CN.md)
+- [工作原理](docs/ARCHITECTURE.zh-CN.md)
+- [从源码构建](docs/BUILD.zh-CN.md)
+- [更新日志](docs/RELEASES.zh-CN.md)
 
-</details>
+## 其他
 
-## 打开控制台后
+作者七安。用着有问题，或者觉得哪里报得不对，欢迎[提 Issue](CONTRIBUTING.zh-CN.md)。贴日志之前请先把 IP、域名和令牌删掉。发现安全漏洞请[私下告诉我](SECURITY.zh-CN.md#报告安全漏洞)。
 
-| 想知道什么 | 从哪里看 | 先核对 |
-| --- | --- | --- |
-| 有没有必须马上处理的事 | 待处理 | 看最新时间和相关记录。高风险事项包含在待确认总数内 |
-| 哪个服务新开了端口 | 资产漏洞 → 资产 | 监听地址、进程和防火墙。监听不代表公网可达 |
-| 网站文件是不是发布时改的 | 变更记录 | 写入进程、文件指纹和发布窗口。未采到写入者时保留疑问 |
-| 这台主机是否适用一条漏洞公告 | 资产漏洞 → 漏洞 | 运行版本、发行版回补和适用条件。未核验不算通过 |
-| 封禁是否真的生效 | 防护 → 处置 | 执行回执、当前规则、剩余时间和丢包计数 |
+友情链接：[LINUX DO](https://linux.do/)
 
-**第一次开启封禁前**，请先到「设置」确认网站日志在读，再到「防护 → IP 白名单」核对主机实际看到的管理地址，尤其注意代理和共享出口。[控制台速查](docs/CONSOLE.zh-CN.md) · [常见问题](docs/OPERATIONS.zh-CN.md)
-
-## 运行边界
-
-- **主机与网站。** 默认 Web 检测读取日志，请求可能已经到达应用。可选 HTTP 模块需单独接入。错误日志只作线索。它不替代上游防火墙、补丁或备份。
-- **权限。** 规则封禁、模型调查、自主处置和紧急停服分别控制。暂停自主处置不会关闭紧急停服。整机自主修复只允许受限软件包升级，包维护脚本仍可能重启服务。[权限表](SECURITY.zh-CN.md#动作与权限)
-- **数据。** 在线漏洞查询可能向 OSV 发送组件名称和版本。模型调查经授权才发送脱敏证据，仍可能遗漏业务秘密。执行审计可能记录完整命令参数。[安全说明](SECURITY.zh-CN.md)
-- **资源。** `journald` 显示整台主机所有日志的写入。不要与进程或整盘计数相加。安装成功也不保证所有传感器可用。[日志与容量](deploy/linux/README.zh-CN.md#审计与日志)
-
-## 从源码构建
-
-[复现构建与测试](docs/BUILD.zh-CN.md) · [工作原理](docs/ARCHITECTURE.zh-CN.md) · [版本验证范围](docs/RELEASES.zh-CN.md) · [公开 CI](https://github.com/1994qrq/donghuang-host/actions/workflows/ci.yml)
-
-## 项目
-
-由 **七安** 维护。欢迎用中文或英文[反馈使用问题](CONTRIBUTING.zh-CN.md)。涉及安全或隐私，请[私下联系](SECURITY.zh-CN.md#私下报告安全问题)，不要在公开 Issue 里贴日志或管理令牌。
-
-[AGPL-3.0-only](LICENSE) · [商业授权与商标](COMMERCIAL-LICENSE.md) · [第三方声明](THIRD_PARTY_NOTICES) · [标识与素材](docs/brand/README.zh-CN.md)
+代码以 [AGPL-3.0-only](LICENSE) 开源。[商业授权与商标](COMMERCIAL-LICENSE.md) · [第三方组件](THIRD_PARTY_NOTICES) · [图标和图片](docs/brand/README.zh-CN.md)

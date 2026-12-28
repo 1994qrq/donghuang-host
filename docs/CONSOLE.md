@@ -1,41 +1,53 @@
 **English** · [简体中文](CONSOLE.zh-CN.md)　/　[Donghuang](../README.md)
 
-# Console guide
+# Finding your way around the console
 
-Use this map alongside the [local replay](../README.md#try-it-without-installing) or a [new installation](../deploy/linux/README.md#first-sign-in). Use the language button at sign-in or in the top bar. The console follows your browser language until you choose English or Simplified Chinese. Only the language preference is saved locally by this control. Messages from the host follow the same language, and the model is asked to answer in it. Raw logs, raw JSON and earlier AI replies stay as they were written. The demo and an installed host use different ports, data and administrator tokens.
+Three things to do the first time:
 
-| On screen | English | First check |
-| --- | --- | --- |
-| 管理令牌 → 进入控制台 | Admin token → Open console | Use the verified local endpoint. Leave **仅在此标签页会话中记住** unchecked on a shared computer. |
-| 离线回放 · 只读 | Offline replay · read-only | This view does not monitor a live machine. |
-| 首页 | Home | Check time, coverage gaps, pending decisions and current authority. |
-| 待处理 | Inbox | One item may group several alerts. Expand the evidence before deciding. |
-| 专业视图 → 原始告警 → 查看 | Expert → Raw alerts → View | Review the reason, account, timeline and missing information. |
-| 专业视图 → 关系图 | Expert → Graph | Treat links as correlations, not proof of control. |
-| 变更记录 | Changes | Match changes against expected deployments. |
-| 资产漏洞 → 资产 / 漏洞 / 体检 | Inventory → Assets / Vulnerabilities / Posture | Verify running versions, source freshness and target coverage. |
-| 设置 → 传感器实际采集状态 | Settings → Sensor status | Check active sources, delays and losses. |
-| 防护 → IP 白名单 | Protection → IP allowlist | Use the source seen by the host. This does not grant console access. |
-| 防护 → 处置 / 修复与备份 | Protection → Actions / Repairs and backups | Check current restrictions, expiry and final receipts. |
-| AI 助手 → 对话 / 模型 | AI assistant → Chat / Models | Review allowed data, permissions and request budgets first. |
-| 版本与更新 | Version and updates | Verify the source, version and backup before confirming. |
+1. Add your own IP under Protection → IP allowlist.
+2. At the bottom of Settings, under “Actual sensor coverage”, check that the access log of each website is being read.
+3. Go back to the Inbox and see what has been reported since the installation.
 
-## Work through one decision
+Then decide whether to turn on automatic response in Settings.
 
-1. **Check time and connection.** A replay shows sample data. A past block in a snapshot is not the current firewall state.
-2. **Open the Inbox.** Start with Urgent. Priority determines what to look at first. Review the evidence before confirming a compromise or archiving the item.
-3. **Check the outcome under Protection.** Check your allowlist and backup login before taking action. Once submitted, verify the receipt and the current rule before retrying.
+You can switch between English and Chinese on the sign-in page and at the top right. Raw log lines and earlier AI replies are not translated.
 
-[Sign-in and common questions](OPERATIONS.md) · [Updates and recovery](../deploy/linux/README.md#upgrade-recover-and-uninstall)
+## The pages
 
-## Read the example
+| Page | What you find there |
+| --- | --- |
+| Home | Whether anything needs attention, and whether logs are being read |
+| Inbox | What is waiting for your decision. Start with Urgent |
+| Changes | What changed on the server: files, ports, start-up entries, packages |
+| Protection → Actions | Which IPs are blocked now and until when, and past actions |
+| Protection → IP allowlist | IPs that are never blocked |
+| Protection → Repairs & backups | Repairs suggested by the AI, and the backups made before a change |
+| Inventory → Assets | Open ports and the program behind each |
+| Inventory → Vulnerabilities | Packages that need an upgrade |
+| Inventory → Posture | Weak spots in the configuration, with how to fix them |
+| AI assistant → Chat, Models | Ask questions; enter a model provider |
+| Expert → Raw alerts, Graph | The original record of every alert. You rarely need it |
+| Settings | Automatic response, detection thresholds, log coverage |
 
-**SSH password guessing** indicates repeated authentication failures. **Successful login after repeated failures** indicates a subsequent success. They may describe the same sequence. The replay uses documentation-only addresses, so the inbox calls it **Simulated attack from test addresses**. A critical raw alert and zero decisions needed are consistent here.
+## What to look at when an alert arrives
 
-On a real host, check the operator, time zone, authentication method, forwarding and changes after sign-in. A shared address does not identify one person. A new script in a web directory needs its path, writer, fingerprint, deployment time and associated requests checked together.
+**Someone is guessing SSH passwords.** A server with a public IP sees this almost every day. With automatic response on, the address is blocked. Signing in with keys only is better still.
 
-**Observe** means alerts only. The **Inbox** holds what awaits review. **Blocked** describes a block; check whether it is current, inherited or expired. A missing event may reflect retention, mapping or sampling. **Unverified** does not mean fixed.
+**Signed in after many failures.** Look at this at once. Check whether it was you or a colleague. If not, someone is in: replace the password and keys of that account, then open Changes to see what happened after the sign-in.
 
-## Read the numbers
+**A website started a shell.** Some website programs and plugins do this in normal use. It can also mean that the site has been broken into. Press “Review and act” to see the command and the script that ran it. The page lists the IPs that were visiting the site at that moment, each with a block button. **Being there at the same moment does not make someone the attacker.** It may be an ordinary visitor, so Donghuang never blocks anyone automatically for that.
 
-The resource bar separates process writes, file-channel payloads and failures, network suppression and all-source journald activity. Do not add these to whole-device writes: they overlap. A short-window rate is not a 24-hour measurement. See [snapshot capacity](../deploy/linux/README.md#snapshot-capacity-and-rollback) and [collection timing](ARCHITECTURE.md#when-a-new-site-appears).
+**A new script in a website folder.** Usually fine if you have just updated the site or installed a plugin. Compare the time and the file name. If neither fits, quarantine it. A quarantined file can be put back later.
+
+**A new open port.** See which program it is. An address of `127.0.0.1` cannot be reached from outside.
+
+When you are done, archive the item to clear it from the Inbox. If it happens again, it is reported again. Blocked IPs are listed under Protection → Actions.
+
+## Numbers that are easy to misread
+
+- **One item can hold many alerts**, so the Inbox shows far fewer entries than Raw alerts.
+- **A packet count of 0 does not mean the block failed.** It stays at 0 if the address never came back.
+- **The journald rate covers every log on the server**, not only Donghuang's. Do not add it to the other numbers.
+- **Programs marked as not checked above the vulnerability list** are nginx or MySQL built by a server panel, or programs in containers. They are not in the system's package list, so look up their versions in the panel or the image.
+
+For anything else, see [common problems](OPERATIONS.md).

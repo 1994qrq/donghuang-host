@@ -2,11 +2,11 @@
 
 # Visual identity
 
-The site and repository covers share a bronze bell engraving. The red seal reads 七安, the maintainer’s pen name. The ripples are decorative and never indicate a scan result or machine status.
+The site and repository covers share a bronze bell engraving. The red seal reads 七安, the author’s pen name.
 
 ![Donghuang, horizontal signature on dark](signature-inverse.svg)
 
-**Donghuang** is the English project name; **东皇钟** is the Chinese name. The raised handle and flared rim refer to a suspended bronze bell. Two strokes outside the body show the sound travelling outward. At small sizes the handle, body and rim carry the shape on their own.
+**Donghuang** is the English project name; **东皇钟** is the Chinese name. The shape is a bronze bell, and the two strokes beside it are its sound. They are left out at small sizes.
 
 | Use | File |
 | --- | --- |

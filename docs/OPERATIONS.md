@@ -1,43 +1,58 @@
-**English** · [简体中文](OPERATIONS.zh-CN.md)　 /　 [Donghuang](../README.md)　 [Console guide](CONSOLE.md)
+**English** · [简体中文](OPERATIONS.zh-CN.md)　/　[Donghuang](../README.md)
 
-# Your first shift
+# Common problems
 
-Start with an event you can explain, such as the SSH session you just opened. Match the account, time and source before deciding which controls to enable.
+## The console does not open
 
-## The console will not open
-
-| Symptom | Next step |
+| What you see | What to do |
 | --- | --- |
-| Installation finished, but my browser cannot connect | On the server, check the port with `sudo donghuang status`. [Forward it over SSH](../deploy/linux/README.md#first-sign-in) from your computer and leave the terminal open. Keep the console off the public Internet. |
-| Local port already in use | Change the first port in the forwarding command to an available one, such as 28083. Use that port in your browser. The second port must match the server’s console port. |
-| Token rejected | Verify the destination host first. An installed server uses `sudo donghuang key`. The demo has a temporary token file. Keep the token out of URLs, command arguments and support tickets. |
-| Stale snapshot or disconnected | Check the SSH session and run `sudo donghuang doctor` on the server. Treat displayed data as a snapshot until reconnected. Check receipts before retrying an action. |
+| Installed, but the browser cannot connect | The console listens only on the server itself. [Start the SSH tunnel](../README.md#open-the-console) on **your own computer** and leave the window open. There is no need to open a port in the cloud firewall |
+| The local port is in use | Replace the first `18083` in the tunnel command, for example with `28083`, and open `28083` in the browser. Leave the second `18083` as it is |
+| The token is refused | Run `sudo donghuang key` on the server and look again. Make sure you are connected to that server. The demo's token does not work on a real installation |
+| Old data, or “connection lost” | Check the SSH window first, then run `sudo donghuang doctor` on the server |
 
-## Which numbers matter?
+## Attacks on a website do not show up
 
-**Start with the Inbox.** If seven items contain five pending decisions, three of them urgent, there are five decisions to make. Raw alerts, repeated observations and grouped items use different units.
+At the bottom of Settings, check whether that site's access log is being read. Usual reasons:
 
-**Check coverage.** A healthy collector might still miss a site. Check access logging, file permissions, shared logs, rotation times and current lag. A cumulative gap counter does not tell you whether the collector is currently behind.
+- The site has no access log. Turn it on in nginx or in your panel.
+- Several sites write to one log file, so Donghuang cannot tell them apart. Give each site its own log, or add `server_port` to a JSON log.
+- The log is in an unusual place and was not found. Enter it under “Manual log mappings”, but only if the log belongs to a single site.
 
-**Review the outcome.** An alert marked as previously blocked records an earlier action. Look under **Protection → Actions** for the current rule, expiry and counters. An active rule can have zero drops if there has been no new matching traffic.
+A newly added site usually appears within a few minutes.
 
-## Four situations worth a second look
+## Shells and scripts from a website do not show up
 
-| Record | What it establishes | What to verify |
-| --- | --- | --- |
-| Same container name after deployment | The instance ID or start time changed | Check deployment approval, timing and action receipts. A matching name is insufficient for a permanent exception. |
-| A process refers to a different file after an update | Its executable differs from the current file on disk | Compare process start, package installation and file provenance. Plan any restart in a maintenance window with a second login route. |
-| A line above the vulnerability list says that a program was not checked | nginx or MySQL was built by a hosting panel, or the program runs in a container, so it is in no package list | Look up its version in the panel or image and compare it with the vendor's advisories. Absence from the list does not mean absence of vulnerabilities. |
-| A web script changed | A file operation was observed. A writer may have been captured. | Compare the directory, extension, writer and release window. A cache-like name does not establish trust. Leave unresolved items open. |
+Both need the system's audit records. Run `sudo donghuang doctor` on the server to see whether they arrive. If not, run `sudo donghuang enable-audit`. It explains the effect and asks before it changes anything. Ubuntu 24.04 and Alibaba Cloud Linux 3 have this switched off by default.
 
-## Vulnerabilities and disk use
+After that, **PHP and nginx processes that were already running must be reloaded once before the kernel records them**, for example with `systemctl reload php-fpm`, or from the panel. `doctor` names the ones concerned.
 
-- **The feeds are available but the scan is partial.** Check the installed version, running version, package origin and applicability conditions. A distribution backport may keep the upstream version. A missing fix record does not rule out exposure.
-- **The compressed file is small but the console warns about capacity.** Compare logical size, stored size, item count and write budget. The expanded result must fit. Preserve the previous snapshot. [Capacity and rollback](../deploy/linux/README.md#snapshot-capacity-and-rollback)
-- **Device writes exceed process writes.** The journald figure includes every source on the host. Compare process, log and device counters over the same window without adding them. Include audit rules, databases and application logs in retention planning.
+## Blocking
 
-## Before enabling automatic actions
+**You blocked yourself.** Sign in from another network, such as a phone hotspot, or through your provider's web terminal, and add your IP to the allowlist. The block is lifted at once. If you do nothing, a first automatic block ends after 10 minutes.
 
-Keep a second login route. Check the management address, blocking rules, model data export, autonomous grants and emergency stop switch separately. If every disruptive action needs human review, also check existing scoped grants, package upgrades and emergency stops. Pausing a feature does not cancel accepted work.
+**A blocked address still reaches the site.** Behind a CDN or another reverse proxy the traffic arrives from the proxy, so blocking the visitor's address on the server has no effect. Block it at the CDN.
 
-[Review and revoke grants](../deploy/linux/README.md#review-and-revoke-grants) · [Deployment and recovery](../deploy/linux/README.md) · [Get help](../CONTRIBUTING.md)
+**The attacker returns from another IP.** Each IP is counted separately and blocked one at a time. Donghuang cannot stop a flood from many addresses.
+
+**Manual blocks stay after automatic response is turned off.** They are separate. Lift them under Protection → Actions.
+
+## Vulnerabilities
+
+**Upgraded, but still listed.** The running program may still be the old one. The entry says which service to restart. After a kernel upgrade, restart the server.
+
+**“No fixed version”.** The distribution has not released a fix yet. Check whether the component can be reached from outside.
+
+**“Not checked”.** The program was not installed by the system's package manager, so Donghuang cannot read its version yet. Look it up in the panel or the image.
+
+**Only part of the scan finished.** Some advisory sources could not be downloaded. The next scan tries again. A vulnerability that is not listed may still exist.
+
+## Disk space
+
+Donghuang keeps its own data in `/var/lib/donghuang-host`. Its audit records go to the system journal. `journalctl --disk-usage` shows how much the journal uses.
+
+On systems with rsyslog, v0.2.4 and earlier could make `/var/log/messages` grow quickly, because rsyslog kept a second copy of the audit records. v0.2.5 stops that. [Details](../deploy/linux/README.md#audit-records-and-disk-space)
+
+## Still stuck
+
+[Open an issue](../CONTRIBUTING.md) with the output of `sudo donghuang doctor --json`. It contains no logs, tokens, accounts or site names, but do look it over before posting.

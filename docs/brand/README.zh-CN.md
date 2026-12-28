@@ -4,9 +4,9 @@
 
 ![东皇钟深色横版标识](signature-inverse.svg)
 
-官网和仓库封面采用同一幅青铜钟线刻图。朱印“七安”是维护者署名。图中的声纹是装饰，不代表扫描结果或主机状态。
+官网和仓库封面用的是同一幅青铜钟线刻图，红印是作者的笔名“七安”。
 
-中文名为**东皇钟**，英文名为 **Donghuang**。悬钮和外扩的钟口取自青铜钟，左右两道弧线表示钟声向外传开。缩到小尺寸时，只保留悬钮、钟身和钟口。
+中文名为**东皇钟**，英文名为 **Donghuang**。图形取自青铜钟，左右两道弧线是钟声。缩得很小时去掉弧线。
 
 | 用途 | 文件 |
 | --- | --- |
@@ -25,4 +25,4 @@
 | 声纹 | `#CB842C` | `#63DDC9` |
 | 背景 | `#FFFFFF` | `#081F22` |
 
-中文题字沿用 Ma Shan Zheng 的字形轮廓，英文项目名使用 Cinzel，辅助文字采用 Noto Serif SC 和 JetBrains Mono。详见[字体来源及 OFL 许可](../../hostweb/ui/fonts/LICENSES.md)。来源标注与官方背书的区别见[许可和商标说明](../../COMMERCIAL-LICENSE.md#中文说明)。素材本身不代表已注册商标或获得认证。
+中文题字沿用 Ma Shan Zheng 的字形轮廓，英文项目名使用 Cinzel，辅助文字采用 Noto Serif SC 和 JetBrains Mono。详见[字体来源及 OFL 许可](../../hostweb/ui/fonts/LICENSES.md)。使用名称和图标的规定见[许可和商标说明](../../COMMERCIAL-LICENSE.md#中文说明)。

@@ -1,57 +1,65 @@
 **English** · [简体中文](SECURITY.zh-CN.md)　/　[Donghuang](README.md)
 
-# Security policy and operating boundaries
+# Security
 
-## Report a security issue
+## Report a security hole
 
-If private reporting is enabled, open **Security → Report a vulnerability** in the project repository. Otherwise email the maintainer, **七安**, at [pinkhani32@gmail.com](mailto:pinkhani32@gmail.com) with a **non-sensitive request for contact**. Agree on a way to share details before sending evidence.
+On GitHub, open **Security → Report a vulnerability**. The report is not public. If that does not work, write to [pinkhani32@gmail.com](mailto:pinkhani32@gmail.com). In the first mail, only say that you have something to report. We then agree on how to send the details.
 
-Include the version, architecture, configuration and permissions required, expected behavior and observed impact. Keep credentials, customer data, raw logs, backups, and reachable management addresses out of public issues and the initial email.
+Please give the version, the CPU architecture, how to trigger it and what it leads to. Keep the details, real passwords, customer data, raw logs and reachable admin addresses out of public issues.
 
-## Console and host privileges
+## What each switch does
 
-Use SSH forwarding after verifying the host identity, or a protected management endpoint you control. Loopback binding does not protect a compromised server, browser or administrator device. The bearer token conveys administrator authority. Remembering a session stores the token in that browser tab's session. Never put it in a URL. Support and AI investigations do not need it. If exposed, rotate it from a trusted terminal and review grants and action receipts.
+A new installation only alerts. You turn on everything below yourself, and each switch works on its own.
 
-The `donghuang-host` account runs with capabilities including `CAP_NET_ADMIN`, `CAP_DAC_READ_SEARCH`, `CAP_SYS_PTRACE` and `CAP_PERFMON`. Compromise can expose sensitive files and process information, change network rules, affect evidence and settings, and submit requests to privileged helpers. `ProtectSystem=strict` does not make such a compromise read-only. Treat it as a serious host incident and corroborate findings with evidence from another system.
-
-`service-control.py` checks protected directories, package ownership and protected units. It limits service stops to 6 per hour and other controlled operations to 30 per hour. Quarantine holds at most 200 items, up to 512 MiB per file. System, boot, runtime and log paths have additional protections. A single allowed action can still disrupt service. Restoration must not overwrite a new file. Terminating a process cannot be undone.
-
-## Command lines and storage
-
-Linux execution auditing can record entire command lines in `EXECVE` and `PROCTITLE` records. `donghuang_user_exec` covers sessions marked as root or with `auid >= 1000`, excluding unset IDs. Long-running services can inherit that ID. `donghuang_service_exec` covers selected service identities and root shell executions. The same rule does not necessarily match each child command.
-
-Records can reach the journal, `/var/log/messages`, `/var/log/kern`, `/var/log/audit/audit.log`, forwarding destinations and backups, depending on the kernel, auditd and rsyslog. Console redaction cannot change records already stored by the host.
-
-Use a concealed prompt, standard input or a permission-restricted file supported by the application. Never expand secrets into `curl -H`, a URL, `env NAME=value command`, or child arguments. Quoting a command or clearing shell history is insufficient. If credentials were recorded, plan rotation and check access to logs, forwarding and backups. Avoid disrupting an active observation window inadvertently.
-
-Journald's `SystemMaxUse` limits retention, not daily bytes written. A small limit may shorten the replay window. Choose it based on your own recovery and audit needs. The installer leaves `journald.conf` to you.
-
-## Connectivity and investigations
-
-Online advisory checks are on by default, independently of model configuration. They can refresh feeds and send installed package ecosystems, names and versions to OSV. Review outbound policy before installation. An unavailable source, unverified applicability, incomplete coverage and an empty result are different outcomes.
-
-When permitted, a model may receive redacted service details, log summaries, paths, commands, configuration and file excerpts. Redaction cannot recognize every business secret. Review the provider, retention, costs and data boundaries before granting access. Do not include secrets in prompts. Text from files, pages, command lines and logs can be untrusted. A model proposal neither authorizes an action nor proves it ran.
-
-The optional `http_get` tool is off by default. Only an administrator should register an exact, side-effect-free request after checking upstreams and response sensitivity. A local first hop does not establish a local upstream, and observing TLS does not verify site identity. Inventory, feed updates and provider connections have separate policies. See [the HTTP check boundary](docs/ARCHITECTURE.md#optional-http-checks).
-
-## Response authority
-
-| Control | Allowed scope | Operator responsibility |
+| Switch | What it does when on | Effect on your services |
 | --- | --- | --- |
-| Observation | Collect, correlate and report | Blocking is off on a fresh installation. |
-| Deterministic blocking | When enabled, apply source rules subject to the allowlist and expiry. No model required. | Verify shared egress, proxies and management access first. |
-| Scoped grant | Only registered targets and authorized plans | Review directories, allowed actions and recovery limits. |
-| Host-wide autonomy | Evidence-based temporary blocks; constrained plans for upgrades of installed packages | Service restarts, container actions, file rewrites, lifting restrictions, restoration, quarantine, process termination, port restrictions and routine service stops require owner judgment. |
-| Emergency stop | Separate switch; requires two distinct local audit events in 30 minutes for the same asset and service (shell execution plus script write or outbound connection), protection checks, quota and model review. Evidence and permission are rechecked before execution | Pausing autonomy does not turn this off. |
+| Automatic response (Settings → Protection mode) | Blocks IPs that guess SSH passwords. With the second box ticked it also blocks IPs that scan ports or keep probing your sites. No AI needed | A wrongly blocked visitor cannot reach the server for a while. Put your own IP on the allowlist first |
+| Sending logs to the AI (AI assistant → Models) | The AI may look at logs, processes, configuration and parts of files, then give an opinion. It changes nothing | None on the server. The text goes to the model provider you entered, at that provider's price |
+| Autonomous AI protection, host-wide | With evidence, the AI may block an IP for a while and may upgrade packages that are already installed | A package's own scripts may restart services during an upgrade |
+| Autonomous AI protection, per application | The AI may act only on the folders, services and commands you registered | Depends on what you registered |
+| AI emergency stop | Stops a service that has been taken over | The service stops. See the conditions below |
 
-Host-wide grants and grants containing root commands require review in a trusted interactive root terminal. v0.2.2 and later require host-wide declaration v3. Earlier host-wide grants stop working until reviewed and reissued from a root terminal. Separately enrolled scoped permissions can remain effective. [Review and revoke](deploy/linux/README.md#review-and-revoke-grants) anything no longer needed. Pausing does not retract accepted work. Package updates, restarts and container stops can interrupt service. Restoring files cannot reverse all database changes or external effects.
+For everything else the AI can only make a suggestion, and nothing happens until you confirm it. That covers restarting services, stopping or restoring containers, changing files, quarantining files, ending processes, restricting ports, lifting blocks and ordinary service stops.
 
-The default budget is 300 background model requests per UTC day, plus 30 reserved for high risk. It counts retries, fallback providers and background availability checks. Manual conversations, settings tests and advisory classification are separate. A request quota is not a spending cap.
+**When an emergency stop can happen.** Within half an hour the same service has left two different system audit records: the web service started a shell, and it also wrote a script or connected outwards. The model must also conclude that the service has been taken over. Just before acting, the evidence and the switch are checked again. There are at most 6 stops an hour.
 
-## Releases and recovery
+**Pausing autonomous protection does not turn the emergency stop off.** If the AI must never stop a service, check both.
 
-Refresh the console after upgrading. To enable or resume autonomy through the API, review `authorization.policy_sha256` from `GET /api/v1/autonomy` and pass it as `policy_sha256` alongside the current control revision, confirmation and scope. Stale views, expired grants and mismatched digests are rejected. Pausing remains available without a policy digest.
+Host-wide grants, and grants with root commands, have to be confirmed by you in a root terminal on the server. The web page cannot do it. Host-wide grants given on v0.2.0 no longer work and have to be confirmed again. [View and revoke grants](deploy/linux/README.md#view-and-revoke-ai-grants)
 
-Verify the installer independently before using it to check the signed manifest, architecture, version, digest and build identity. The stable channel floor is `v0.2.0`; that is not a trusted timestamp or complete replay protection. An offline installer cannot learn of new keys or revocations. Do not upgrade from untrusted attachments or links in alerts or chats.
+Background AI work is limited to 300 requests a day, plus 30 kept for high-risk events. Retries count, and the day follows UTC. Your own chats with the AI are not included. This limits the number of requests, not the cost.
 
-An unbound build cannot fetch online releases. Local and signed offers are verified separately. An environment variable cannot supply the reviewed repository binding. [Verify releases and prepare backups](deploy/linux/README.md#verify-a-signed-release-offline). Software rollback cannot reverse business effects. If a previous version cannot read the state, preserve the files and receipt instead of forcing a downgrade.
+## What it can do on the server
+
+The main program runs as the ordinary account `donghuang-host`, with a few privileges: changing firewall rules (`CAP_NET_ADMIN`), reading every file (`CAP_DAC_READ_SEARCH`) and looking at other processes (`CAP_SYS_PTRACE`, `CAP_PERFMON`).
+
+Work that needs root, such as stopping a service or quarantining a file, is done by a separate helper. The helper checks each request again. It does not touch system folders, boot files or protected services. It stops at most 6 services an hour and does at most 30 other actions an hour. Quarantine holds up to 200 files of up to 512 MiB each. A quarantined file can be put back. A process that has been ended cannot.
+
+If Donghuang itself is taken over, the attacker can read sensitive files on the server, change firewall rules and change its alert records. In that case do not rely on the console alone. Compare it with logs kept somewhere else.
+
+The console token is the administrator's key. Do not put it in a URL, and do not give it to anyone, including the author and any AI. On someone else's computer, do not tick “Remember for this tab only”. If it may have leaked, run `sudo donghuang reset-key` on the server to get a new one.
+
+## What it sends over the network
+
+- **Vulnerability checks, on by default.** It downloads advisories from the distributions, CISA, NVD and others, and sends the names and versions of installed packages to OSV. You can turn this off in the scan settings on the vulnerability page.
+- **AI, off by default.** Only after you enter a provider and agree does it send log summaries, paths, commands, configuration and parts of files. Secrets and keys that it recognises are removed first. Those it does not recognise are missed.
+- **Update checks.** When you press the button, it downloads version information from GitHub.
+
+There are no usage statistics, and none of your data goes to the author.
+
+Text in logs, web pages and files may have been written by an attacker to mislead the AI. If the AI says something has been done, that proves nothing. Look at the record under Protection → Actions.
+
+## Secrets on the command line end up in the logs
+
+To know who ran which command, Donghuang turns on the system's execution audit. The full arguments of a command are written to the system log, **including any password in them**, for example `mysql -pSECRET`, `curl -H "Authorization: ..."` or `VARIABLE=secret command`.
+
+Use the program's own prompt, standard input or a configuration file that only you can read. Clearing the shell history does not help, because the log keeps its copy. The console hides such values, but it cannot change what the system has already written.
+
+If it has already happened, change that password and check whether the logs were forwarded or backed up. On servers with auditd there is another copy in `/var/log/audit/audit.log`.
+
+## How you know a package is genuine
+
+The install command contains the SHA-256 of the install script. The script checks the signature, version and architecture of the package. It refuses anything older than v0.2.0 and all pre-releases. Do not upgrade from a link in an alert, a chat or an unknown page.
+
+You can also [check the signature offline](deploy/linux/README.md#check-the-signature-offline). An old script kept offline cannot know whether the signing key has been replaced since.

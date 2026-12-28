@@ -1,47 +1,61 @@
 **English** · [简体中文](BUILD.zh-CN.md)　/　[Donghuang](../README.md)
 
-# Rebuild and compare
+# Build from source
 
-Use a trusted clean Git checkout including `.git`. The source archive alone will not supply the revision required by the packaging script. Use the Go version declared in `go.mod`, Linux, Bash, Git, Python 3.10+ and a C compiler for race tests. The host binary uses `CGO_ENABLED=0`.
+You need Linux with Bash, Git, Go (see `go.mod` for the version) and Python 3.10 or later. Tests with `-race` also need a C compiler. Use a directory made by `git clone`. A downloaded source archive has no Git information and the build script refuses it.
+
+## Install on this server
+
+Run this as an ordinary user. The last step asks for sudo:
 
 ```bash
-go version
+bash scripts/install-from-source.sh --doctor   # only checks the environment
+bash scripts/install-from-source.sh            # builds and installs
+```
+
+This installs a local version, marked `-local.1`. You can later upgrade it to an official release of the same or a higher version.
+
+## Tests
+
+```bash
 go mod download
 go mod verify
 go vet ./...
-go test -race -p 1 -count=1 ./...
+go test -race ./...
 python3 -B scripts/check_host_ui.py
 python3 -B scripts/notices.py
 ```
 
-For an offline demo after caching modules, use `python3 -I -B scripts/demo.py`. To use an existing trusted Linux build without Go, pass `--binary /absolute/path/to/donghuang-host`. `--port 18884` selects another loopback port. The script refuses root, creates a separate private state directory and never prints the token itself. It cleans up on normal exit or Ctrl+C. After abrupt termination, verify that the demo is stopped and protect any remaining temporary directory.
+The tests for the installer, updater, helpers and network namespaces need root and really change the system. Run them only in a virtual machine you can throw away, never on a production server.
 
-## Package
-
-Run from the root of a clean Git checkout. These commands produce local, unsigned archives under `dist/` and install nothing. Choose one line if you only need one architecture.
+## Packages
 
 ```bash
-DONGHUANG_VERSION=v0.2.4-local.1 bash scripts/build-host-linux.sh amd64
-DONGHUANG_VERSION=v0.2.4-local.1 bash scripts/build-host-linux.sh arm64
+DONGHUANG_VERSION=v0.2.5-local.1 bash scripts/build-host-linux.sh amd64
+DONGHUANG_VERSION=v0.2.5-local.1 bash scripts/build-host-linux.sh arm64
 ```
 
-To compare with an official archive, [check the release](RELEASES.md), check out the exact tagged commit, reproduce its toolchain and set `DONGHUANG_VERSION` to the stable version. Your build remains a local artifact. Verify the signed package separately.
+The packages are written to `dist/`. They are not signed and nothing is installed.
 
-The script checks the UI manifest, third-party notices, toolchain and Git revision. It takes the commit timestamp by default. An explicit `SOURCE_DATE_EPOCH` (UTC seconds) sets the time for both executable and archive. For a second build, hold the commit, version string, target, dependencies, build environment, Go, Python, zlib and epoch constant.
+To check that an official package was built from the public source, check out its tag, use the same versions of Go, Python and zlib, set `DONGHUANG_VERSION` to the release version, build, and compare the SHA-256 of the archives in `dist/`. The build time is the commit time unless you set `SOURCE_DATE_EPOCH`.
 
 ```bash
-git rev-parse HEAD
-git status --porcelain
 go version -m dist/donghuang-host-linux-amd64/donghuang-host
 sha256sum dist/donghuang-host-linux-*.tar.gz
 ```
 
-Confirm that Git status is empty and the ELF metadata reports the intended `vcs.revision` and `vcs.modified=false`. Compare archive digests across builds. Cross-compilation does not establish native acceptance. A matching checksum proves equality, not authorship. Use [release verification](../deploy/linux/README.md#verify-a-signed-release-offline) for signed releases.
+In the output of the first command, `vcs.revision` should be the commit you checked out and `vcs.modified` should be `false`.
 
-For console development, use the current `main` lockfile (Vite 8.3.7 or a newer patched release). Do not expose a development server from the v0.2.0 source tag. The installed Go service serves prebuilt assets without a Vite server.
+## Changing the console
 
-## Console and license inventory
+The built console is already in `hostweb/dist`, so you can skip this unless you change the interface. You need Node.js 22.12 or later:
 
-The prebuilt console is tracked in `hostweb/dist`. To regenerate it, use Node.js 22.12+ and npm, then run `npm ci` and `npm run build` in `hostweb/ui`. Inspect the output and manifests. After changing modules or fonts, download dependencies and run `python3 -B scripts/notices.py --refresh` at the root. Review all differences before packaging. Frontend build tools are not part of the Linux distribution.
+```bash
+cd hostweb/ui
+npm ci
+npm run build
+```
 
-Run privileged installer, updater, helper and namespace tests only on a disposable, isolated machine with a way to restore it. Never run the entire administrative test suite on a production host.
+After changing dependencies or fonts, also run `python3 -B scripts/notices.py --refresh` in the root directory to renew the list of third-party licences.
+
+For development, use the dependency versions on `main`. The Vite version in the v0.2.0 tag has known holes, so do not expose its development server to a network. An installation does not contain Vite.

@@ -1,11 +1,19 @@
 **English** · [简体中文](CONTRIBUTING.zh-CN.md)　/　[Donghuang](README.md)
 
-# Feedback and contributions
+# Questions and suggestions
 
-Questions, bug reports, documentation feedback and feature requests are welcome in English or Chinese. **We are not accepting external code contributions at this time.** Please describe the problem in an issue rather than opening a pull request or posting a patch.
+If something breaks, an alert looks wrong or a page is hard to follow, open an issue in English or Chinese.
 
-For ordinary bugs, include the release or commit, installation source, distribution, kernel, CPU architecture, mode, expected behavior and what happened. A small example with synthetic data is best. For missing information, include the time window, time zone and whether collection was active.
+**Code contributions are not accepted for now.** Please describe the problem and leave out pull requests and patches.
 
-Review your text and screenshots. Remove tokens, keys, accounts, customer information, site names, addresses, paths and raw logs or commands. Never attach the state directory, a backup, a conversation export or full configuration.
+It helps to include:
 
-For a potential security issue or private information published by mistake, use the [private reporting process](SECURITY.md#report-a-security-issue). Do not include details in a public issue.
+- your distribution and CPU architecture, and whether a server panel is installed;
+- the Donghuang version and how you installed it;
+- what you did, what you expected and what happened instead.
+
+If an attack was not reported, add the approximate time and your time zone.
+
+Before posting logs or screenshots, remove tokens, passwords, accounts, domains, IPs and customer data. Do not upload the state directory, a backup or a complete configuration file.
+
+Do not post security holes in an issue. [Report them privately](SECURITY.md#report-a-security-hole).
