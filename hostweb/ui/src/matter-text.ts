@@ -25,7 +25,7 @@ export const kindReadings: readonly Pair[] = [
   ["有人在猜 SSH 密码", "SSH password guessing"],
   ["多次输错后登录成功", "Successful login after repeated failures"],
   ["网站程序启动了命令行", "The web application started a shell"],
-  ["AI 巡检验证时触发", "Triggered during AI verification"],
+  ["AI 巡检期间启动过命令行（旧记录）", "Shell started during an AI review (old record)"],
   ["网站目录出现新脚本", "New script in a web directory"],
   ["网站程序主动连接外部", "The web application connected to an outside address"],
   ["运行中的程序需要核对来源", "Check where a running program came from"],
@@ -55,7 +55,7 @@ export const matterSentences: readonly Pair[] = [
 
   // Signs of an intrusion
   ["网站服务本不该去启动 shell。这通常意味着有人利用网站漏洞在服务器上执行命令，也可能是网站本身的正常功能（例如调用脚本）。", "A web service has no reason to start a shell. It usually means someone is running commands on the server through a flaw in the website. It can also be a normal feature of the site, such as calling a script."],
-  ["如果你没有在做攻击测试，也确认网站没有调用命令的功能，请立即查看详情并限制该网站端口，然后修复对应漏洞。", "If you are not testing attacks and the site has no feature that runs commands, open the details now, restrict the site's port, then fix the flaw."],
+  ["点「查看并处置」，看当时有谁在访问网站。网站本来就会调用命令（例如生成缩略图、验证登录），可以归档；不认识的地址可以直接封禁，然后更新网站程序。", "Choose “Review and act” to see who was visiting the site at that moment. If the site runs commands by design, for thumbnails or sign-in checks, archive this. Block an address you do not recognise, then update the site."],
   ["网站目录里出现了新的脚本文件", "New script files in a web directory"],
   ["网站目录中的脚本被新增或修改。攻击者常用这种方式放置后门，网站发布更新也会产生同样的变化。", "Scripts in a web directory were added or changed. Attackers place back doors this way, and publishing or updating the site causes the same changes."],
   ["如果最近没有发布网站，请查看详情核对文件，确认不是你上传的就删除它并修改网站后台密码。", "If the site was not updated recently, open the details and check the files. Delete any that you did not upload, and change the site's admin password."],
@@ -122,9 +122,9 @@ export const matterSentences: readonly Pair[] = [
   // Matters about this host
   ["这个服务出现了被攻破的迹象，并且处于严重风险中，AI 为了阻止损失扩大把它停掉了。它现在对所有人都不可用。AI 的判断：{0}", "This service showed signs of a break-in and was at severe risk, so AI stopped it to limit the damage. It is now unavailable to everyone. AI's reasoning: {0}"],
   ["先看同一时间的其他待处理事项，确认是不是真的被入侵。处理完（或确认是误判）后点「恢复服务」；恢复后 24 小时内 AI 不会再自动停止它。", "Check the other pending items from the same time to see whether it was really a break-in. When that is dealt with, or if it was a mistake, choose “Restore service”. AI will not stop it again for 24 hours after that."],
-  ["AI 巡检验证漏洞时留下的记录", "Left by AI while it verified a flaw"],
-  ["AI 巡检为了确认一个漏洞是不是真的存在，向你的网站发了一个验证请求，网站程序因此启动了命令行。这是巡检自己引起的，不是别人在攻击。但它也说明那个漏洞是真的：外面的人发同样的请求，会得到同样的结果。", "To find out whether a flaw is real, the AI review sent your website a test request, and the web application started a shell. The review caused this itself. Nobody else attacked. But it shows that the flaw is real: anyone outside who sends the same request gets the same result."],
-  ["到「资产漏洞 → 体检」看 AI 巡检的发现，按里面的步骤修复，然后点「知道了」归档。", "Read the AI review's finding under Inventory → Posture, follow its steps to fix the flaw, then choose “Acknowledge” to archive this."],
+  ["AI 巡检期间，网站程序启动过命令行", "The web application started a shell during an AI review"],
+  ["这是旧版本留下的记录。旧版本看到两件事发生在同一时刻，就算成是 AI 巡检引起的。时间相同证明不了这一点，也可能是别人触发的。", "An older version left this record. It took two things happening at the same moment as proof that the AI review caused them. The same moment proves nothing: someone else may have caused it."],
+  ["看一下网站在那个时间的访问记录。有不认识的地址就封禁它；没有问题就点「知道了」归档。", "Look at who was visiting the site at that time. Block an address you do not recognise. If nothing is wrong, choose “Acknowledge” to archive this."],
   ["来自测试地址的模拟攻击", "Simulated attack from test addresses"],
   ["这些请求来自专门留给测试和文档使用的保留地址，真实的互联网上不存在这些地址，通常是验收脚本或攻防演练产生的。", "These requests come from addresses reserved for testing and documentation. They do not exist on the real internet. Acceptance scripts or security exercises usually cause them."],
   ["确认最近在做测试，就点「是我们做的」归档。", "If you ran a test recently, choose “Our activity” to archive this."],

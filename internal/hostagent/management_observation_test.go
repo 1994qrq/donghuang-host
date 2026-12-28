@@ -105,7 +105,7 @@ func TestManagementWebEvidenceAndCorrelationStayIndependent(t *testing.T) {
 	}
 	for _, tc := range []struct{ kind, category, source, action string }{
 		{"web_login_failure", "", "198.51.100.8", "protected"}, {"web_error_burst", "", "198.51.100.8", "protected"},
-		{"web_probe", "delayed_log", "198.51.100.8", "observed_late"}, {"web_probe", "assistant_check", "198.51.100.8", "observe"}, {"web_probe", "", "127.0.0.1", "observe"},
+		{"web_probe", "delayed_log", "198.51.100.8", "observed_late"}, {"web_probe", "", "127.0.0.1", "observe"},
 	} {
 		st := State{}
 		ev := Event{ID: "boundary", Kind: tc.kind, Category: tc.category, Source: tc.source, Time: time.Now().UTC()}

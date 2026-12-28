@@ -657,6 +657,14 @@ func (a *Agent) chatContextLocked(c Conversation, z *aliaser, now time.Time) map
 			if len(al.Places) > 0 {
 				item["places"], item["places_note"] = chatPlaces(al, z), "全部改动按所在目录归并；单独列出的文件与成批改动不在一处，需分别判断，不要因为其余是正常更新就略过"
 			}
+			if al.Visitors != nil {
+				visitors := []map[string]any{}
+				for _, v := range al.Visitors.Nearest {
+					visitors = append(visitors, map[string]any{"source": z.ip(v.Source), "time": v.Time.Format(time.RFC3339), "request": z.text(v.Method + " " + v.Path), "site": z.text(v.Site), "status": v.Status, "requests": v.Requests})
+				}
+				item["visitors_at_that_moment"], item["visitors_total"] = visitors, al.Visitors.Sources
+				item["visitors_note"] = "网站日志里同一时刻的访问，不代表是它们触发的；网站自己的任务也会启动命令行。需要结合请求路径和被启动的程序判断"
+			}
 			events := []map[string]any{}
 			for _, id := range al.placedFirst() {
 				e, ok := evidence[id]

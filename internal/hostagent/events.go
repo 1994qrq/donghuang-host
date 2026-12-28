@@ -107,6 +107,8 @@ type Alert struct {
 	Transport int `json:"transport,omitempty"`
 	// Places says where the script changes counted in this alert were made.
 	Places []AlertPlace `json:"places,omitempty"`
+	// Visitors are the addresses a site logged when its shell started.
+	Visitors *AlertVisitors `json:"visitors,omitempty"`
 }
 
 var failedSSH = regexp.MustCompile(`^Failed (?:password|publickey|keyboard-interactive/pam) for (?:invalid user )?(\S{1,64}) from (\S+) port [0-9]+(?: ssh2)?$`)

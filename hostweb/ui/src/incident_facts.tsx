@@ -1,5 +1,5 @@
 import { tr, labelsForUI } from "./language";
-import type { Detail, Event, ListenerIdentity } from "./types";
+import type { ActionRequest, Detail, Event, ListenerIdentity } from "./types";
 import { time } from "./components";
 import { ChangedPlaces } from "./changed-places";
 
@@ -131,6 +131,53 @@ function RequestRow({ e }: { e: Event }) {
         )}
       </dl>
     </div>
+  );
+}
+
+// Who the site logged when its shell started. The same moment is not proof, so
+// this says so and leaves the block to the owner.
+export function ShellVisitors({ data, act }: { data: Detail; act: (r: Partial<ActionRequest>) => void }) {
+  const v = data.visitors;
+  if (!v) return null;
+  const rows = v.nearest || [];
+  const hidden = (v.sources || 0) - rows.length;
+  return (
+    <section className="evidence-summary" aria-label={tr("当时谁在访问网站", "Who was visiting the site")}>
+      <h3>{tr("当时谁在访问网站", "Who was visiting the site")}</h3>
+      {v.state === "unread" ? (
+        <p>{tr("还没有读到那个时间的网站日志。刚发生的事请等半分钟；一直没有，就是这个网站的访问日志没有接入，或者是旧版本留下的记录。", "The site logs of that moment have not been read. If this just happened, wait half a minute. Otherwise the site's access log is not connected, or an older version left this record.")}</p>
+      ) : !rows.length ? (
+        <p>{tr("网站日志里那一刻没有访问。可能是网站自己的定时任务，也可能是请求还没有结束，日志里还没有它。", "The site logged no visits at that moment. It may be one of the site's own scheduled jobs, or a request that has not ended and is not in the log yet.")}</p>
+      ) : (
+        <>
+          <p>{tr("同一时刻在访问，不等于就是它触发的。不认识、请求又可疑的地址可以封禁。", "Visiting at the same moment does not mean it was the cause. You can block an address you do not recognise if its request looks suspicious.")}</p>
+          {rows.map((r) => (
+            <div className="receipt" key={r.source}>
+              <strong className="mono">{r.source}</strong>
+              <p className="mono">{r.method} {r.path}{r.status ? ` · ${r.status}` : ""}</p>
+              <small>
+                {time(r.time)}
+                {r.site ? ` · ${r.site}` : ""}
+                {r.requests > 1 ? tr(" · 那几秒内共 {0} 次请求", " · {0} requests within those seconds", r.requests) : ""}
+              </small>
+              {r.local ? (
+                <p className="muted">{tr("这是服务器自己发出的请求。", "This server sent the request itself.")}</p>
+              ) : r.protected ? (
+                <p className="muted">{tr("在你的白名单里，不能封禁。", "On your allowlist, so it cannot be blocked.")}</p>
+              ) : (
+                <div className="action-buttons">
+                  <button className="btn subtle" type="button" onClick={() => act({ kind: "block", source: r.source, alert_id: data.alert.id })}>
+                    {tr("封禁这个地址…", "Block this address…")}
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+          {hidden > 0 && <p className="muted">{tr("当时还有另外 {0} 个地址在访问，这里只列时间最接近的。", "{0} more addresses were visiting. Only the closest in time are listed.", hidden)}</p>}
+          {v.partial && <p className="muted">{tr("那段时间访问太多，没有全部读完，可能有遗漏。", "There were too many visits to read them all. Some may be missing.")}</p>}
+        </>
+      )}
+    </section>
   );
 }
 

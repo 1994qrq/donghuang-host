@@ -138,11 +138,6 @@ func TestAssistantOnlyTalksToThisHostsOwnPorts(t *testing.T) {
 	if !ownProbe("/login", time.Now()) {
 		t.Fatal("the log reader must know this request was the product's own")
 	}
-	// A shell the web service starts at that very moment is the product's own
-	// doing; one a minute later, or on another port, is not.
-	if !assistantCaused([]int{port}, time.Now()) || assistantCaused([]int{port}, time.Now().Add(time.Minute)) || assistantCaused([]int{tlsPort}, time.Now()) {
-		t.Fatal("the moment of the assistant's request must be remembered, and only that moment")
-	}
 	// The same request a few times in a row shows whether anything throttles it.
 	result, check = a.runCheck(checkRequest{Tool: "http_get", Port: port, Path: "/login", Count: 5}, z)
 	statuses := result["statuses"].(map[string]int)
@@ -503,37 +498,5 @@ func TestChineseTextIsNotBinary(t *testing.T) {
 		if _, binary := binaryFormat([]byte(raw)); !binary {
 			t.Errorf("%s must read as binary", name)
 		}
-	}
-}
-
-func TestWhatTheAssistantsOwnCheckSetsOffIsNotAnIntrusion(t *testing.T) {
-	a, _ := newConfiguredAgent(t)
-	now := time.Now().UTC()
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.inventory.Assets = []inventory.Asset{{ID: "web", Protocol: "tcp", Address: "0.0.0.0", Port: 18095, BindScope: "all_interfaces"}}
-	if ports := a.assetPortsLocked([]string{"web", "gone"}); len(ports) != 1 || ports[0] != 18095 {
-		t.Fatal(ports)
-	}
-	a.urgentEvidence = false
-	a.addObservationLocked(&a.state, Event{ID: "own", Kind: "web_shell", Category: "assistant_check", Source: "local", Time: now, AssetIDs: []string{"web"}, Summary: "AI 巡检向这个服务发验证请求的同一时刻：Web 服务进程派生了 shell"}, "low")
-	a.addObservationLocked(&a.state, Event{ID: "theirs", Kind: "web_shell", Source: "local", Time: now, AssetIDs: []string{"web"}, Summary: "Web 服务进程派生了 shell"}, "high")
-	kinds := map[string]string{}
-	for _, alert := range a.state.Alerts {
-		kinds[alert.ID] = alert.Kind
-	}
-	if kinds["own-alert"] != "assistant_check" || kinds["theirs-alert"] != "web_shell" {
-		t.Fatalf("the two must not merge or share a name: %+v", kinds)
-	}
-	groups := map[string]InboxGroup{}
-	for _, g := range a.inboxLocked(now) {
-		groups[g.ID] = g
-	}
-	own, theirs := groups["assistant_check"], groups["danger:web_shell"]
-	if own.Risk != riskRoutine || len(own.AlertIDs) != 1 || !strings.Contains(own.Explain, "不是别人在攻击") || theirs.Risk != riskDanger || len(theirs.AlertIDs) != 1 {
-		t.Fatalf("%+v\n%+v", own, theirs)
-	}
-	if compromiseKinds["assistant_check"] || supportingKinds["assistant_check"] {
-		t.Fatal("the assistant's own check must never count towards stopping a service")
 	}
 }

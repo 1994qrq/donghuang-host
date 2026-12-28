@@ -197,6 +197,8 @@ type Agent struct {
 	mu                agentMutex
 	processMu         sync.Mutex
 	webReadMu         sync.Mutex // one optimistic log reader; never held by control/API paths
+	siteVisits        siteVisits // the reader's own, under webReadMu
+	shellMoments      []shellMoment
 	requestFactsMu    sync.Mutex
 	requestFactsCache map[string]cachedRequestFacts
 	requestLookupBusy atomic.Bool

@@ -181,7 +181,7 @@ func (a *Agent) observeRecon(ev Event, state *State, now time.Time) (Event, bool
 	if ev.Source == "" || ev.Source == "local" || ev.Category == "self_check" {
 		return Event{}, false
 	}
-	if ev.Category == "maintenance" || ev.Category == "assistant_check" {
+	if ev.Category == "maintenance" {
 		return Event{}, false
 	}
 	if state.Sensors.Recon == nil {

@@ -143,6 +143,7 @@ install -m 0644 "$package_dir/state-delta-port-sweeps" /usr/local/share/donghuan
 install -m 0644 "$package_dir/state-delta-sensor-gzip" /usr/local/share/donghuang-host/state-delta-sensor-gzip
 install -m 0644 "$package_dir/state-delta-event-batches" /usr/local/share/donghuang-host/state-delta-event-batches
 install -m 0644 "$package_dir/audit-refresh.py" /usr/local/share/donghuang-host/audit-refresh.py
+install -m 0644 "$package_dir/syslog-copies.py" /usr/local/share/donghuang-host/syslog-copies.py
 install -m 0644 "$package_dir/donghuang-audit-refresh.service" /etc/systemd/system/donghuang-audit-refresh.service
 install -m 0644 "$package_dir/donghuang-audit-refresh.timer" /etc/systemd/system/donghuang-audit-refresh.timer
 install -m 0644 "$package_dir/service-control.py" /usr/local/share/donghuang-host/service-control.py
@@ -213,6 +214,9 @@ systemctl daemon-reload
 if command -v auditctl >/dev/null 2>&1; then
   systemctl enable --now donghuang-audit-refresh.timer
   systemctl start donghuang-audit-refresh.service || echo 'Audit sensor adapter needs attention; inspect /run/donghuang-sensors.json.' >&2
+  # The text logs need no second copy of these records. Never fatal: a host that
+  # keeps its copies is still protected.
+  "$python_bin" -I /usr/local/share/donghuang-host/syslog-copies.py --install || echo 'rsyslog was left as it was; see /etc/rsyslog.d/10-donghuang.conf.' >&2
 fi
 # The stop helper only acts on requests the agent files; it stops nothing by itself.
 systemctl enable --now donghuang-service-control.path

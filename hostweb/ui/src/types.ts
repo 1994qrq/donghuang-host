@@ -51,6 +51,18 @@ export type Alert = {
   compromise_state?: string;
   places?: AlertPlace[];
 };
+// An address the site logged around the moment its shell started.
+export type AlertVisitor = {
+  source: string;
+  time: string;
+  method?: string;
+  path?: string;
+  site?: string;
+  status?: number;
+  requests: number;
+  local?: boolean;
+  protected?: boolean;
+};
 // A file, the files in a directory, or a directory with all below it.
 export type AlertPlace = {
   path: string;
@@ -327,6 +339,7 @@ export type Page<T> = {
 };
 export type Detail = {
   automatic_followups?: Action[];
+  visitors?: { state: "unread" | "read"; nearest?: AlertVisitor[]; sources?: number; partial?: boolean };
   source_protection?: SourceProtection;
   strategy_suggestions?: {
     id: number;

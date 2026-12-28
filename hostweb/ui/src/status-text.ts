@@ -138,6 +138,7 @@ export const statusSentences: readonly Pair[] = [
   ["证据存储异常，暂停写操作", "Evidence storage has a fault. Changes are paused."],
   ["在不封禁名单里", "on the never-block list"],
   ["没有开启网站攻击自动封禁", "automatic blocking of web attacks is off"],
+  ["你标记过误报", "you marked its alerts as false positives"],
   ["内网地址，可能是反向代理", "internal address, possibly a reverse proxy"],
   // Rule reasons
   ["Web 服务进程派生了 shell；需核对是否为应用预期行为", "A web service process started a shell. Check whether the application is meant to do this."],

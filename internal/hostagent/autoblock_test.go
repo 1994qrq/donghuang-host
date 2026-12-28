@@ -394,6 +394,8 @@ func TestProtectionDetailNamesLoginSourcesAndReplaysTheRules(t *testing.T) {
 		Alert{ID: "scan", Kind: "web_probe", Source: "203.0.113.5", Severity: "medium", Time: now, Count: 9},
 		Alert{ID: "proxy", Kind: "web_probe", Source: "10.0.0.5", Severity: "medium", Time: now, Count: 30},
 		Alert{ID: "once", Kind: "web_probe", Source: "203.0.113.6", Severity: "medium", Time: now, Count: 1},
+		Alert{ID: "scan-too", Kind: "web_recon", Pattern: "recon_sensitive", Source: "203.0.113.5", Severity: "high", Time: now, Count: 1},
+		Alert{ID: "404s", Kind: "web_recon", Pattern: "recon_slow", Source: "203.0.113.7", Severity: "medium", Time: now, Count: 40},
 	)
 	detail := a.protectionDetail([]string{"198.51.100.7/32"}, true)
 	logins := detail["login_sources"].([]loginSource)
@@ -403,6 +405,9 @@ func TestProtectionDetailNamesLoginSourcesAndReplaysTheRules(t *testing.T) {
 	spared := map[string]string{}
 	for _, c := range detail["candidates"].([]blockCandidate) {
 		spared[c.Source] = c.Spared
+	}
+	if detail["candidates_blocked"] != 2 || detail["candidates_spared"] != 2 {
+		t.Fatalf("an address is counted once, whatever it did: %+v", detail)
 	}
 	if len(spared) != 4 || spared["203.0.113.4"] != "" || spared["203.0.113.5"] != "" || spared["198.51.100.7"] == "" || spared["10.0.0.5"] == "" {
 		t.Fatalf("the replay must show who would be blocked and who is spared: %+v", spared)

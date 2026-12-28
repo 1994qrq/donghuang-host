@@ -74,13 +74,20 @@ type loginSource struct {
 }
 
 type blockCandidate struct {
-	Source string    `json:"source"`
-	Kind   string    `json:"kind"`
-	Label  string    `json:"label"`
+	Source string `json:"source"`
+	// Labels name everything on record that automatic blocking acts on.
+	Labels []string  `json:"labels"`
 	Count  int       `json:"count"`
 	Last   time.Time `json:"last"`
 	// Why this source would be left alone, when it would be.
 	Spared string `json:"spared,omitempty"`
+}
+
+// blockCandidates lists some of the sources and counts all of them.
+type blockCandidates struct {
+	Listed  []blockCandidate
+	Blocked int
+	Spared  int
 }
 
 func singleAddress(ip netip.Addr) string {
@@ -132,61 +139,98 @@ func (a *Agent) loginSourcesLocked() []loginSource {
 	return out
 }
 
-// blockCandidatesLocked replays the retained alerts against the automatic
-// blocking rules. allow is the allowlist the owner is about to save.
-func (a *Agent) blockCandidatesLocked(allow []string, web bool) []blockCandidate {
+// blockRule says whether a retained alert is of a kind that automatic blocking
+// acts on, and whether that needs the web option. It names the same alerts as
+// Process and autoBlockWebSources do.
+func blockRule(alert *Alert) (web, ok bool) {
+	switch {
+	case alert.Action == "observed_late":
+		// Read long after it happened; never a reason to block.
+		return false, false
+	case credentialGuess(alert):
+		return false, true
+	case alert.Kind == "web_probe":
+		return true, max(1, alert.Count) >= webProbeBlockThreshold
+	case alert.Kind == "web_honeypot", webReconBlockable(alert), widePortScan(alert):
+		return true, true
+	}
+	return false, false
+}
+
+// blockCandidatesLocked reads the retained alerts for sources that did what
+// automatic blocking acts on. It is a record of the past: the alerts were
+// raised under the settings of their time. allow is the allowlist the owner is
+// about to save.
+func (a *Agent) blockCandidatesLocked(allow []string, web bool) blockCandidates {
 	policy := a.config.Clone()
 	policy.ManagementAllowlist = append(policy.ManagementAllowlist, allow...)
-	byKey := map[string]*blockCandidate{}
-	for _, alert := range a.state.Alerts {
-		if alert.Kind != "ssh_bruteforce" && alert.Kind != "web_probe" && alert.Kind != "service_connect" && alert.Kind != "web_blind_probe" {
-			continue
-		}
-		if alert.Kind == "service_connect" && alert.Severity != "high" {
-			// The sustained level can be a program whose protocol has no login
-			// at all; only the count no client reaches is offered for blocking.
-			continue
-		}
+	now := time.Now()
+	bySource := map[string]*blockCandidate{}
+	for i := range a.state.Alerts {
+		alert := &a.state.Alerts[i]
+		needsWeb, ok := blockRule(alert)
 		ip, err := netip.ParseAddr(alert.Source)
-		if err != nil {
+		if !ok || err != nil {
 			continue
 		}
-		count := max(1, alert.Count)
-		if alert.Kind == "web_probe" && count < webProbeBlockThreshold {
+		spared := ""
+		switch {
+		case policy.Protected(ip):
+			spared = "在不封禁名单里"
+		case alert.Kind != "ssh_bruteforce" && privateSource(ip):
+			spared = "内网地址，可能是反向代理"
+		case alert.Kind != "ssh_bruteforce" && ownerCalledItFalsePositive(&a.state, alert.Source, now):
+			spared = "你标记过误报"
+		case needsWeb && !web:
+			spared = "没有开启网站攻击自动封禁"
+		}
+		source := ip.Unmap().String()
+		c := bySource[source]
+		if c == nil || c.Spared != "" && spared == "" {
+			// One rule that would block outweighs others that would not.
+			c = &blockCandidate{Source: source, Spared: spared}
+			bySource[source] = c
+		} else if c.Spared == "" && spared != "" {
 			continue
 		}
-		key := alert.Kind + "|" + alert.Source
-		c := byKey[key]
-		if c == nil {
-			c = &blockCandidate{Source: alert.Source, Kind: alert.Kind, Label: kindLabel(alert.Kind)}
-			switch {
-			case policy.Protected(ip):
-				c.Spared = "在不封禁名单里"
-			case alert.Kind == "web_probe" && !web:
-				c.Spared = "没有开启网站攻击自动封禁"
-			case alert.Kind == "web_probe" && privateSource(ip):
-				c.Spared = "内网地址，可能是反向代理"
-			}
-			byKey[key] = c
-		}
-		c.Count += count
+		c.Labels = appendString(c.Labels, kindLabel(alert.Kind))
+		c.Count += max(1, alert.Count)
 		if alert.Time.After(c.Last) {
 			c.Last = alert.Time
 		}
 	}
-	out := []blockCandidate{}
-	for _, c := range byKey {
-		out = append(out, *c)
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if (out[i].Spared == "") != (out[j].Spared == "") {
-			return out[i].Spared == ""
+	out := blockCandidates{Listed: []blockCandidate{}}
+	for _, c := range bySource {
+		out.Listed = append(out.Listed, *c)
+		if c.Spared == "" {
+			out.Blocked++
+		} else {
+			out.Spared++
 		}
-		return out[i].Last.After(out[j].Last)
-	})
-	if len(out) > 20 {
-		out = out[:20]
 	}
+	sort.Slice(out.Listed, func(i, j int) bool {
+		a, b := out.Listed[i], out.Listed[j]
+		if (a.Spared == "") != (b.Spared == "") {
+			return a.Spared == ""
+		}
+		if !a.Last.Equal(b.Last) {
+			return a.Last.After(b.Last)
+		}
+		return a.Source < b.Source
+	})
+	// Keep room for the spared ones: they are why an owner trusts the list.
+	kept := []blockCandidate{}
+	blocked, spared := 0, 0
+	for _, c := range out.Listed {
+		if c.Spared == "" && blocked < 6 {
+			blocked++
+			kept = append(kept, c)
+		} else if c.Spared != "" && spared < 4 {
+			spared++
+			kept = append(kept, c)
+		}
+	}
+	out.Listed = kept
 	return out
 }
 
@@ -214,7 +258,10 @@ func (a *Agent) protectionDetail(allow []string, web bool) map[string]any {
 	out["revision"] = a.revision
 	out["management_allowlist"] = append([]string{}, a.config.ManagementAllowlist...)
 	out["login_sources"] = a.loginSourcesLocked()
-	out["candidates"] = a.blockCandidatesLocked(allow, web)
+	candidates := a.blockCandidatesLocked(allow, web)
+	out["candidates"] = candidates.Listed
+	out["candidates_blocked"] = candidates.Blocked
+	out["candidates_spared"] = candidates.Spared
 	out["web_threshold"] = webProbeBlockThreshold
 	out["ssh_threshold"] = a.config.FailureThreshold
 	out["window_seconds"] = a.config.WindowSeconds

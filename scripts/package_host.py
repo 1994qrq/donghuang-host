@@ -18,7 +18,7 @@ names += ['VERSION', 'update.py', 'deploy-gateway.py']
 names += ['release-store.py', 'update-control.py', 'donghuang-update-control.service', 'donghuang-update-control.timer', 'donghuang-update-control.path']
 names += ['resource-profile.py', 'console-admin.py', 'bootstrap.sh', 'THIRD-PARTY.txt', 'snapshot-read-limit', 'snapshot-item-limit', 'state-codec-gzip', 'state-delta-port-sweeps', 'state-delta-sensor-gzip']
 names += ['state-delta-event-batches', 'snapshot-codec-gzip']
-names += ['log-routing.py']
+names += ['syslog-copies.py']
 names += ['LICENSE', 'COMMERCIAL-LICENSE.md', 'THIRD_PARTY_NOTICES', 'LICENSES.md', 'OFL-Cinzel.txt', 'OFL-JetBrainsMono.txt', 'OFL-MaShanZheng.txt', 'OFL-NotoSerifCJK.txt']
 checksummed = {line.split(maxsplit=1)[1].lstrip('*') for line in (package / 'SHA256SUMS').read_text().splitlines() if line.strip()}
 if checksummed != set(names) - {'SHA256SUMS'}:

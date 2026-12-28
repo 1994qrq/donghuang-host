@@ -37,7 +37,7 @@ const closeReasons: Record<string, string> = labelsForUI(() => ({
   stale: tr("旧提醒归档：证据已按容量清理，之后未再出现", "Old alert archived. Evidence expired and activity did not recur."),
   handled: tr("已自动封禁的攻击来源，确认归档", "Confirmed archive of automatically blocked activity"),
   background: tr("公网常见的扫描与猜密码，未见入侵迹象，确认归档", "Routine scanning or guessing, no signs of intrusion seen. Archive confirmed."),
-  assistant_check: tr("AI 巡检的验证请求引起，确认归档", "AI verification request. Archive confirmed."),
+  assistant_check: tr("已核对当时的访问记录，确认归档", "Requests of that moment checked. Archive confirmed."),
 }));
 
 function closeLabel(g: InboxGroup) {

@@ -975,14 +975,14 @@ export function AIPage({ api, revision, refresh }: { api: API; revision: number;
               const preview = await api<unknown>("/api/v1/ai/export-preview");
               const w = window.open("", "_blank");
               if (w) {
-                w.document.title = tr("外发内容预览", "Data preview");
+                w.document.title = tr("服务器清单预览", "Server inventory preview");
                 w.document.body.replaceChildren();
                 const pre = w.document.createElement("pre");
                 pre.textContent = JSON.stringify(preview, null, 2);
                 w.document.body.appendChild(pre);
               }
             }}>
-              {tr("查看实际外发内容", "Inspect outgoing data")}
+              {tr("预览会发送的服务器清单", "Preview the server inventory that is sent")}
             </a>
           </div>
         </Panel>

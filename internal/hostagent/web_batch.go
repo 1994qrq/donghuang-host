@@ -258,6 +258,12 @@ func (a *Agent) readWebLogsAt(ctx context.Context, root string, now time.Time) {
 			exposureChecks = append(exposureChecks, *check)
 		}
 	}
+	visits := a.siteVisits.with(events, now)
+	shells := a.dueShells(batches, now)
+	if len(shells) > 0 {
+		prepare()
+		urgent = attachVisitors(&state, visits, shells) || urgent
+	}
 	sort.SliceStable(serviceEvents, func(i, j int) bool { return serviceEvents[i].Time.Before(serviceEvents[j].Time) })
 	for _, ev := range serviceEvents {
 		a.applyServiceObservation(ev, &state, now, securityEvidence)
@@ -325,6 +331,8 @@ func (a *Agent) readWebLogsAt(ctx context.Context, root string, now time.Time) {
 	}
 	a.publishWebSourcesLocked(statuses, scannedSites, scannedGaps, rediscover)
 	a.mu.Unlock()
+	a.siteVisits = visits
+	a.settleShells(shells, now)
 	// Any candidate forces a successful durable commit above, even if its
 	// threshold was reached using an earlier pending client window.
 	a.autoBlockWebSources(ctx, scanners, now)

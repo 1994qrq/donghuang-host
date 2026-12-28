@@ -101,7 +101,7 @@ func (d *Detector) observeReply(ev Event, now time.Time) (Event, bool) {
 	if ev.Source == "" || ev.Source == "local" || ev.Kind != "web_access" && ev.Kind != "web_probe" && ev.Kind != "web_honeypot" {
 		return Event{}, false
 	}
-	if ev.Category == "self_check" || ev.Category == "maintenance" || ev.Category == "assistant_check" {
+	if ev.Category == "self_check" || ev.Category == "maintenance" {
 		return Event{}, false
 	}
 	// A zero length is either a 304/HEAD or a log format that does not carry

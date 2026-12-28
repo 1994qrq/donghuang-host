@@ -141,6 +141,7 @@ if [ -f /usr/local/share/donghuang-host/service-control.py ]; then "$python_bin"
 if [ -f /etc/systemd/system/donghuang-audit-refresh.timer ]; then systemctl disable --now donghuang-audit-refresh.timer; fi
 if [ -f /etc/systemd/system/donghuang-audit-refresh.service ]; then systemctl stop donghuang-audit-refresh.service; fi
 if [ -f /usr/local/share/donghuang-host/audit-refresh.py ]; then "$python_bin" /usr/local/share/donghuang-host/audit-refresh.py --remove; fi
+if [ -f /usr/local/share/donghuang-host/syslog-copies.py ]; then "$python_bin" -I /usr/local/share/donghuang-host/syslog-copies.py --remove; fi
 # Distinguish a missing table from permission / netlink failures.
 tables_json="$(nft -j list tables)"
 has_table="$(TABLES_JSON="$tables_json" "$python_bin" -I - <<'PY'

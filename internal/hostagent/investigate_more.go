@@ -232,45 +232,6 @@ func (a *Agent) ownListener(port int) (inventory.Asset, string, bool) {
 	return *found, localAddress(found.Address), true
 }
 
-// assistantAsked remembers when the assistant sent requests to which of this
-// host's ports. A request that proves a hole is real can make the web
-// service start a shell; that record is then the product's own doing and
-// must not read as an intruder's.
-var assistantAsked struct {
-	sync.Mutex
-	spans []askedSpan
-}
-
-type askedSpan struct {
-	port     int
-	from, to time.Time
-}
-
-func noteAssistantRequest(port int, from, to time.Time) {
-	assistantAsked.Lock()
-	defer assistantAsked.Unlock()
-	if assistantAsked.spans = append(assistantAsked.spans, askedSpan{port, from, to}); len(assistantAsked.spans) > 256 {
-		assistantAsked.spans = assistantAsked.spans[len(assistantAsked.spans)-256:]
-	}
-}
-
-// assistantCaused reports whether the assistant was asking one of these
-// ports at that moment. The window is the request itself and a breath on
-// either side, so that an intruder cannot hide behind a check made minutes
-// earlier.
-func assistantCaused(ports []int, at time.Time) bool {
-	assistantAsked.Lock()
-	defer assistantAsked.Unlock()
-	for _, span := range assistantAsked.spans {
-		for _, port := range ports {
-			if port == span.port && !at.Before(span.from.Add(-time.Second)) && !at.After(span.to.Add(2*time.Second)) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 const notOwnPort = chatError("这个端口上没有这台服务器自己的监听服务；这个工具只访问本机的端口，先用 listeners 看有哪些")
 
 // The assistant may ask what any visitor could ask and nothing more. A
@@ -342,7 +303,6 @@ func (a *Agent) checkHTTP(parent context.Context, r checkRequest, z *aliaser) (m
 	}
 	plain, _, _ := strings.Cut(target, "?")
 	noteOwnPath(plain, now)
-	defer func() { noteAssistantRequest(r.Port, now, time.Now()) }()
 	client := probeClient()
 	ctx, cancel := context.WithTimeout(parent, 20*time.Second)
 	defer cancel()

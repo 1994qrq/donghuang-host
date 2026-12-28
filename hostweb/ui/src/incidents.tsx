@@ -53,7 +53,7 @@ import {
   canSuppress,
 } from "./triage";
 import { AnalyzeButton } from "./chat";
-import { IncidentFacts } from "./incident_facts";
+import { IncidentFacts, ShellVisitors } from "./incident_facts";
 import { placesOf } from "./changed-places";
 import { Remedies, StoppedServices } from "./guard";
 export type Props = {
@@ -473,6 +473,7 @@ function AlertDetail({
         </div>)}
       </section>}
       <IncidentFacts data={data} />
+      <ShellVisitors data={data} act={act} />
       <dl className="detail-facts">
         <div>
           <dt>{tr("来源", "Source")}</dt>

@@ -37,12 +37,6 @@ func (f auditFinding) emit(tag, kind, summary, severity, p string) {
 		ev.Detail += "；维护依据：" + op
 		severity = "info"
 	}
-	if (kind == "web_shell" || kind == "web_egress") && assistantCaused(a.assetPortsLocked(assets), r.Time) {
-		ev.Category = "assistant_check"
-		ev.Summary = "AI 巡检向这个服务发验证请求的同一时刻：" + ev.Summary
-		ev.Detail += "；时间与 AI 巡检发出的请求吻合"
-		severity = "low"
-	}
 	if kind == "web_egress" {
 		ev.Destination = r.Address
 		ev.Port = r.Port
@@ -54,8 +48,12 @@ func (f auditFinding) emit(tag, kind, summary, severity, p string) {
 			}
 		}
 	}
-	if filed := a.fileObservationLocked(state, ev, severity, now); kind == "web_script_write" {
+	filed := a.fileObservationLocked(state, ev, severity, now)
+	switch kind {
+	case "web_script_write":
 		a.correlateUploadLocked(state, filed, now)
+	case "web_shell":
+		a.noteShellLocked(state, filed)
 	}
 }
 

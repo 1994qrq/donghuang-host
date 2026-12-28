@@ -55,7 +55,7 @@ func TestInboxCountsProjectionSharesAllClassificationBranches(t *testing.T) {
 	}{
 		{"source", "web_probe", nil, riskAttention},
 		{"stopped", "service_stopped", nil, riskDanger},
-		{"assistant", "assistant_check", nil, riskRoutine},
+		{"assistant", "assistant_check", nil, riskAttention},
 		{"test", "web_probe", func(a *Agent) { a.state.Alerts[0].Source = "192.0.2.1" }, riskRoutine},
 		{"confirmed_test", "web_probe", func(a *Agent) { a.state.Alerts[0].Source = "192.0.2.1"; a.state.Alerts[0].Compromise = "confirmed" }, riskDanger},
 		{"speed_medium", "machine_speed", nil, riskAttention},

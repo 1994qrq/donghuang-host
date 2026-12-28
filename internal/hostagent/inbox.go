@@ -200,7 +200,7 @@ type inboxCopy struct{ title, explain, advice string }
 
 var dangerCopy = map[string]inboxCopy{
 	"web_shell": {"网站程序启动了命令行", "网站服务本不该去启动 shell。这通常意味着有人利用网站漏洞在服务器上执行命令，也可能是网站本身的正常功能（例如调用脚本）。",
-		"如果你没有在做攻击测试，也确认网站没有调用命令的功能，请立即查看详情并限制该网站端口，然后修复对应漏洞。"},
+		"点「查看并处置」，看当时有谁在访问网站。网站本来就会调用命令（例如生成缩略图、验证登录），可以归档；不认识的地址可以直接封禁，然后更新网站程序。"},
 	"web_script_write": {"网站目录里出现了新的脚本文件", "网站目录中的脚本被新增或修改。攻击者常用这种方式放置后门，网站发布更新也会产生同样的变化。",
 		"如果最近没有发布网站，请查看详情核对文件，确认不是你上传的就删除它并修改网站后台密码。"},
 	"ssh_success_after_failures": {"多次密码错误后有人登录成功", "同一来源先连续输错密码，随后登录成功，这是密码被猜中的典型迹象。",
@@ -485,9 +485,11 @@ func (a *Agent) inboxProjectionContext(ctx context.Context, now time.Time, names
 			}
 			add("stopped:"+unit, g, alert, p.text)
 		case !compromised && alert.Kind == "assistant_check":
-			add("assistant_check", InboxGroup{Kind: "assistant_check", Risk: riskRoutine, Title: "AI 巡检验证漏洞时留下的记录",
-				Explain: "AI 巡检为了确认一个漏洞是不是真的存在，向你的网站发了一个验证请求，网站程序因此启动了命令行。这是巡检自己引起的，不是别人在攻击。但它也说明那个漏洞是真的：外面的人发同样的请求，会得到同样的结果。",
-				Advice:  "到「资产漏洞 → 体检」看 AI 巡检的发现，按里面的步骤修复，然后点「知道了」归档。"}, alert, alert.Summary)
+			// Written by versions before v0.2.5, which took the same moment for
+			// the cause. Nothing creates these any more.
+			add("assistant_check", InboxGroup{Kind: "assistant_check", Risk: riskAttention, Title: "AI 巡检期间，网站程序启动过命令行",
+				Explain: "这是旧版本留下的记录。旧版本看到两件事发生在同一时刻，就算成是 AI 巡检引起的。时间相同证明不了这一点，也可能是别人触发的。",
+				Advice:  "看一下网站在那个时间的访问记录。有不认识的地址就封禁它；没有问题就点「知道了」归档。"}, alert, alert.Summary)
 		case !compromised && testSource(alert.Source) && alert.Action != "protected" && !managementSource(alert.Source):
 			add("test", InboxGroup{Kind: "test_traffic", Risk: riskRoutine, Title: "来自测试地址的模拟攻击",
 				Explain: "这些请求来自专门留给测试和文档使用的保留地址，真实的互联网上不存在这些地址，通常是验收脚本或攻防演练产生的。",

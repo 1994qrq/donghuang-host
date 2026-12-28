@@ -28,12 +28,12 @@ type Protection = {
   }[];
   candidates: {
     source: string;
-    kind: string;
-    label: string;
+    labels: string[];
     count: number;
     last: string;
     spared?: string;
   }[];
+  candidates_blocked: number;
   web_threshold: number;
   ssh_threshold: number;
   window_seconds: number;
@@ -263,38 +263,40 @@ export function EnableProtection({
 
             <section>
               <h3>
-                <b>{tr("三", "3")}</b>{tr("如果早就开着", "What would have been blocked")}
+                <b>{tr("三", "3")}</b>{tr("以前有谁攻击过", "Past attacks on record")}
               </h3>
               {would.length ? (
                 <>
                   <p className="protect-lead">
-                    {tr("按现在保留的记录，这 ", "From retained records, ")}{tr("{0} 个地址会被自动封禁：", "{0} sources would qualify: ", would.length)}
+                    {tr("记录里有 {0} 个地址做过会被自动封禁的事。", "{0} addresses on record did something that automatic blocking acts on.", view.candidates_blocked)}
+                    {view.candidates_blocked > would.length && tr("下面是最近的 {0} 个。", " These are the latest {0}.", would.length)}
                   </p>
                   <ul className="protect-replay">
-                    {would.slice(0, 6).map((c) => (
-                      <li key={c.kind + c.source}>
+                    {would.map((c) => (
+                      <li key={c.source}>
                         <code>{c.source}</code>
                         <span>
-                          {recordText(c.label)}
+                          {c.labels.map(recordText).join(tr("、", ", "))}
                           {c.count > 1 ? tr(" · {0} 次", " · {0} times", c.count) : ""}
                         </span>
                         <time>{shortTime(c.last)}</time>
                       </li>
                     ))}
                   </ul>
+                  <p className="help">{tr("这是历史记录，按当时的设置统计。开启后只处理新的攻击，不会回头封这些地址。", "This is history, counted under the settings of that time. Once enabled, only new attacks are handled. These addresses are not blocked retroactively.")}</p>
                 </>
               ) : (
                 <p className="protect-lead">
-                  {tr("现在保留的记录里，没有地址达到封禁条件。开启后，新的攻击来了会自动处理。", "No retained sources meet the threshold. New attacks will be evaluated after activation.")}
+                  {tr("记录里没有会被自动封禁的地址。开启后，新的攻击来了会自动处理。", "No address on record did anything that automatic blocking acts on. New attacks will be handled once it is enabled.")}
                 </p>
               )}
               {spared.length > 0 && (
                 <ul className="protect-replay spared">
-                  {spared.slice(0, 4).map((c) => (
-                    <li key={c.kind + c.source}>
+                  {spared.map((c) => (
+                    <li key={c.source}>
                       <code>{c.source}</code>
                       <span>
-                        {recordText(c.label)}
+                        {c.labels.map(recordText).join(tr("、", ", "))}
                         {c.count > 1 ? tr(" · {0} 次", " · {0} times", c.count) : ""}
                       </span>
                       <em>{tr("不封禁：", "Exempt: ")}{recordText(c.spared)}</em>

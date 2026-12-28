@@ -383,6 +383,9 @@ func (a *Agent) alertDetail(id string) (map[string]any, bool) {
 		sort.Slice(events, func(i, j int) bool { return events[i].Time.Before(events[j].Time) })
 		result := map[string]any{"alert": alertWithSourceResponse(alertItem(alert, a.state.Reviews), sourceResponseIndex(a.state.Actions)), "evidence": events, "missing_evidence": len(ids) - len(events), "port_count": len(ports), "strategy_suggestions": a.suggestedCapabilitiesLocked(alert), "correlation": a.correlationDetailsLocked(alert), "actions": a.actionsForAlertLocked(id, alert.Source)}
 		result["automatic_followups"] = a.automaticFollowupsLocked(alert)
+		if visitors := a.visitorsLocked(alert); visitors != nil {
+			result["visitors"] = visitors
+		}
 		if validIP(alert.Source) {
 			result["source_protection"] = a.sourceProtectionLocked(alert.Source, time.Now())
 		}

@@ -41,14 +41,14 @@ cp deploy/linux/update.py deploy/linux/deploy-gateway.py "$package_path/"
 cp deploy/linux/repair-package-rules.json "$package_path/"
 cp deploy/linux/release-store.py deploy/linux/update-control.py deploy/linux/donghuang-update-control.service deploy/linux/donghuang-update-control.timer deploy/linux/donghuang-update-control.path "$package_path/"
 cp deploy/linux/resource-profile.py deploy/linux/snapshot-read-limit deploy/linux/snapshot-item-limit deploy/linux/snapshot-codec-gzip deploy/linux/state-codec-gzip deploy/linux/state-delta-port-sweeps deploy/linux/state-delta-sensor-gzip deploy/linux/state-delta-event-batches "$package_path/"
-cp deploy/linux/log-routing.py "$package_path/"
+cp deploy/linux/syslog-copies.py "$package_path/"
 cp LICENSE COMMERCIAL-LICENSE.md THIRD_PARTY_NOTICES hostweb/ui/fonts/{LICENSES.md,OFL-Cinzel.txt,OFL-JetBrainsMono.txt,OFL-MaShanZheng.txt,OFL-NotoSerifCJK.txt} "$package_path/"
 cp THIRD_PARTY_NOTICES "$package_path/THIRD-PARTY.txt"
 printf '%s\n' "$release_version" > "$package_path/VERSION"
 chmod 0755 "$package_path/donghuang-host" "$package_path/install.sh" "$package_path/uninstall.sh" "$package_path/verify-netns.sh"
 printf '%s\n' "$target_arch" > "$package_path/ARCH"
 (cd "$package_path" && sha256sum donghuang-host host.json donghuang-host.service 99-donghuang-host.rules install.sh uninstall.sh verify-netns.sh README.md ARCH VERSION update.py deploy-gateway.py release-store.py update-control.py donghuang-update-control.service donghuang-update-control.timer donghuang-update-control.path audit-refresh.py donghuang-audit-refresh.service donghuang-audit-refresh.timer service-control.py donghuang-service-control.service donghuang-service-control.path repair-control.py repair_policy.py repair_container.py repair-authorize.py repair_authority.py repair_host.py repair_packages.py repair_service_autonomy.py autonomy-check.py donghuang-repair-control.service resource-profile.py > SHA256SUMS)
-(cd "$package_path" && sha256sum repair-package-rules.json console-admin.py bootstrap.sh THIRD-PARTY.txt snapshot-read-limit snapshot-item-limit snapshot-codec-gzip state-codec-gzip state-delta-port-sweeps state-delta-sensor-gzip state-delta-event-batches log-routing.py >> SHA256SUMS)
+(cd "$package_path" && sha256sum repair-package-rules.json console-admin.py bootstrap.sh THIRD-PARTY.txt snapshot-read-limit snapshot-item-limit snapshot-codec-gzip state-codec-gzip state-delta-port-sweeps state-delta-sensor-gzip state-delta-event-batches syslog-copies.py >> SHA256SUMS)
 (cd "$package_path" && sha256sum LICENSE COMMERCIAL-LICENSE.md THIRD_PARTY_NOTICES LICENSES.md OFL-Cinzel.txt OFL-JetBrainsMono.txt OFL-MaShanZheng.txt OFL-NotoSerifCJK.txt >> SHA256SUMS)
 "$py" -B scripts/package_host.py "$package_path"
 sha256sum "$package_path.tar.gz"

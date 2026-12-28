@@ -94,7 +94,7 @@ export const kindNames: Record<string, string> = labelsForUI(() => ({
   web_login_after_failures: tr("连续猜网站密码之后被放行", "Let in after repeated web login guesses"),
   web_access: tr("网站访问", "Web traffic"),
   web_shell: tr("网站程序启动了命令行", "Shell launched by web application"),
-  assistant_check: tr("AI 巡检验证时触发", "Triggered during AI verification"),
+  assistant_check: tr("AI 巡检期间启动过命令行（旧记录）", "Shell started during an AI review (old record)"),
   web_mail: tr("网站寄出了邮件", "Mail sent by a web application"),
   web_script_write: tr("网站脚本或权限发生变化", "Web script or permission changed"),
   web_script_rewrite: tr("网站程序反复改写同类脚本", "Web application keeps rewriting similar scripts"),

@@ -478,7 +478,7 @@ func (a *Agent) addObservationLocked(state *State, ev Event, severity string) bo
 	if severity == "" || ev.Time.Before(state.Sensors.LearningUntil) && ev.Category != "delayed_log" && learningSuppressesAlert(ev.Kind) {
 		return true
 	}
-	if severity != "info" && ev.Category != "maintenance" && ev.Category != "assistant_check" {
+	if severity != "info" && ev.Category != "maintenance" {
 		a.urgentEvidence = true
 	}
 	// An event that names what caused it keeps those references on the alert.
@@ -495,7 +495,7 @@ func (a *Agent) addObservationLocked(state *State, ev Event, severity string) bo
 		switch {
 		case ev.Category == "delayed_log":
 			alert.Action, alert.ActionDetail = "observed_late", "日志超出实时检测窗口，仅保留证据；没有据此封禁，也不能追溯当时的白名单。"
-		case !a.status.Replay && ev.Category != "assistant_check" && ev.Category != "self_check" && ev.Category != "maintenance" && a.config.managementSource(ip):
+		case !a.status.Replay && ev.Category != "self_check" && ev.Category != "maintenance" && a.config.managementSource(ip):
 			alert.Action, alert.ActionDetail = "protected", "处理这条日志时，来源命中管理 IP 白名单；保留告警和证据，未封禁该来源。请核对目标服务是否受影响。"
 		}
 	}
@@ -512,26 +512,10 @@ func (a *Agent) addObservationLocked(state *State, ev Event, severity string) bo
 		alert.Severity = "info"
 		alert.ActionDetail = "维护归类由写入者或包记录支持；原始证据保留"
 	}
-	// What the assistant's own request set off is kept, under its own name:
-	// it is neither an intrusion to act on nor something to leave unrecorded.
-	if ev.Category == "assistant_check" {
-		alert.Kind = "assistant_check"
-		alert.ActionDetail = "由 AI 巡检的验证请求引起；原始证据保留"
-	}
 	mergeObservationAlert(state, alert)
 	return true
 }
 
-// assetPortsLocked gives the listening ports of the assets with these IDs.
-func (a *Agent) assetPortsLocked(ids []string) []int {
-	ports := []int{}
-	for _, asset := range a.inventory.Assets {
-		if asset.Port > 0 && stringIn(ids, asset.ID) {
-			ports = append(ports, int(asset.Port))
-		}
-	}
-	return ports
-}
 func mergeObservationAlert(state *State, alert Alert) {
 	key := func(a Alert) string { return a.Kind + "|" + a.Source + "|" + strings.Join(a.AssetIDs, ",") }
 	for i := len(state.Alerts) - 1; i >= 0; i-- {
