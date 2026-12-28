@@ -26,7 +26,7 @@ A new installation only alerts and blocks nobody. Without an AI model everything
 | Goes slowly, a different path each time | The requests of each IP are remembered for 30 minutes, across all sites on the server |
 | Looks for secret files, backups, API documents | Three different paths of this kind count as a scan |
 | Guesses passwords | Counts failed SSH sign-ins. For login pages such as WordPress, which answer a wrong password with a normal page, it checks whether the IP keeps hitting the login page |
-| Guesses from many IPs at once | Twenty failures from five or more IPs within two minutes raise an alert of their own |
+| Guesses SSH logins from many IPs at once | Twenty failures from five or more IPs within two minutes raise an alert of their own |
 | Scans ports | Counts the ports it touched, from the firewall log |
 | Gets in | A site that starts a shell, a new script in a site folder, an outgoing connection, a new port, a new start-up entry, a scan of the internal network |
 
@@ -66,15 +66,21 @@ Each action is named after one of the Chinese [Thirty-Six Stratagems](https://en
 | Stratagem | When | What it does | Can it be undone |
 | --- | --- | --- | --- |
 | 隔岸观火 Watch the fire from across the river | Just installed, and you do not know yet what is normal | Watches and records, does nothing | Nothing to undo |
-| 以逸待劳 Rest while the enemy tires | One IP keeps connecting | Limits how fast each IP may connect to a port | Yes, or it expires |
-| 关门捉贼 Shut the door to catch the thief | Someone guesses passwords or scans your site | Blocks the IP, automatically if you like | Yes |
-| 空城计 The empty fort | A database or panel only for your own people | Lets only the IPs you enter reach the port | Yes, or it expires |
-| 上屋抽梯 Take away the ladder | An unknown script in a site folder | Quarantines the file, ends the process, disables the start-up entry. The AI may only suggest it, you confirm | Files and start-up entries yes, processes no |
-| 走为上计 Retreat is the best option | A service has been taken over | Stops that service | You can start it again |
+| 以逸待劳 Rest while the enemy tires | Someone connects too fast | Limits how fast each IP may connect to a port, TCP or UDP | Yes, or it expires |
+| 关门捉贼 Shut the door to catch the thief | Someone is attacking | Blocks the IP. What is blocked automatically is listed below | Yes |
+| 空城计 The empty fort | A service only for your own people, such as SSH, a panel, an admin site or a database | Lets only the IPs you enter reach the port. Works on any TCP or UDP port open to the outside, but not yet on ports published by Docker | Yes, or it expires |
+| 上屋抽梯 Take away the ladder | An unknown file, process or start-up entry on the server | Quarantines the file, ends the process, disables the start-up entry. The AI may only suggest it, you confirm | Files and start-up entries yes, processes no |
+| 走为上计 Retreat is the best option | A service has been taken over | Stops that service. SSH, networking, logging and Donghuang itself are never stopped | You can start it again |
 
 ![The stratagems in the console](docs/brand/strategies-en.png)
 
 *Protection → Strategies in the console. The two uses of the block are from the simulated attack above.*
+
+What leads to an automatic block:
+
+- **Once automatic blocking is on**: guessing SSH logins, and hammering services with a login such as databases, remote desktop or FTP.
+- **If you also tick the second option**: port scans, repeated attacks on a site, hunting for secret files and backups, touching a decoy path.
+- **Alert only, you block it yourself**: guessing website logins.
 
 The first block lasts 10 minutes. If the address comes back within seven days, the next ones last 1, 6 and 24 hours and end by themselves. From the fifth on, the address stays blocked until you lift it. Addresses on your allowlist are never blocked. Automatic blocking only ever blocks an address. It never closes your ports.
 
