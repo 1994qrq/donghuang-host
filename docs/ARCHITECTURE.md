@@ -26,7 +26,7 @@ Where the data comes from:
 
 ## From a log line to a block
 
-The main program keeps reading the logs and counts by source IP and time window. At the threshold it raises an alert. If automatic response is on, the source is a public IP and it is not on the allowlist, it writes an nftables rule with an expiry. The kernel removes the rule when it expires.
+The main program keeps reading the logs and counts by source IP and time window. At the threshold it raises an alert. If automatic response is on, the source is a public IP and it is not on the allowlist, it writes an nftables rule with an expiry. The kernel removes the rule when it expires. From the fifth block within seven days there is no expiry, and you lift it yourself.
 
 | What triggers an automatic block | Default |
 | --- | --- |

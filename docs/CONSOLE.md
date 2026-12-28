@@ -4,7 +4,7 @@
 
 Three things to do the first time:
 
-1. Add your own IP under Protection → IP allowlist.
+1. Add your own IP under Protection → IP allowlist. Until then neither manual nor automatic blocking works, so that you cannot lock yourself out.
 2. At the bottom of Settings, under “Actual sensor coverage”, check that the access log of each website is being read.
 3. Go back to the Inbox and see what has been reported since the installation.
 

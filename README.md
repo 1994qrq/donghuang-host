@@ -16,7 +16,7 @@ A new installation only alerts. It blocks nobody until you turn that on, and it 
 
 - **Notices attacks.** SSH password guessing, port scans, website vulnerability scans, guessing on website login pages.
 - **Notices changes on the server.** A website that starts a shell, a new script in a website folder, a new start-up entry, a program that opens a port.
-- **Blocks IPs.** By hand, or automatically if you turn it on. The first block lasts 10 minutes. If the address comes back within seven days, the next ones last 1, 6 and 24 hours. Blocks end by themselves. Addresses on your allowlist are never blocked.
+- **Blocks IPs.** By hand, or automatically if you turn it on. The first block lasts 10 minutes. If the address comes back within seven days, the next ones last 1, 6 and 24 hours and end by themselves. From the fifth on, the address stays blocked until you lift it. Addresses on your allowlist are never blocked.
 - **Checks for vulnerabilities.** It compares installed packages with your distribution's advisories and tells you which package to upgrade and whether a restart is needed.
 - **AI assistant, optional.** Add your own model and ask "any odd sign-ins last night?". It looks at the logs and processes on the server before it answers.
 

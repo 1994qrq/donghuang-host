@@ -50,7 +50,7 @@ const durations: [number, string][] = labelsForUI(() => ([
 // The ladder's first rung is whatever the owner picked here; the rest are
 // fixed. Say the pick in the same words the select uses.
 const secondsLabel = (seconds: number) =>
-  durations.find(([v]) => v === seconds)?.[1] || tr("{0} 秒", "{0}s", seconds);
+  durations.find(([v]) => v === seconds)?.[1] || (seconds % 3600 === 0 ? tr("{0} 小时", "{0} hours", seconds / 3600) : tr("{0} 秒", "{0}s", seconds));
 
 // The rungs after the first are the fixed steps that are actually longer, which
 // is what the kernel will use: picking a one-hour first block must not read as
@@ -198,8 +198,8 @@ export function EnableProtection({
                   ))}
                 </select>
                 <small>
-                  {tr("到期自动解除。一周内再犯就按阶梯加长：", "Expires automatically. Repeat offences within a week increase duration: ")}{[secondsLabel(seconds), ...ladderAfter(seconds)].join(" → ")}
-                  {tr("，最长 24 小时；再犯第 4 次起不再到期（永久封禁该地址），你在「正在挡住」里可以随时解除。有证据被判为再犯才会加长，已经被挡住期间的新请求不算", ", up to 24 hours. From the fourth repeat, blocks are permanent until manually lifted. Traffic during an active block does not count as a repeat.")}
+                  {tr("到期自动解除。一周内再犯会越封越久：", "Expires automatically. Repeat offences within a week last longer: ")}{[secondsLabel(seconds), ...ladderAfter(seconds)].join(" → ")}
+                  {tr("。一周内第 5 次封禁起不再到期，要你到「防护 → 处置」里手动解除。被封期间发来的请求不算再犯。", ". From the fifth block within a week it no longer expires, until you lift it under Protection → Actions. Requests sent while blocked do not count.")}
                 </small>
               </label>
             </section>
