@@ -101,6 +101,35 @@ func (f *auditFeed) events(kind string) []Event {
 	return out
 }
 
+// PHP that was reloaded after the last inventory has a new process number.
+func TestAShellRightAfterPHPWasReloadedIsReported(t *testing.T) {
+	reloaded := func(started time.Duration, more ...inventory.Asset) []Event {
+		f := siteFeed(t)
+		php := ProcessEvidence{PID: 900000, PPID: 1, UID: "33", StartTicks: fmt.Sprint(int64((time.Hour + started) / (10 * time.Millisecond))), Executable: feedPHP}
+		f.a.inventory.CollectedAt = f.at.Add(-2 * time.Minute)
+		f.a.inventory.Assets = append([]inventory.Asset{
+			{ID: "pool-a", ObservedType: "php_fpm", Processes: []inventory.Process{{PID: 800, StartTicks: "90", Executable: feedPHP}, {PID: 801, StartTicks: "91", Executable: feedPHP}}},
+			{ID: "pool-b", ObservedType: "php_fpm", Processes: []inventory.Process{{PID: 800, StartTicks: "90", Executable: feedPHP}}},
+			{ID: "tool", ObservedType: "python", Processes: []inventory.Process{{PID: 802, StartTicks: "92", Executable: feedPHP}}},
+		}, more...)
+		record := f.a.state.Sensors.Audit["php"]
+		record.Chain = []ProcessEvidence{php}
+		f.a.state.Sensors.Audit["php"] = record
+		f.shellFor("id")
+		return f.events("web_shell")
+	}
+	if got := reloaded(-30 * time.Second); len(got) != 1 || strings.Join(got[0].AssetIDs, ",") != "pool-a,pool-b" {
+		t.Fatalf("a shell from reloaded PHP is on record as %+v", got)
+	}
+	if got := reloaded(-10 * time.Minute); len(got) != 0 {
+		t.Fatalf("a process the inventory saw and did not list was taken for the site: %+v", got)
+	}
+	second := inventory.Asset{ID: "other", ObservedType: "php_fpm", Processes: []inventory.Process{{PID: 950, StartTicks: "95", Executable: feedPHP}}}
+	if got := reloaded(-30*time.Second, second); len(got) != 0 {
+		t.Fatalf("one of two services was picked by guess: %+v", got)
+	}
+}
+
 func TestALetterFromASiteIsNotAShell(t *testing.T) {
 	f := siteFeed(t)
 	f.shellFor("/usr/sbin/sendmail -t -i")

@@ -26,7 +26,7 @@ RULE = MARK + '''
 # 要恢复：删除本文件，再执行 systemctl restart rsyslog
 # Donghuang's own audit records stay in the journal and are not copied here.
 # To undo: delete this file, then run systemctl restart rsyslog
-if ($!_TRANSPORT == "audit" and ($!_AUDIT_FIELD_KEY startswith "donghuang_" or $!_AUDIT_TYPE_NAME == [%s])) then stop
+if ($!_TRANSPORT == "audit" and ($!_AUDIT_FIELD_KEY contains "donghuang_" or $!_AUDIT_TYPE_NAME == [%s])) then stop
 if ($syslogtag startswith "kernel" and ($msg contains " key=\\"donghuang_" or $msg contains "DH-PROBE IN=" or $msg contains "DH-OUT IN="%s)) then stop
 ''' % (', '.join('"%s"' % name for name in BESIDE),
        ''.join(' or $msg contains "audit: type=%d "' % NUMBERS[name] for name in BESIDE))

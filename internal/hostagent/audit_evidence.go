@@ -7,9 +7,12 @@ import (
 	"encoding/json"
 	"net/netip"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"donghuang/internal/inventory"
 )
 
 func sensorID(parts ...string) string {
@@ -428,8 +431,44 @@ func (a *Agent) chainAssetsLocked(chain []ProcessEvidence, at time.Time) []strin
 			}
 		}
 	}
+	if len(out) == 0 {
+		return a.restartedServiceLocked(chain, at)
+	}
 	return out
 }
+
+// restartedServiceLocked finds the service of a web server that started after
+// the last inventory. Reloading PHP is enough for that, and what a site did in
+// the minutes until the next inventory used to go unreported. The program file
+// says which service it is, unless two running copies use the same file.
+func (a *Agent) restartedServiceLocked(chain []ProcessEvidence, at time.Time) []string {
+	out := []string{}
+	var first []inventory.Process
+	for _, pr := range chain {
+		ticks, err := strconv.ParseUint(pr.StartTicks, 10, 64)
+		started := a.sensorBootTime.Add(time.Duration(ticks) * 10 * time.Millisecond)
+		if err != nil || pr.Executable == "" || a.sensorBootTime.IsZero() || a.inventory.CollectedAt.IsZero() || started.Before(a.inventory.CollectedAt) || at.Before(started.Add(-time.Second)) {
+			continue
+		}
+		for _, asset := range a.inventory.Assets {
+			if asset.ObservedType != "nginx" && asset.ObservedType != "apache" && asset.ObservedType != "php_fpm" || !slices.ContainsFunc(asset.Processes, func(p inventory.Process) bool {
+				return strings.TrimSuffix(p.Executable, " (deleted)") == strings.TrimSuffix(pr.Executable, " (deleted)")
+			}) {
+				continue
+			}
+			if first == nil {
+				first = asset.Processes
+			} else if !slices.ContainsFunc(asset.Processes, func(p inventory.Process) bool {
+				return slices.ContainsFunc(first, func(q inventory.Process) bool { return p.PID == q.PID && p.StartTicks == q.StartTicks })
+			}) {
+				return []string{}
+			}
+			out = appendString(out, asset.ID)
+		}
+	}
+	return out
+}
+
 func (a *Agent) webScriptPathLocked(p string) bool {
 	if !isSiteScript(p) {
 		return false

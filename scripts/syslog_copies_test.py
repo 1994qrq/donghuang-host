@@ -58,6 +58,13 @@ class SyslogCopiesTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         return Host(Path(folder.name), **options)
 
+    def test_the_rule_names_our_records_the_way_the_journal_does(self):
+        # The journal keeps the quotes: _AUDIT_FIELD_KEY="donghuang_user_exec" with
+        # both marks in the value. A comparison with the start of it never matched.
+        rule = self.host().tool.RULE
+        self.assertIn('$!_AUDIT_FIELD_KEY contains "donghuang_"', rule)
+        self.assertNotIn('startswith "donghuang_', rule)
+
     def test_a_stock_host_gets_the_rule_once(self):
         host = self.host()
         self.assertEqual(host.tool.install(), 'active')
