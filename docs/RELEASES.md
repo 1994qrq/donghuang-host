@@ -14,13 +14,26 @@ Recommended for servers with rsyslog, above all Alibaba Cloud Linux 3 and other 
 | --- | --- |
 | rsyslog copied Donghuang's audit records into `/var/log/messages` and `/var/log/kern`, on some servers several hundred megabytes a day. | Installing or upgrading adds an rsyslog rule that stops the copies. The records in the system journal stay. Servers with a changed rsyslog setup or log forwarding are left alone and only told about it. [Details](../deploy/linux/README.md#audit-records-and-disk-space) |
 | When a website started a shell, the alert did not show who was visiting. | It lists the IPs that visited the site within seconds of it, each with a block button. Being there at the same moment does not make someone the attacker, so nothing is blocked automatically. |
+| For a few minutes after PHP or nginx was reloaded, a website that started a shell or connected outwards was not reported. | It is matched to its website at once and reported. |
 | If the AI happened to be inspecting the site when it started a shell, the alert was put down to the AI and lowered. | It is no longer lowered. The same moment does not show who caused it. |
 | The preview before turning on automatic blocking left out IPs that asked for attack-only paths, kept looking for secret files or scanned many ports. An IP that did two things was counted twice. | All of them are listed, each IP once, with a note that this is history and that turning blocking on does not block them afterwards. |
 | “Inspect outgoing data” in the AI settings only showed the list of what is on the server. | The button now says that it previews this list. |
 
 All documentation has been rewritten and is much shorter.
 
-测试写在这里
+### Tested
+
+- All automated tests on Linux, including the race detector and the script tests.
+- Upgrading from v0.2.4, and removing and reinstalling: Alibaba Cloud Linux 3 (BT panel, WordPress) and Ubuntu 22.04. Rolling back to v0.2.4 and upgrading again: Ubuntu 22.04.
+- On Alibaba Cloud Linux 3, 300 commands in a row were all recorded in the system journal, and none of Donghuang's audit records appeared in `/var/log/messages`. A WordPress site was made to start a shell, and the alert listed the IPs visiting at that moment.
+- The arm64 package was built and its contents were checked, but it was not started on an arm64 machine. This version has not yet run for a long time on a server with real traffic.
+
+### What it cannot do yet
+
+- nginx, MySQL and Redis built by a panel are named, but their versions cannot be read.
+- On Debian and Ubuntu, the running kernel is not compared with advisories.
+- Guessing on a website slower than ten times a minute, or spread over many IPs, is not reported. The panel's own sign-in log is not read.
+- Changed files are not searched for malicious code.
 
 ## v0.2.4 · 24 December 2026
 
