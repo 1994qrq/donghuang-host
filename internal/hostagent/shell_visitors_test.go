@@ -144,7 +144,7 @@ func TestVisitsStayWithinTheirBounds(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	events := []Event{}
 	for i := range maxSiteVisits + 100 {
-		events = append(events, Event{Sensor: "web_log", Method: "GET", Path: "/", Source: fmt.Sprintf("198.51.%d.%d", i/250, i%250), Time: now.Add(time.Duration(i-maxSiteVisits-100) * 20 * time.Millisecond)})
+		events = append(events, Event{Sensor: "web_log", Method: "GET", Path: "/", Source: fmt.Sprintf("240.51.%d.%d", i/250, i%250), Time: now.Add(time.Duration(i-maxSiteVisits-100) * 20 * time.Millisecond)})
 	}
 	v := siteVisits{}.with(events, now)
 	if len(v.rows) != maxSiteVisits || v.lost.IsZero() {
