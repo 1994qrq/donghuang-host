@@ -23,7 +23,7 @@
 
 ## 看不到网站启动命令、写脚本
 
-这两种检测要靠系统的审计记录。在服务器上运行 `sudo donghuang doctor`，它会说有没有收到。没收到就运行 `sudo donghuang enable-audit`，它会先说明影响，你同意后再打开。Ubuntu 24.04 和 Alibaba Cloud Linux 3 默认没开。
+这两种检测要靠系统的审计记录。在服务器上运行 `sudo donghuang doctor`，它会说有没有收到。新装时安装程序已经自己打开。没收到就运行 `sudo donghuang enable-audit`，缺的审计工具它会先装好。
 
 打开之后，**原来就在运行的 PHP、nginx 要重新加载一次才会被记录**，比如 `systemctl reload php-fpm`，宝塔可以在软件商店里重载。`doctor` 会列出是哪几个。
 

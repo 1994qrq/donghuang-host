@@ -23,9 +23,9 @@ A newly added site usually appears within a few minutes.
 
 ## Shells and scripts from a website do not show up
 
-Both need the system's audit records. Run `sudo donghuang doctor` on the server to see whether they arrive. If not, run `sudo donghuang enable-audit`. It explains the effect and asks before it changes anything. Ubuntu 24.04 and Alibaba Cloud Linux 3 have this switched off by default.
+Both need the system's audit records. Run `sudo donghuang doctor` on the server to see whether they arrive. A new installation opens it by itself. If not, run `sudo donghuang enable-audit`, which also installs the audit tools if they are missing.
 
-After that, **PHP and nginx processes that were already running must be reloaded once before the kernel records them**, for example with `systemctl reload php-fpm`, or from the panel. `doctor` names the ones concerned.
+The installer reloads nginx and PHP once, so their workers are recorded. PHP and nginx processes that were already running before the audit was opened are not recorded until they are reloaded, for example with `systemctl reload php-fpm`, or from the panel. `doctor` names the ones concerned.
 
 ## Blocking
 

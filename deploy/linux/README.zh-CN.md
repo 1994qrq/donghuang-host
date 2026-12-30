@@ -75,8 +75,10 @@ python3 -I -B scripts/verify_release.py downloads --version v0.2.5 --arch amd64
 | `sudo donghuang key` | 显示控制台令牌 |
 | `sudo donghuang reset-key` | 换一个新令牌 |
 | `sudo donghuang set-key` | 自己设一个令牌，至少 32 个字符 |
-| `sudo donghuang port 28083` | 换端口。换完记得改 SSH 转发命令和反向代理 |
-| `sudo donghuang enable-audit` | 打开系统的审计记录，执行前会说明影响并询问 |
+| `sudo donghuang port 28083` | 换端口。开着公网访问时记得在安全组里也放行新端口，旧端口关掉 |
+| `sudo donghuang web on`、`off` | 打开或关闭浏览器直接访问（HTTPS，要安全入口） |
+| `sudo donghuang entrance` | 换安全入口 |
+| `sudo donghuang enable-audit` | 打开系统的审计记录；缺审计工具时会先装上，并让 nginx、PHP 重新加载一次 |
 | `sudo donghuang update` | 升级到最新正式版 |
 | `sudo donghuang logs` | 东皇钟自己的运行日志 |
 
@@ -86,7 +88,7 @@ python3 -I -B scripts/verify_release.py downloads --version v0.2.5 --arch amd64
 
 网站启动命令、写脚本、往外连接，这些要靠内核的审计记录才看得到。
 
-**有没有收到。** Debian 12 和 Ubuntu 22.04 默认就有。Ubuntu 24.04 和 Alibaba Cloud Linux 3 要运行一次 `sudo donghuang enable-audit`，它会重启 journald。想改回去：`sudo systemctl disable --now systemd-journald-audit.socket`，再重启 `systemd-journald`。
+**有没有收到。** 从 v0.2.6 起，新装时安装程序自己装好审计工具、打开审计接收，并让 nginx、PHP 重新加载一次。从旧版本升级的，或安装时加了 `--no-audit` 的，运行一次 `sudo donghuang enable-audit`，它会重启 journald。想改回去：`sudo systemctl disable --now systemd-journald-audit.socket`，再重启 `systemd-journald`。
 
 **已经在运行的程序。** 内核只记录审计打开之后启动的程序。原来就在跑的 PHP、nginx 要重新加载一次，例如 `systemctl reload php-fpm`。`doctor` 会列出是哪几个。东皇钟不会替你重启它们。
 

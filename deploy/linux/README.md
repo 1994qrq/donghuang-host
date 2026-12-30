@@ -75,8 +75,10 @@ Do not check an archive with a script taken from that same archive.
 | `sudo donghuang key` | Show the console token |
 | `sudo donghuang reset-key` | Replace the token with a new one |
 | `sudo donghuang set-key` | Choose your own token, at least 32 characters |
-| `sudo donghuang port 28083` | Change the port. Then change your SSH tunnel command and any reverse proxy |
-| `sudo donghuang enable-audit` | Turn on the system's audit records. It explains the effect and asks first |
+| `sudo donghuang port 28083` | Change the port. With browser access on, allow the new port in your cloud firewall and close the old one |
+| `sudo donghuang web on`, `off` | Open or close direct browser access (HTTPS, entrance required) |
+| `sudo donghuang entrance` | Pick a new entrance |
+| `sudo donghuang enable-audit` | Turn on the system's audit records. Installs the audit tools if missing and reloads nginx and PHP once |
 | `sudo donghuang update` | Upgrade to the latest release |
 | `sudo donghuang logs` | Donghuang's own running log |
 
@@ -86,7 +88,7 @@ On a server without a database or a website, `doctor` may return 1 and still be 
 
 A website that runs a command, writes a script or connects outwards can only be seen through the kernel's audit records.
 
-**Whether they arrive.** Debian 12 and Ubuntu 22.04 have them by default. On Ubuntu 24.04 and Alibaba Cloud Linux 3, run `sudo donghuang enable-audit` once. It restarts journald. To go back, run `sudo systemctl disable --now systemd-journald-audit.socket` and restart `systemd-journald`.
+**Whether they arrive.** From v0.2.6 a new installation installs the audit tools, opens the audit input and reloads nginx and PHP by itself. Upgraded installations, and those installed with `--no-audit`, run `sudo donghuang enable-audit` once. It restarts journald. To go back, run `sudo systemctl disable --now systemd-journald-audit.socket` and restart `systemd-journald`.
 
 **Programs that were already running.** The kernel only records programs started after auditing was turned on. PHP and nginx processes from before need one reload, for example `systemctl reload php-fpm`. `doctor` names them. Donghuang does not restart them for you.
 

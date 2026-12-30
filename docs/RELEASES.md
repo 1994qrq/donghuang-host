@@ -4,6 +4,34 @@
 
 [How to upgrade](../deploy/linux/README.md#upgrade). To check a package yourself, see [checking the signature offline](../deploy/linux/README.md#check-the-signature-offline).
 
+## v0.2.6 · December 30, 2026
+
+[Source](https://github.com/1994qrq/donghuang-host/tree/v0.2.6) · [Download](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.6)
+
+Works as soon as it is installed; no list of commands to look at the console.
+
+| Before | Now |
+| --- | --- |
+| After installing you had to run `enable-audit` and reload nginx and PHP yourself before a web shell could be seen | A first installation brings the audit tools, opens the audit input and reloads nginx and PHP once, without stopping the websites |
+| The download gave no sign of progress, and started over after a drop | Shows the percentage, megabytes done, speed and time left, and carries on after a dropped connection |
+| Installation failed when port 18083 was taken | Picks the next free port |
+| The console listened on this machine only, so people without SSH could not get in | New installations open `https://server-ip:port/entrance` in a browser: the HTTPS certificate is made on the server, the entrance is a random path and without it every request is a bare 404; the token is still required. The server's own firewall is opened too. The cloud provider's firewall must allow the port in its own console |
+| Too many commands to remember | `donghuang` opens a menu: where to log in and the token, a check, the entrance, the token, the port, browser access, upgrade, logs. Choose 1 when you forget the address or token |
+| `doctor` printed a long mix of English field names and sentences | One screen: ✓ for fine, then only what you have to do; the rest is said once as nothing to act on |
+| After changing the port you had to rebuild the tunnel and check the firewall | With browser access on, the firewall rule moves too, and it says to allow the new port in the cloud firewall |
+
+Upgraded installations keep the console on this machine. Run `sudo donghuang web on` once to open it in a browser. Uninstalling takes back only what Donghuang opened: the firewall port and the audit input.
+
+Two new outbound requests: `curl https://safe.anyroute.top/cdn-cgi/trace` is used only when the server does not know its own public address, to show the login address (that page returns the visitor's own address to anyone and nothing is sent to it); and showing the address or connecting the audit asks `safe.anyroute.top` once. Install with `--local-only` to avoid both.
+
+Fixed a problem that existed since the open source release: an SSH tunnel on a local port other than 18083 was told Invalid local console host.
+
+### Tested
+
+- All automatic tests pass, including the race detector and the script tests.
+- A fresh install on Ubuntu 24.04; an upgrade and then uninstall and reinstall on Alibaba Cloud Linux 3 (BT panel, nginx, PHP 7.4). Browser access, the entrance, changing the entrance and switching browser access on and off were each checked.
+- The arm64 package was built and its contents checked, but not started on an arm64 machine.
+
 ## v0.2.5 · 28 December 2026
 
 [Source](https://github.com/1994qrq/donghuang-host/tree/v0.2.5) · [Downloads](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.5)

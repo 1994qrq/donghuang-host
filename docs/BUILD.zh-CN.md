@@ -31,8 +31,8 @@ python3 -B scripts/notices.py
 ## 打包
 
 ```bash
-DONGHUANG_VERSION=v0.2.5-local.1 bash scripts/build-host-linux.sh amd64
-DONGHUANG_VERSION=v0.2.5-local.1 bash scripts/build-host-linux.sh arm64
+DONGHUANG_VERSION=v0.2.6-local.1 bash scripts/build-host-linux.sh amd64
+DONGHUANG_VERSION=v0.2.6-local.1 bash scripts/build-host-linux.sh arm64
 ```
 
 包在 `dist/` 里，没有签名，也不会装到本机。

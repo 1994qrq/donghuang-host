@@ -94,24 +94,28 @@ ARTEX 这类 AI 渗透工具，给它一个网址，它就自己往下试：翻�
 (set -eu; f=$(mktemp); trap 'rm -f -- "$f"' EXIT; curl -qfsS --proto '=https' https://safe.anyroute.top/install.sh -o "$f"; echo "516e70ef6de7a8780fb3f90302850f6be106f8a342147d73e95be05dc012b6d8  $f" | sha256sum -c -; if [ "$(id -u)" = 0 ]; then bash "$f"; else sudo bash "$f"; fi)
 ```
 
-命令会先核对安装脚本的 SHA-256，脚本再核对安装包的签名，然后装上最新的正式版。
+命令会先核对安装脚本的 SHA-256，脚本再核对安装包的签名，然后装上最新的正式版。下载时显示百分比、网速和剩余时间，断线会接着下。缺的依赖、系统审计和网站服务的重新加载，安装时自己做好，最后只告诉你做了哪些。
 
 需要 systemd 235 以上、Python 3.10 以上、nftables 和 root 权限，支持 amd64 和 arm64。在 Ubuntu 22.04、Ubuntu 24.04、Debian 12 和 Alibaba Cloud Linux 3（含宝塔面板）上测试过。Rocky、Alma、RHEL、Anolis 的较新版本也能识别，但没有逐个测试。CentOS 7 装不了。服务器不能上网、想装指定版本，或者想自己验签，看[安装说明](deploy/linux/README.zh-CN.md)。
 
 ## 打开控制台
 
-控制台只在服务器本机监听，外网访问不到，所以要用 SSH 转发到自己电脑上看。
+新装的服务器可以直接用浏览器打开控制台，不用开 SSH。从旧版本升级的仍只能在本机打开，运行一次 `sudo donghuang web on` 才会打开。
 
-1. 在**自己的电脑**上运行，把 `admin@server.example` 换成你平时登录服务器用的账号和地址。窗口保持打开。
+1. 在云服务商的网页控制台里，找到这台服务器的「安全组」（有的叫「防火墙」），放行 TCP 端口 18083。这一步只能在云服务商那边做。
+2. 在服务器上运行 `sudo donghuang`，选 1，会显示登录地址，形如 `https://服务器IP:18083/安全入口`。最后那段是安全入口，少了它只会看到一个 404。忘了就再运行一次这个命令。
+3. 用浏览器打开这个地址。第一次浏览器会提示证书不受信任：证书是服务器自己做的，点「高级」再点「继续」。
+4. 填上同一个命令显示的令牌。令牌等于管理员密码，不要发给别人。
 
-   ```bash
-   ssh -N -L 127.0.0.1:18083:127.0.0.1:18083 admin@server.example
-   ```
+不想开公网访问，运行 `sudo donghuang web off`，之后照旧用 SSH 转发：
 
-2. 用电脑上的浏览器打开 `http://127.0.0.1:18083`。
-3. 在服务器上运行 `sudo donghuang key`，把显示的令牌填进去。令牌等于管理员密码，不要发给别人。
+```bash
+ssh -N -L 127.0.0.1:18083:127.0.0.1:18083 admin@server.example
+```
 
-连不上时，在服务器上运行 `sudo donghuang status` 看服务和端口，或者运行 `sudo donghuang doctor` 做一次检查。更多情况看[常见问题](docs/OPERATIONS.zh-CN.md)。
+再用浏览器打开 `http://127.0.0.1:18083`。安装时没开公网访问（`--local-only`）的也这样打开。
+
+连不上时，在服务器上运行 `sudo donghuang doctor` 做一次检查。更多情况看[常见问题](docs/OPERATIONS.zh-CN.md)。
 
 **打开自动封禁之前**，先到「防护 → IP 白名单」把自己的 IP 加进去。
 

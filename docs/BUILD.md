@@ -31,8 +31,8 @@ The tests for the installer, updater, helpers and network namespaces need root a
 ## Packages
 
 ```bash
-DONGHUANG_VERSION=v0.2.5-local.1 bash scripts/build-host-linux.sh amd64
-DONGHUANG_VERSION=v0.2.5-local.1 bash scripts/build-host-linux.sh arm64
+DONGHUANG_VERSION=v0.2.6-local.1 bash scripts/build-host-linux.sh amd64
+DONGHUANG_VERSION=v0.2.6-local.1 bash scripts/build-host-linux.sh arm64
 ```
 
 The packages are written to `dist/`. They are not signed and nothing is installed.

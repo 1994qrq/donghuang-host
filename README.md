@@ -94,24 +94,28 @@ Run this in Bash **on the server**. Open a second SSH session first and keep it 
 (set -eu; f=$(mktemp); trap 'rm -f -- "$f"' EXIT; curl -qfsS --proto '=https' https://safe.anyroute.top/install.sh -o "$f"; echo "516e70ef6de7a8780fb3f90302850f6be106f8a342147d73e95be05dc012b6d8  $f" | sha256sum -c -; if [ "$(id -u)" = 0 ]; then bash "$f"; else sudo bash "$f"; fi)
 ```
 
-The command checks the SHA-256 of the install script. The script checks the signature of the package and installs the latest stable release.
+The command checks the SHA-256 of the install script. The script checks the signature of the package and installs the latest stable release. While downloading it shows the percentage, speed and time left, and carries on after a dropped connection. Missing dependencies, system auditing and the reload of web servers are taken care of by the installer, which then tells you what it did.
 
 You need systemd 235 or later, Python 3.10 or later, nftables and root access, on amd64 or arm64. It has been tested on Ubuntu 22.04, Ubuntu 24.04, Debian 12 and Alibaba Cloud Linux 3 (with the BT/Baota panel). Recent Rocky, Alma, RHEL and Anolis are recognised but have not each been tested. CentOS 7 does not work. For a server without internet access, a specific version, or checking the signature yourself, see the [installation guide](deploy/linux/README.md).
 
 ## Open the console
 
-The console listens only on the server itself, so you reach it from your computer through SSH.
+A new installation opens the console in your browser, with no SSH needed. Upgraded installations stay reachable from this machine only until you run `sudo donghuang web on` once.
 
-1. On **your computer**, run this with your own account and server in place of `admin@server.example`. Leave the window open.
+1. In your cloud provider's web console, open TCP port 18083 for this server in its firewall (security group). Only the provider can do this step.
+2. On the server run `sudo donghuang` and choose 1. It shows the address, like `https://your-server-ip:18083/entrance`. The last part is the entrance; without it every page is a bare 404. Run the command again whenever you forget it.
+3. Open that address in a browser. The first time the browser warns that the certificate is not trusted: the server made it itself. Choose the advanced option and continue.
+4. Enter the token the same command shows. The token is the administrator's key. Do not send it to anyone.
 
-   ```bash
-   ssh -N -L 127.0.0.1:18083:127.0.0.1:18083 admin@server.example
-   ```
+To keep the console on this machine only, run `sudo donghuang web off` and use an SSH tunnel as before:
 
-2. Open `http://127.0.0.1:18083` in the browser on your computer.
-3. On the server, run `sudo donghuang key` and paste the token it shows. The token is the administrator's key. Do not send it to anyone.
+```bash
+ssh -N -L 127.0.0.1:18083:127.0.0.1:18083 admin@server.example
+```
 
-If you cannot connect, run `sudo donghuang status` on the server to see the service and port, or `sudo donghuang doctor` for a check-up. More in [common problems](docs/OPERATIONS.md).
+Then open `http://127.0.0.1:18083`. Installations made with `--local-only` are reached this way too.
+
+If you cannot connect, run `sudo donghuang doctor` on the server for a check-up. More in [common problems](docs/OPERATIONS.md).
 
 **Before you turn on automatic blocking**, add your own IP under Protection → IP allowlist.
 
