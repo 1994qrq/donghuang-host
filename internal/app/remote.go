@@ -122,6 +122,7 @@ type remoteListener struct {
 	done  chan struct{}
 	once  sync.Once
 	slots *slotCounter
+	mu    sync.Mutex
 	err   error
 }
 
@@ -143,7 +144,9 @@ func (r *remoteListener) run() {
 				time.Sleep(50 * time.Millisecond)
 				continue
 			}
+			r.mu.Lock()
 			r.err = err
+			r.mu.Unlock()
 			r.Close()
 			return
 		}
@@ -211,8 +214,11 @@ func (r *remoteListener) Accept() (net.Conn, error) {
 	case c := <-r.ready:
 		return c, nil
 	case <-r.done:
-		if r.err != nil {
-			return nil, r.err
+		r.mu.Lock()
+		err := r.err
+		r.mu.Unlock()
+		if err != nil {
+			return nil, err
 		}
 		return nil, net.ErrClosed
 	}
