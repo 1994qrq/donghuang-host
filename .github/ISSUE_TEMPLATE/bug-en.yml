@@ -3,12 +3,12 @@ description: Report an ordinary, reproducible issue. For security reports, read 
 body:
   - type: markdown
     attributes:
-      value: Use synthetic data. Never include tokens, addresses, raw logs, state, configurations or backups. Report security issues privately.
+      value: '[Clean logs](https://github.com/1994qrq/donghuang-host/blob/main/CONTRIBUTING.md#clean-a-log-before-you-post-it) before you post them. Never include tokens, passwords, configurations, the state directory or backups. Report security holes privately, not here.'
   - type: textarea
     id: environment
     attributes:
       label: Environment and version
-      description: Distribution, kernel, CPU, program version, installation source and mode.
+      description: Distribution, CPU, server panel if any, Donghuang version and how it was installed. The output of sudo donghuang doctor --json helps. It has no logs, tokens or site names.
     validations:
       required: true
   - type: textarea

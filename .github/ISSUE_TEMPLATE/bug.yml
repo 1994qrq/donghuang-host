@@ -3,11 +3,11 @@ description: 报告可公开、可复现的使用问题。安全问题请先看 
 body:
   - type: markdown
     attributes:
-      value: 请使用虚构数据，不要上传密钥、地址、真实日志、配置、状态或备份。请勿在公开 issue 披露漏洞细节。
+      value: 日志先[脱敏](https://github.com/1994qrq/donghuang-host/blob/main/CONTRIBUTING.zh-CN.md#贴日志之前先脱敏)再贴。不要上传令牌、密码、配置、状态目录和备份。安全漏洞请私下报告，不要写在这里。
   - type: textarea
     attributes:
       label: 环境与版本
-      description: 发行版、内核、CPU 架构、程序版本、安装来源和运行模式。
+      description: 发行版、CPU 架构、有没有面板、东皇钟版本和安装方式。最好贴上 sudo donghuang doctor --json 的输出，里面没有日志、令牌和网站名。
     validations:
       required: true
   - type: textarea
