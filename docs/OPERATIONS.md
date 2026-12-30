@@ -7,7 +7,7 @@
 | What you see | What to do |
 | --- | --- |
 | Installed, but the browser cannot connect | The console listens only on the server itself. [Start the SSH tunnel](../README.md#open-the-console) on **your own computer** and leave the window open. There is no need to open a port in the cloud firewall |
-| The local port is in use | Replace the first `18083` in the tunnel command, for example with `28083`, and open `28083` in the browser. Leave the second `18083` as it is |
+| The local port is in use | Close whatever uses `18083` on your computer, most likely a tunnel to another server. To keep it open, run `sudo donghuang port 28083` on the server, replace both `18083` in the tunnel command with `28083` and open `28083` in the browser. Changing only the first one does not work |
 | The token is refused | Run `sudo donghuang key` on the server and look again. Make sure you are connected to that server. The demo's token does not work on a real installation |
 | Old data, or “connection lost” | Check the SSH window first, then run `sudo donghuang doctor` on the server |
 
