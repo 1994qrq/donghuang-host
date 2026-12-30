@@ -47,7 +47,7 @@ func Run(args []string) error {
 	flag := flag.NewFlagSet("donghuang", flag.ContinueOnError)
 	configPath := flag.String("config", "/etc/donghuang/host.json", "host agent configuration")
 	data := flag.String("data", "/var/lib/donghuang-host", "private state directory")
-	listen := flag.String("listen", "127.0.0.1:18083", "loopback console; use an SSH tunnel remotely")
+	listen := flag.String("listen", "127.0.0.1:18083", "local console address; console.json decides whether it is also open to other machines")
 	replay := flag.String("replay", "", "offline journald JSONL file; observation only")
 	hostRoot := flag.String("root", "/", "Linux host root for behavior snapshots")
 	printRules := flag.Bool("print-network-rules", false, "print configured nftables rules without applying them")
@@ -70,7 +70,7 @@ func Run(args []string) error {
 	host, _, err := net.SplitHostPort(*listen)
 	ip := net.ParseIP(host)
 	if err != nil || ip == nil || !ip.IsLoopback() {
-		return fmt.Errorf("主机控制台首版只允许回环监听，请使用 SSH 转发")
+		return fmt.Errorf("--listen 只接受本机地址；要从公网打开，请运行 sudo donghuang web on")
 	}
 	c, err := hostagent.LoadConfig(*configPath)
 	if err != nil {
@@ -128,11 +128,14 @@ func Run(args []string) error {
 	if len(token) < 32 {
 		return fmt.Errorf("主机控制台令牌至少需要 32 个字符")
 	}
-	listener, err := net.Listen("tcp", *listen)
+	listener, remote, err := openConsole(*listen, filepath.Join(filepath.Dir(*configPath), "console.json"), *data)
 	if err != nil {
 		return err
 	}
 	defer listener.Close()
+	// Port 0 is resolved by the listener; the console compares against loopback.
+	_, consolePort, _ := net.SplitHostPort(listener.Addr().String())
+	consoleAddress := net.JoinHostPort(host, consolePort)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	a.StartReadModels(ctx)
@@ -147,7 +150,7 @@ func Run(args []string) error {
 		// journald is rate limited and misses processes that live briefly.
 		go a.StartKernelEvents(ctx)
 	}
-	server := &http.Server{Handler: hostagent.Handler(a, token, listener.Addr().String(), hostweb.Assets), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192}
+	server := &http.Server{Handler: remoteGate(remote, token, consoleAddress, hostagent.Handler(a, token, consoleAddress, hostweb.Assets)), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192}
 	serverErr := make(chan error, 2)
 	var webServer *http.Server
 	if *webConfig != "" {
@@ -257,7 +260,7 @@ func Run(args []string) error {
 			a.MonitorInventory(ctx, filepath.Clean(*hostRoot))
 		}
 	}()
-	log.Printf("东皇钟 Linux 主机代理；模式=%s；控制台=http://%s；令牌文件=%s；离线回放=%t", c.Mode, listener.Addr(), tokenPath, *replay != "")
+	log.Printf("东皇钟 Linux 主机代理；模式=%s；控制台=http://%s；公网访问=%t；令牌文件=%s；离线回放=%t", c.Mode, consoleAddress, remote.Remote, tokenPath, *replay != "")
 	select {
 	case <-ctx.Done():
 	case err = <-serverErr:

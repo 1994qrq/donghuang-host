@@ -219,13 +219,22 @@ if [ "$purge" = true ] && [ -f /etc/systemd/system/donghuang-host.service.d/20-d
   rm -f /etc/systemd/system/donghuang-host.service.d/20-donghuang-console.conf
   rmdir /etc/systemd/system/donghuang-host.service.d 2>/dev/null || true
 fi
+# Close again what the installation opened, and nothing that was open before.
+if [ -f /usr/local/share/donghuang-host/opened-port ] && [ -f /usr/local/share/donghuang-host/console-admin.py ]; then
+  "$python_bin" -I -c 'import runpy; runpy.run_path("/usr/local/share/donghuang-host/console-admin.py")["close_firewall"]()' || echo 'The console port is still open in the local firewall; close it there.' >&2
+fi
+if [ -f /usr/local/share/donghuang-host/opened-audit ]; then
+  systemctl --quiet disable --now systemd-journald-audit.socket 2>/dev/null || true
+  rm -f /etc/systemd/system/sockets.target.wants/systemd-journald-audit.socket
+  systemctl restart systemd-journald.service
+fi
 rm -rf /usr/local/share/donghuang-host
 systemctl daemon-reload
 if [ -d /var/lib/donghuang-quarantine ] && [ -n "$(ls -A /var/lib/donghuang-quarantine 2>/dev/null)" ]; then
   echo 'Quarantined files remain in /var/lib/donghuang-quarantine; each meta.json names the original path. Remove that directory once they are not needed.'
 fi
 if [ "$purge" = true ]; then
-  rm -f /etc/donghuang/host.json /etc/donghuang/host.json.bak
+  rm -f /etc/donghuang/host.json /etc/donghuang/host.json.bak /etc/donghuang/console.json
   rmdir /etc/donghuang 2>/dev/null || true
   rm -rf /var/lib/donghuang-host
   userdel donghuang-host 2>/dev/null || true

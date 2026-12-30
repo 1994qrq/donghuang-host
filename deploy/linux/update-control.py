@@ -130,7 +130,7 @@ def inspect_channel(refresh=False):
     try:
         repo = store.repository(public)
         if public and refresh:
-            result = subprocess.run(['/bin/bash',str(INSTALLED.with_name('bootstrap.sh')),'--sync-channel'],capture_output=True,text=True,timeout=360)
+            result = subprocess.run(['/bin/bash',str(INSTALLED.with_name('bootstrap.sh')),'--sync-channel'],capture_output=True,text=True,timeout=3600)
             if result.returncode: raise ValueError('公开发行频道检查失败：' + (result.stderr.strip()[-220:] or '请检查网络后重试'))
             parts = result.stdout.splitlines()[-1].split() if result.stdout else []
             if len(parts)!=4 or parts[0]!='CHANNEL' or not store.HASH.fullmatch(parts[2]) or parts[3]!=store.arch(): raise ValueError('签名检查结果不完整')

@@ -205,7 +205,7 @@ func exposureEvents(before, after map[string]listenerView, at time.Time) []expos
 			}
 			// A new public listener may be an ordinary install. It is reported
 			// because nobody has looked at it yet, not because it is wrong.
-			add(key, "medium", Event{
+			add(key, unlessOwn(now, "medium"), Event{
 				Time: at, Kind: "exposure_new", Sensor: "inventory", Protocol: now.Protocol,
 				Port: now.Port, Source: "local", AssetIDs: nonEmpty(now.AssetID),
 				Summary: label + " 新出现对外监听：" + net.JoinHostPort(now.Address, itoa(int(now.Port))),
@@ -215,7 +215,7 @@ func exposureEvents(before, after map[string]listenerView, at time.Time) []expos
 		}
 		if from, to := bindWidth(old.BindScope), bindWidth(now.BindScope); from != to {
 			if to > from {
-				add(key, "high", Event{
+				add(key, unlessOwn(now, "high"), Event{
 					Time: at, Kind: "exposure_widened", Sensor: "inventory", Protocol: now.Protocol,
 					Port: now.Port, Source: "local", AssetIDs: nonEmpty(now.AssetID),
 					Summary: label + " 的监听范围从「" + bindScopeLabel(old.BindScope) + "」变成了「" + bindScopeLabel(now.BindScope) + "」",
@@ -250,6 +250,15 @@ func exposureEvents(before, after map[string]listenerView, at time.Time) []expos
 		}
 	}
 	return out
+}
+
+// unlessOwn keeps the record but not the alert when the port is this product's
+// own console: only root can open it to other machines, and just did.
+func unlessOwn(v listenerView, severity string) string {
+	if v.executable == "/usr/local/bin/donghuang-host" {
+		return ""
+	}
+	return severity
 }
 
 func nonEmpty(v string) []string {

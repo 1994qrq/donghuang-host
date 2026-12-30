@@ -33,7 +33,81 @@ installed_version_ok() {
   version_ok "${1%-local.1}"
 }
 older() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -1)" = "$1" ]; }
-fetch() { curl --disable --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 12 --max-time 240 --retry 2 --max-filesize "$3" -o "$2" "$1"; }
+transfer() { curl --disable --fail --location --proto '=https' --proto-redir '=https' --connect-timeout 12 "$@"; }
+fetch() { transfer --silent --show-error --max-time 60 --retry 2 --max-filesize "$3" -o "$2" "$1"; }
+# Whatever takes long keeps one line moving, so nobody wonders whether it hangs.
+watcher=''
+stop_watcher() {
+  if [[ -z $watcher ]]; then return 0; fi
+  kill "$watcher" 2>/dev/null || true; wait "$watcher" 2>/dev/null || true; watcher=''
+  if [[ -t 2 ]]; then printf '\r\033[K' >&2; fi
+}
+watch_time() {
+  local text=$1 start=$SECONDS
+  if [[ ! -t 2 ]]; then echo "  $text…" >&2; return 0; fi
+  while kill -0 $$ 2>/dev/null; do printf '\r  %s，已用 %d 秒\033[K' "$text" "$((SECONDS-start))" >&2; sleep 1; done
+}
+quietly() {
+  # text, command and its arguments. The output is only worth reading if it failed.
+  local text=$1 log rc=0; shift
+  log=$(mktemp) || return 1
+  watch_time "$text" & watcher=$!
+  "$@" >"$log" 2>&1 </dev/null || rc=$?
+  stop_watcher
+  if ((rc)); then tail -n 15 -- "$log" >&2; else echo "  $text，好了。" >&2; fi
+  rm -f -- "$log"; return "$rc"
+}
+progress_line() {
+  # done, total, bytes a second: "  45%  12.3 / 27.1 MB   1.8 MB/s   还要 9 秒"
+  awk -v d="$1" -v t="$2" -v r="$3" 'BEGIN{
+    speed=r>=1048576 ? sprintf("%.1f MB/s",r/1048576) : sprintf("%d KB/s",r/1024)
+    left=r>0 ? int((t-d)/r+0.999) : 0
+    wait=d>=t ? "" : r<=0 ? "等待数据…" : left<60 ? "还要 " left " 秒" : "还要 " int(left/60) " 分 " left%60 " 秒"
+    printf "%3d%%  %.1f / %.1f MB   %s   %s",100*d/t,d/1048576,t/1048576,speed,wait}'
+}
+watch_download() {
+  # One line that keeps changing in a terminal, a line now and then in a log.
+  local file=$1 size=$2 now rate tick=0 every=10 text
+  local -a seen=()
+  if [[ -t 2 ]]; then every=1; fi
+  seen=("$(stat -c %s -- "$file" 2>/dev/null || echo 0)")
+  while kill -0 $$ 2>/dev/null; do
+    sleep 1; tick=$((tick+1))
+    now=$(stat -c %s -- "$file" 2>/dev/null || echo 0)
+    # Speed over the last five seconds: steady enough to read, quick to change.
+    seen+=("$now"); if ((${#seen[@]} > 6)); then seen=("${seen[@]:1}"); fi
+    rate=$(( (now-seen[0])/(${#seen[@]}-1) )); if ((rate < 0)); then rate=0; fi
+    if ((tick % every)); then continue; fi
+    text=$(progress_line "$now" "$size" "$rate")
+    if [[ -t 2 ]]; then printf '\r  %s\033[K' "$text" >&2; else echo "  $text" >&2; fi
+  done
+}
+download() {
+  # Carry on after a dropped connection instead of starting over. There is no
+  # time limit: only a transfer that stands still is given up.
+  local url=$1 file=$2 size=$3 have=0 before rc tries=0
+  while :; do
+    before=$have; rc=0
+    watch_download "$file" "$size" & watcher=$!
+    transfer --silent --speed-limit 1024 --speed-time 30 --max-filesize "$size" --continue-at - -o "$file" "$url" || rc=$?
+    stop_watcher
+    have=0; if [[ -f $file ]]; then have=$(stat -c %s -- "$file"); fi
+    if ((have == size)); then echo '  下载完成。' >&2; return 0; fi
+    # 0 or too long: not our file. 22: this address does not have it.
+    if ((rc == 0 || have > size)); then rm -f -- "$file"; return 1; fi
+    if ((rc == 22)); then return 1; fi
+    # 33: this server cannot continue a download.
+    if ((rc == 33)); then rm -f -- "$file"; have=0; fi
+    if ((have > before)); then tries=0; else tries=$((tries+1)); fi
+    if ((tries >= 5)); then return 1; fi
+    echo "  连接断了，从 $((have*100/size))% 接着下载…" >&2; sleep 2
+  done
+}
+port_busy() {
+  local hex; hex=$(printf '%04X' "$1")
+  local -a tables=(/proc/net/tcp); if [[ -r /proc/net/tcp6 ]]; then tables+=(/proc/net/tcp6); fi
+  awk -v p=":$hex" '$4=="0A" && $2~(p"$"){busy=1} END{exit !busy}' "${tables[@]}"
+}
 python_runtime() {
   local py
   for py in python3.14 python3.13 python3.12 python3.11 python3.10 python3; do
@@ -88,6 +162,10 @@ runtime_packages() {
   if ! python_runtime >/dev/null && { [[ $family = rpm ]] || type -P python3 >/dev/null; }; then echo python3.11; fi
   return 0
 }
+audit_package() {
+  if type -P auditctl >/dev/null; then return 0; fi
+  case "$family" in deb) echo auditd;; rpm) echo audit;; esac
+}
 rpm_repair_note() {
   echo 'RPM 软件包自动修复另需通过 DNF4 执行器检查；yum 只用于安装依赖。'
 }
@@ -97,7 +175,6 @@ diagnose_host() {
   echo "系统：$dh_name（ID=${dh_id:-未知} VERSION_ID=${dh_release:-未知}） / $dh_cpu"
   echo "服务管理器：$dh_init；安装依赖用的包管理器：${mgr:-未找到}"
   if [[ -n $reason ]]; then echo "不兼容：$reason"; return 2; fi
-  echo '日志保留由管理员决定。可用 journalctl --disk-usage 查看占用，再按回放和留证期限评估 SystemMaxUse；容量上限不代表每日写盘上限。'
   py=$(python_runtime) || py=''
   echo "系统路径中的 Python 3.10+：${py:-未找到}；nft：$(type -P nft || echo 未找到)"
   mapfile -t missing < <(runtime_packages)
@@ -121,24 +198,34 @@ manager_for_dependencies() {
 packages() {
   [ "$#" -gt 0 ] || return 0
   local mgr; mgr=$(manager_for_dependencies "$@") || return 1
-  echo "通过 $mgr 从本机已配置的软件源安装缺少的依赖：$*"
+  local text="正在从系统软件源安装 $*" frontend=(env DEBIAN_FRONTEND=noninteractive "$mgr" -y)
   case "${mgr##*/}" in
-    apt-get) DEBIAN_FRONTEND=noninteractive "$mgr" -q update && DEBIAN_FRONTEND=noninteractive "$mgr" -q -y --no-install-recommends --no-remove install "$@";;
-    dnf) "$mgr" -y --setopt=install_weak_deps=False install "$@";;
-    yum) "$mgr" -y install "$@";;
-  esac || fail "系统软件源未能用 ${mgr##*/} 安装：$*。请检查上方包管理器的错误；安装器不会更换软件源或替换系统 Python。"
+    apt-get) quietly '正在更新软件源列表' "${frontend[@]}" update && quietly "$text" "${frontend[@]}" --no-install-recommends --no-remove install "$@";;
+    dnf) quietly "$text" "$mgr" -y --setopt=install_weak_deps=False install "$@";;
+    yum) quietly "$text" "$mgr" -y install "$@";;
+  esac || fail "系统软件源没能装上：$*。原因看上面几行；安装器不会更换软件源，也不会替换系统 Python。"
 }
 install_main() {
-  local repo requested=latest port=18083 chosen=false repair=false check=false sync=false
+  local repo requested=latest port=18083 chosen=false repair=false check=false sync=false audit=true remote=true
   local share=/usr/local/share/donghuang-host binary=/usr/local/bin/donghuang-host cli=/usr/local/bin/donghuang
   local family arch dh_os dh_id dh_name dh_release dh_cpu dh_systemd dh_init reason
   if [[ $# = 1 && $1 = --doctor ]]; then diagnose_host; return; fi
   while (($#)); do case "$1" in
     --version) [ "$#" -ge 2 ] && version_ok "$2" || fail '--version 需要 v主.次.修订'; requested=$2; shift 2;;
     --port) [ "$#" -ge 2 ] && [[ $2 =~ ^[1-9][0-9]{3,4}$ ]] && (( 10#$2 >= 1024 && 10#$2 <= 65535 )) || fail '--port 需要 1024–65535'; port=$2; chosen=true; shift 2;;
-    --repair) repair=true; shift;; --check) check=true; shift;; --sync-channel) sync=true; shift;;
+    --repair) repair=true; shift;; --check) check=true; shift;; --no-audit) audit=false; shift;; --local-only) remote=false; shift;; --sync-channel) sync=true; shift;;
     --doctor) fail '--doctor 请单独使用：bash donghuang-install.sh --doctor';;
-    --help|-h) echo '东皇钟 Linux 安装器 [--port 端口] [--version vX.Y.Z] [--check 仅检查发布] [--repair 同版恢复程序]；--doctor 单独使用：仅诊断本机，不联网、不安装、不需要 sudo'; return;;
+    --help|-h) cat <<'HELP'
+东皇钟安装器。不带选项直接运行就行，已经装过的会升级。
+  --port 端口        控制台用哪个端口（默认 18083，被占用会自动往后找）
+  --local-only       不开公网访问，只能在本机或通过 SSH 转发打开控制台
+  --no-audit         不打开系统审计（网站被写后门、被执行命令就看不到了）
+  --version vX.Y.Z   装指定的版本
+  --check            只看有没有新版本，不安装
+  --repair           把当前版本的程序文件重装一遍，设置和令牌不变
+  --doctor           只检查这台服务器能不能装，不联网、不改动
+HELP
+      return;;
     *) fail "未知选项：$1";; esac; done
   read_platform
   if ! $check; then reason=$(platform_reason); [[ -z $reason ]] || fail "$reason"; fi
@@ -163,9 +250,12 @@ install_main() {
     free=$(df -Pk "$p" | awk 'END{print $4}'); [[ $free =~ ^[0-9]+$ ]] && ((free>=need)) || fail "$p 可用空间不足（至少需要 $((need/1024)) MiB）"
   done
   if [ -z "$installed" ] && ! $check; then
-    local hex; hex=$(printf '%04X' "$port")
-    local -a tables=(/proc/net/tcp); [ ! -r /proc/net/tcp6 ] || tables+=(/proc/net/tcp6)
-    if awk -v p=":$hex" '$4=="0A" && $2~(p"$"){busy=1} END{exit !busy}' "${tables[@]}"; then fail "端口 $port 已在监听。可在安装命令末尾加 --port 18084 选择空闲端口"; fi
+    if port_busy "$port"; then
+      $chosen && fail "端口 $port 已经被别的程序占用，请换一个。"
+      local wanted=$port
+      while port_busy "$port"; do port=$((port+1)); ((port < wanted+50)) || fail "从 $wanted 往后的 50 个端口都被占用了，请用 --port 指定一个空闲端口。"; done
+      echo "端口 $wanted 已经被别的程序占用，改用 $port。"
+    fi
   fi
   command -v curl >/dev/null || fail '需要 curl；请先用系统包管理器安装 curl 和 ca-certificates'
   command -v flock >/dev/null || fail '缺少 util-linux 提供的 flock'
@@ -174,10 +264,11 @@ install_main() {
   local work channel line1 line2 line3 v version name hash size manifest_hash
   work=$(mktemp -d "$workroot/donghuang-install.XXXXXXXX")
   # Only remove this mktemp directory. Preserve the path after the function returns.
-  trap "rm -rf -- '$work'" EXIT
-  if [ "$requested" = latest ]; then channel=$repo/releases/latest/download; else channel=$repo/releases/download/$requested; fi
-  echo "检测到 $dh_name / $arch，正在核对官方发布签名…"
-  fetch "$channel/CHANNEL" "$work/CHANNEL" 4096; fetch "$channel/CHANNEL.sig" "$work/CHANNEL.sig" 512
+  trap "stop_watcher; rm -rf -- '$work'" EXIT
+  channel="$repo/releases/latest/download"
+  if [ "$requested" != latest ]; then channel="$repo/releases/download/$requested"; fi
+  echo "系统：$dh_name / $arch。正在从 GitHub 查最新版本…"
+  fetch "$channel/CHANNEL" "$work/CHANNEL" 4096 && fetch "$channel/CHANNEL.sig" "$work/CHANNEL.sig" 512 || fail '连不上 GitHub。请确认服务器能访问 github.com，过一会儿再运行一次同一条命令。'
   cat > "$work/key.pem" <<'KEY'
 -----BEGIN PUBLIC KEY-----
 MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEx71CEPmswZcpeT6X7WvMvme+RWWp
@@ -195,7 +286,7 @@ KEY
     [[ $name = "$([ "$v" = 1 ] && echo amd64 || echo arm64)" && $hash =~ ^[0-9a-f]{64}$ && $manifest_hash =~ ^[0-9a-f]{64}$ && $size =~ ^[1-9][0-9]{0,8}$ && -z ${extra:-} ]] && ((size <= 134217728)) || fail '签名清单字段无效'
     if [ "$name" = "$arch" ]; then actual=$hash; archive_size=$size; sums=$manifest_hash; fi
   done
-  echo "官方稳定包：$version；当前：${installed:-未安装}；下载大小：$(( (archive_size+1048575)/1048576 )) MiB。"
+  echo "最新正式版：$version；这台服务器：${installed:-还没装}。"
   $check && return 0
   if $sync; then
     [ -n "$installed" ] || fail '需要先安装主服务'
@@ -203,6 +294,9 @@ KEY
   fi
   if [ "$installed" = "$version" ] && ! $repair; then
     [ -x "$cli" ] && [ -f "$share/installed-files.sha256" ] && [ -f "$share/SHA256SUMS" ] && printf '%s  %s\n' "$sums" "$share/SHA256SUMS" | sha256sum -c --status && (cd / && sha256sum -c --status "$share/installed-files.sha256") && "$cli" status || fail '同版安装不完整或服务异常。可用 --repair 通过备份流程重装程序；不会重置业务配置或密钥。'
+    # Checked against the signed list just now, so the console may follow it too,
+    # even if this copy was first installed from a package brought by hand.
+    install -m 0644 /dev/null "$share/public-channel"
     echo '已是此版本，本次没有重启或重装。'; return 0
   fi
   local archive="donghuang-host-linux-$arch.tar.gz" py; local -a missing=()
@@ -212,8 +306,9 @@ KEY
     mapfile -t missing < <(runtime_packages)
     if ((${#missing[@]})); then manager_for_dependencies "${missing[@]}" >/dev/null; fi
   fi
-  fetch "$repo/releases/download/$version/$archive" "$work/$archive" "$archive_size"
-  [ "$(wc -c < "$work/$archive")" -eq "$archive_size" ] && printf '%s  %s\n' "$actual" "$work/$archive" | sha256sum -c --status || fail '下载不完整或 SHA256 不符，未安装'
+  echo "正在下载安装包，共 $(( (archive_size+524288)/1048576 )) MB："
+  download "$repo/releases/download/$version/$archive" "$work/$archive" "$archive_size" || fail '安装包没有下载完，服务器没有改动。过一会儿再运行一次同一条命令；GitHub 一直很慢的话，看安装说明里的「服务器不能上网」。'
+  printf '%s  %s\n' "$actual" "$work/$archive" | sha256sum -c --status || fail '安装包和签名清单对不上，没有安装。请再运行一次同一条命令。'
   if $sync; then
     py=$(python_runtime) || fail '已安装的 Python 解释器不可用'
     "$py" -I - "$share/release-store.py" "$work/$archive" "$actual" <<'PY'
@@ -222,7 +317,13 @@ s=runpy.run_path(sys.argv[1]);s['stage'](pathlib.Path(sys.argv[2]),sys.argv[3],p
 PY
     echo "CHANNEL $version $actual $arch"; return 0
   fi
-  packages "${missing[@]}"; py=$(python_runtime) || fail '系统软件源未提供 Python 3.10+；请并行安装受支持的 Python 后重试，无需替换系统 Python'
+  packages "${missing[@]}"
+  if [ -z "$installed" ] && $audit; then
+    mapfile -t missing < <(audit_package)
+    # Worth having, never worth a failed installation.
+    if ((${#missing[@]})) && ! (packages "${missing[@]}"); then echo '审计工具没有装上，先继续安装。' >&2; fi
+  fi
+  py=$(python_runtime) || fail '系统软件源未提供 Python 3.10+；请并行安装受支持的 Python 后重试，无需替换系统 Python'
   "$py" -I - "$work" "$archive" "$arch" "$version" "$RELEASE_REPOSITORY" <<'PY'
 import os, pathlib, re, sys, tarfile, shutil
 root=pathlib.Path(sys.argv[1]); prefix='donghuang-host-linux-'+sys.argv[3]; dest=root/prefix; dest.mkdir(mode=0o700); total=0; seen=set()
@@ -254,7 +355,8 @@ PY
     "$py" -I "$pkg/update.py" --archive "$work/$archive" --sha256 "$actual"
     "$cli" status
   else
-    bash "$pkg/install.sh" --port "$port"
+    local -a options=(--port "$port"); if ! $audit; then options+=(--no-audit); fi; if ! $remote; then options+=(--local-only); fi
+    bash "$pkg/install.sh" "${options[@]}"
   fi
   # The reviewed entry may also be used to migrate an existing local install.
   # Publish this marker only after the signed package was installed successfully.

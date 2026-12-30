@@ -176,7 +176,7 @@ function Login({
       >
         <LanguageSwitch />
         <h2>{tr("连接这台服务器", "Connect to this server")}</h2>
-        <p>{tr("请核对本机地址或自己的 SSH 隧道。不要在告警、邮件或聊天中的陌生链接里输入令牌。", "Verify the local address or your SSH tunnel. Never enter a token on an unfamiliar link from an alert, email or chat.")}</p>
+        <p>{tr("忘了令牌，在服务器上运行 sudo donghuang 就能看到。别人发来的链接里不要填令牌。", "Forgot the token? Run sudo donghuang on the server to see it. Never enter it on a link somebody sent you.")}</p>
         <label>
           {tr("管理令牌", "Admin token")}
           <input

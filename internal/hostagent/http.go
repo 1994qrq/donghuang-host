@@ -33,10 +33,12 @@ func hostHandler(a *Agent, token, address string, assets fs.FS, runner CommandRu
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		// Radix dialogs inject scroll-lock CSS; scripts remain self-only and eval-free.
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		// The name must be this machine's own, which keeps a rebound domain out.
+		// The port may differ: an SSH tunnel can start at any free one.
 		host, port, err := net.SplitHostPort(r.Host)
-		_, expected, _ := net.SplitHostPort(address)
+		number, portErr := strconv.ParseUint(port, 10, 16)
 		ip := net.ParseIP(host)
-		if err != nil || port != expected || (host != "localhost" && (ip == nil || !ip.IsLoopback())) {
+		if err != nil || portErr != nil || number == 0 || (host != "localhost" && (ip == nil || !ip.IsLoopback())) {
 			http.Error(w, "Invalid local console host", 403)
 			return
 		}

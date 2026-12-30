@@ -1,14 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
-enable_journal_audit=false
+# A first installation opens the audit input by itself: without it nobody sees a
+# website start a shell. An upgrade leaves the choice made on this host alone.
+enable_journal_audit=false; no_audit=false; remote=True
 if [ "${1:-}" = "--enable-journal-audit" ]; then
   echo '审计可能记录命令参数；宽规则还会记录 Unix 套接字连接，可能显著增加日志写入。请核对日志容量。 / Audit may log command arguments. Broad fallback includes Unix socket connections and can significantly increase journal writes. Check retention and disk space.' >&2
   enable_journal_audit=true
   shift
 fi
-port=''
-if [ "${1:-}" = --port ] && [ "$#" -eq 2 ]; then port=$2; shift 2; fi
-if [ "$#" -ne 0 ]; then echo 'Usage: install.sh [--enable-journal-audit] [--port PORT]' >&2; exit 2; fi
+port=''; bad=false
+while (($#)); do case "$1" in
+  --port) if [ "$#" -ge 2 ]; then port=$2; shift 2; else bad=true; break; fi;;
+  --no-audit) no_audit=true; shift;;
+  --local-only) remote=False; shift;;
+  *) bad=true; break;;
+esac; done
+if $bad || { $no_audit && $enable_journal_audit; }; then echo 'Usage: install.sh [--enable-journal-audit] [--port PORT] [--no-audit] [--local-only]' >&2; exit 2; fi
 if [ "$(id -u)" -ne 0 ]; then
   echo 'Run this installer as root (sudo bash install.sh).' >&2
   exit 1
@@ -42,6 +49,10 @@ if [ "$enable_journal_audit" = true ]; then
   if [ "$(systemctl show systemd-journald-audit.socket -p LoadState --value)" != loaded ]; then
     echo 'The journal audit socket is absent or masked; inspect the operator policy first.' >&2; exit 1
   fi
+fi
+audit_socket=systemd-journald-audit.socket
+if $first && ! $no_audit && [ -d /etc/audit/rules.d ] && command -v augenrules >/dev/null 2>&1 && [ "$(systemctl show "$audit_socket" -p LoadState --value)" = loaded ]; then
+  enable_journal_audit=true
 fi
 if [ ! -f "$package_dir/donghuang-host" ]; then echo 'Missing packaged binary.' >&2; exit 1; fi
 if [ ! -r "$package_dir/ARCH" ] || [ "$(cat "$package_dir/ARCH")" != "$arch" ]; then echo 'Package CPU architecture does not match this server.' >&2; exit 1; fi
@@ -127,11 +138,12 @@ if [ ! -e "$system_menu" ]; then
   rm -f "$shim_tmp"
 fi
 if [ "$first" = true ]; then
-  "$python_bin" -I - "$package_dir/console-admin.py" "$port" <<'PY'
+  "$python_bin" -I - "$package_dir/console-admin.py" "$port" "$remote" <<'PY'
 import runpy,sys
 c=runpy.run_path(sys.argv[1]);u=c['update']; port=int(sys.argv[2]);p=u.PORT_FILE
 if port!=u.DEFAULT_PORT and not p.exists():
     p.parent.mkdir(mode=0o755,exist_ok=True);c['atomic'](p,u.port_config(port).encode(),0o644)
+c['first_console'](sys.argv[3]=='True')
 PY
 fi
 install -m 0644 "$package_dir/README.md" /usr/local/share/donghuang-host/README.md
@@ -143,6 +155,8 @@ install -m 0644 "$package_dir/state-delta-port-sweeps" /usr/local/share/donghuan
 install -m 0644 "$package_dir/state-delta-sensor-gzip" /usr/local/share/donghuang-host/state-delta-sensor-gzip
 install -m 0644 "$package_dir/state-delta-event-batches" /usr/local/share/donghuang-host/state-delta-event-batches
 install -m 0644 "$package_dir/audit-refresh.py" /usr/local/share/donghuang-host/audit-refresh.py
+# Kept for a server that gets its audit tools later.
+install -m 0644 "$package_dir/99-donghuang-host.rules" /usr/local/share/donghuang-host/99-donghuang-host.rules
 install -m 0644 "$package_dir/syslog-copies.py" /usr/local/share/donghuang-host/syslog-copies.py
 install -m 0644 "$package_dir/donghuang-audit-refresh.service" /etc/systemd/system/donghuang-audit-refresh.service
 install -m 0644 "$package_dir/donghuang-audit-refresh.timer" /etc/systemd/system/donghuang-audit-refresh.timer
@@ -194,19 +208,24 @@ if [ -d /etc/audit/rules.d ] && command -v augenrules >/dev/null 2>&1; then
     echo 'Warning: audit rules were installed but the running kernel rejected reload; inspect auditctl output.' >&2
   fi
 else
-  echo '未安装审计工具 auditd，网站脚本写入等检测没有数据来源。安装后运行官网安装命令加 --repair 即可接上。 / auditd is not installed, so checks such as website script writes have no data. Install it, then run the public install command with --repair.' >&2
+  echo '没有系统审计工具，网站被写后门、被执行命令现在看不到。运行 sudo donghuang enable-audit 装上并接好。 / The audit tools are missing, so web shells and commands started by a website go unseen. sudo donghuang enable-audit installs and connects them.' >&2
 fi
 if [ "$enable_journal_audit" = true ]; then
-  # Starting a newly enabled socket while journald is already running is refused.
-  # The explicit option authorizes enabling this shared OS audit input and, if
-  # needed, restarting journald together with its audit socket to inherit the fd.
-  systemctl enable systemd-journald-audit.socket
-  if ! systemctl is-active --quiet systemd-journald-audit.socket; then
-    systemctl restart systemd-journald.service systemd-journald-audit.socket
+  if ! systemctl is-active --quiet "$audit_socket"; then
+    # A static unit has nothing to enable; it needs a link to open at boot.
+    if [ "$(systemctl show "$audit_socket" -p UnitFileState --value)" = static ]; then
+      systemctl --quiet add-wants sockets.target "$audit_socket"
+    else
+      systemctl --quiet enable "$audit_socket"
+    fi
+    # systemd refuses to start the socket while journald runs without it.
+    systemctl restart systemd-journald.service "$audit_socket"
+    systemctl is-active --quiet "$audit_socket"
+    # Uninstalling closes only what was opened here.
+    install -m 0644 /dev/null /usr/local/share/donghuang-host/opened-audit
   fi
-  systemctl is-active --quiet systemd-journald-audit.socket
 elif ! systemctl is-active --quiet systemd-journald-audit.socket; then
-  echo '系统日志未开启审计接收，网站脚本写入等检测没有数据来源。需要时运行 sudo donghuang enable-audit，会先说明影响。 / The system journal does not receive audit records, so checks such as website script writes have no data. Run sudo donghuang enable-audit to review and enable it.' >&2
+  if [ -d /etc/audit/rules.d ]; then echo '系统审计没有接上，网站被写后门、被执行命令现在看不到。运行 sudo donghuang enable-audit 接上。 / System auditing is not connected, so web shells and commands started by a website go unseen. sudo donghuang enable-audit connects it.' >&2; fi
 fi
 systemctl daemon-reload
 "$python_bin" -I /usr/local/share/donghuang-host/resource-profile.py --install
@@ -231,8 +250,7 @@ if ! $defer_watch; then systemctl enable --now donghuang-update-control.path; fi
 # Exclude operator configuration, tokens, port and resource drop-ins. Capture
 # installed helper/unit hashes (including distro-specific interpreter paths).
 sums_tmp=$(mktemp /usr/local/share/donghuang-host/.installed-files.XXXXXXXX)
-(cd / && sha256sum usr/bin/donghuang usr/local/bin/donghuang{,-host,-update,-deploy-gateway} usr/local/share/donghuang-host/{*.py,bootstrap.sh,VERSION,README.md,repair-package-rules.json,snapshot-read-limit,snapshot-item-limit,snapshot-codec-gzip,state-codec-gzip,state-delta-port-sweeps,state-delta-sensor-gzip,state-delta-event-batches,donghuang-update-control.path} etc/systemd/system/donghuang-{host.service,audit-refresh.service,audit-refresh.timer,repair-control.service,service-control.service,service-control.path,update-control.service,update-control.timer}) > "$sums_tmp"
+(cd / && sha256sum usr/bin/donghuang usr/local/bin/donghuang{,-host,-update,-deploy-gateway} usr/local/share/donghuang-host/{*.py,bootstrap.sh,VERSION,README.md,99-donghuang-host.rules,repair-package-rules.json,snapshot-read-limit,snapshot-item-limit,snapshot-codec-gzip,state-codec-gzip,state-delta-port-sweeps,state-delta-sensor-gzip,state-delta-event-batches,donghuang-update-control.path} etc/systemd/system/donghuang-{host.service,audit-refresh.service,audit-refresh.timer,repair-control.service,service-control.service,service-control.path,update-control.service,update-control.timer}) > "$sums_tmp"
 if ! $defer_watch; then (cd / && sha256sum etc/systemd/system/donghuang-update-control.path) >> "$sums_tmp"; fi
 mv -fT "$sums_tmp" /usr/local/share/donghuang-host/installed-files.sha256
-if [ "$first" = true ]; then /usr/local/bin/donghuang welcome; else echo '程序文件已安装，访问地址及运行状态：sudo donghuang status'; fi
-if [[ $family = rpm ]]; then rpm_repair_note; fi
+if [ "$first" = true ]; then /usr/local/bin/donghuang welcome; else echo '程序文件已经装好。登录地址和运行情况：sudo donghuang'; fi
