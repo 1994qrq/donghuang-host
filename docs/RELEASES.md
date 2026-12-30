@@ -4,6 +4,16 @@
 
 [How to upgrade](../deploy/linux/README.md#upgrade). To check a package yourself, see [checking the signature offline](../deploy/linux/README.md#check-the-signature-offline).
 
+## v0.2.7 · December 30, 2026
+
+[Source](https://github.com/1994qrq/donghuang-host/tree/v0.2.7) · [Download](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.7)
+
+| Before | Now |
+| --- | --- |
+| The home timeline showed only the first five pending items, so changes left by installing and upgrading filled it and a scan from outside was pushed under “plus N earlier records” | Attacks and probes from other addresses are listed first in that column, blocked or recorded, with the address and what happened to it; on the timeline outside activity sorts before changes made here |
+| The install scripts a package manager writes to `/var/tmp/rpm-tmp.*` were reported as “a script in a temp directory was run” | Recognised as the package's own script, recorded with a note only |
+| After a system upgrade, services still running their old file (systemd-journald, plymouthd) were reported as suspicious processes | A deleted executable whose system path now holds a root-owned replacement is not reported; programs in temp directories and deleted files elsewhere still are |
+
 ## v0.2.6 · December 30, 2026
 
 [Source](https://github.com/1994qrq/donghuang-host/tree/v0.2.6) · [Download](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.6)

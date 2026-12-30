@@ -4,6 +4,16 @@
 
 升级方法看[这里](../deploy/linux/README.zh-CN.md#升级)。想自己核对安装包，看[离线验签](../deploy/linux/README.zh-CN.md#离线验签)。
 
+## v0.2.7 · 2026 年 12 月 30 日
+
+[源码](https://github.com/1994qrq/donghuang-host/tree/v0.2.7) · [下载](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.7)
+
+| 以前 | 现在 |
+| --- | --- |
+| 首页「最近发生的事」只有待处理清单的前 5 条，本机安装、升级留下的变化先把位置占满，外来的扫描和探测被压到「还有 N 条更早的记录」里 | 外来的攻击和探测单独列在这一栏最前面，已封禁、只记录都算，写清来自哪个地址、后来怎么处理；时间线里外来的排在前面，本机变化排在后面 |
+| 安装软件包时 `/var/tmp/rpm-tmp.*` 里的安装脚本被当成「临时目录里的脚本被运行」报高危 | 认作软件包自己的安装脚本，只留一条说明 |
+| 升级系统后，还在运行旧文件的服务（例如 systemd-journald、plymouthd）被当成「可疑进程」 | 路径上的系统文件已经被新版本重新装好、且只有 root 能改的，不再报；临时目录里的程序、别处的已删除程序照旧报 |
+
 ## v0.2.6 · 2026 年 12 月 30 日
 
 [源码](https://github.com/1994qrq/donghuang-host/tree/v0.2.6) · [下载](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.6)
