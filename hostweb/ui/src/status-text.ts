@@ -145,6 +145,7 @@ export const statusSentences: readonly Pair[] = [
   ["网站通过系统的发信程序寄出邮件", "A site sent mail through the system's mail program"],
   ["东皇钟更新程序在解压目录里执行安装脚本", "Donghuang's updater ran the install script from its unpacked package"],
   ["东皇钟更新程序在执行新版本做启动检查", "Donghuang's updater ran the new version to check that it starts"],
+  ["软件包安装脚本在临时目录里运行", "A package's install script ran from a temporary directory"],
   ["进程执行了临时目录中的脚本", "A process ran a script from a temporary directory"],
   ["进程执行了临时目录中的程序", "A process ran a program from a temporary directory"],
   ["检测到有父进程证据的包管理或服务维护操作", "Package or service maintenance, confirmed by its parent process"],
