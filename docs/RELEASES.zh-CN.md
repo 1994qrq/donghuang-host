@@ -4,6 +4,15 @@
 
 升级方法看[这里](../deploy/linux/README.zh-CN.md#升级)。想自己核对安装包，看[离线验签](../deploy/linux/README.zh-CN.md#离线验签)。
 
+## v0.2.8 · 2026 年 12 月 30 日
+
+[源码](https://github.com/1994qrq/donghuang-host/tree/v0.2.8) · [下载](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.8)
+
+| 以前 | 现在 |
+| --- | --- |
+| 「检查更新」要从 GitHub 把整个安装包下载完才能知道有没有新版本，期间只写「校验发布频道与升级条件」，看不出是在下载、下到哪了 | 检查时显示正在下载安装包，以及百分比、已下载多少、网速；拿到签名清单时也会说一声 |
+| 检查进行中，窗口里还挂着上一次的「尚未取得签名包，请检查更新」和旧的检查时间 | 检查进行中标题显示「正在检查更新」，旧的报错先不显示；检查完再显示结果 |
+
 ## v0.2.7 · 2026 年 12 月 30 日
 
 [源码](https://github.com/1994qrq/donghuang-host/tree/v0.2.7) · [下载](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.7)

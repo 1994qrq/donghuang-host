@@ -115,14 +115,14 @@ older v0.2.0 v0.2.1
         w.store=self.store
         manifest=self.fixture()
         with patch.object(w,'save'), patch.object(w,'disk_check',return_value={}), \
-                patch.object(w,'observers',return_value=[]), patch.object(w.subprocess,'run') as fetched:
+                patch.object(w,'observers',return_value=[]), patch.object(w,'sync_channel') as fetched:
             for version, digest, arch in [('v0.2.1','a'*64,'amd64'), ('v0.2.2',manifest['sha256'],'amd64'),
                                           ('v0.2.1',manifest['sha256'],'arm64'), ('v0.1.67',manifest['sha256'],'amd64')]:
-                fetched.return_value=subprocess.CompletedProcess([],0,f'CHANNEL {version} {digest} {arch}\n')
+                fetched.return_value=(0,f'CHANNEL {version} {digest} {arch}\n')
                 result=w.inspect_channel(refresh=True)
                 self.assertNotIn('candidate',result)
                 self.assertIn('error',result)
-            fetched.return_value=subprocess.CompletedProcess([],0,f"CHANNEL v0.2.1 {manifest['sha256']} amd64\n")
+            fetched.return_value=(0,f"CHANNEL v0.2.1 {manifest['sha256']} amd64\n")
             self.assertEqual(w.inspect_channel(refresh=True)['candidate'],manifest)
 
     @unittest.skipUnless(shutil.which('bash'), 'Bash required')

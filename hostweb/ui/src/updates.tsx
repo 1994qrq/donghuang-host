@@ -88,6 +88,7 @@ export function VersionMenu({ api }: { api: API }) {
  };
  const cancel=async()=>{if(!queued||busy||!data?.job)return;setBusy(true);setError('');try{await api('/api/v1/updates/cancel',{method:'POST',body:JSON.stringify({id:data.job.id})});setData(v=>v?{...v,cancel_requested:true}:v);setNotice('');}catch(e){setError((e as Error).message);}finally{setBusy(false);setRefresh(n=>n+1);}};
  const changed = !!data && !!firstVersion.current && firstVersion.current !== data.current;
+ const checking = !!data?.pending && data.job?.state === 'checking';
  return <>
   <button className={"version-trigger" + (available ? " has-update" : "")} onClick={()=>setOpen(true)} aria-label={tr("版本与更新，", "Version and updates, ")+(data?.current||tr("正在读取", "Loading"))+(available ? tr("，有可用更新", ", update available") : "")} aria-haspopup="dialog">
    <PackageIcon size={16}/><span>{data?.current || tr("版本", "Version ")}{queued?tr(" · 升级排队中", " · Upgrade queued"):""}</span>{available && <i aria-hidden="true"/>}
@@ -98,12 +99,12 @@ export function VersionMenu({ api }: { api: API }) {
     {data?.installed && data.installed !== data.current && <ErrorBox message={tr("磁盘已安装 ", "Installed on disk: ")+data.installed+tr("，当前进程仍运行 ", ", running process: ")+data.current+tr("。以升级回执和健康检查为准。", ". Verify the receipt and health checks.")}/>}
     <div className="update-channel">
      {data && localBuild(data.current) && <p className="help">{tr("当前是源码构建。版本号仅标识基础版本，实际代码以提交号为准。可用官网验签安装命令迁移至同版或更高的正式版。", "Local source build. Check the revision for the exact code. Use the verified website installer to switch to the matching or a newer signed release.")}</p>}
-     <div className="update-heading"><strong>{available ? tr("有可用更新", "Update available") : release ? tr("已同步版本", "Synced version") : tr("等待发布频道", "Waiting for release channel")}</strong>{release && <b>{release.version}</b>}</div>
+     <div className="update-heading"><strong>{checking ? tr("正在检查更新", "Checking for updates") : available ? tr("有可用更新", "Update available") : release ? tr("已同步版本", "Synced version") : tr("等待发布频道", "Waiting for release channel")}</strong>{release && <b>{release.version}</b>}</div>
      <p>{recordText(data?.source) || tr("等待本机核对更新来源", "Waiting for the host to check the update source")}</p>
      <dl><dt>{tr("发布包同步", "Package sync")}</dt><dd>{time(release?.synced_at)}</dd><dt>{tr("本机检查", "Host checks")}</dt><dd>{time(data?.channel?.checked_at)}</dd></dl>
      <p className="help">{publicSource ? tr("检查更新时会下载并验证签名清单。", "Checking for updates downloads and verifies the signed manifest.") : binding === 'local' ? tr("本机仅核对已暂存的安装包，不主动连接发布仓。", "This host only checks locally staged packages. It does not contact the release repository.") : ''}{tr("升级前请核对备份和业务影响。", " Check backups and service impact before upgrading.")}</p>
      {recordURL && recordURL === release?.release_url && <a className="link-btn" href={recordURL} target="_blank" rel="noreferrer">{tr("查看此版本发布记录 ↗", "View release notes ↗")}</a>}
-     <ErrorBox message={data?.channel?.error || ""}/>
+     {!checking && <ErrorBox message={data?.channel?.error || ""}/>}
     </div>
 	    {data?.watch?.state === "degraded" && <div className="update-receipt" role="status"><strong>{tr("即时更新检查暂不可用", "Immediate update checks unavailable")}</strong><p>{data.helper_available ? tr("更新请求仍由定时助手接收。", "The scheduled helper still receives update requests.") : tr("请查看下方升级助手状态。", "Check the updater status below. ")}{tr("下次尝试恢复：", " Next recovery attempt: ")}{time(data.watch.retry_after)}{tr("。", ".")}</p><small>{recordText(data.watch.detail)}</small></div>}
 	    {data?.job && <div className="update-receipt" role="status"><strong>{stateNames[data.job.state] || data.job.state}</strong><p>{recordText(data.job.stage)}</p>{data.job.finished_at && <small>{time(data.job.finished_at)}</small>}<ErrorBox message={data.job.error || ""}/>{data.job.backup && <p className="help">{tr("版本备份：", "Version backup: ")}<code>{data.job.backup}</code></p>}</div>}

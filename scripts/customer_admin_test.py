@@ -308,10 +308,16 @@ class AdminTests(unittest.TestCase):
         w=load('update-control.py'); from types import SimpleNamespace
         with tempfile.TemporaryDirectory() as d,patch.object(w,'INSTALLED',Path(d)/'VERSION'),patch.object(w,'save') as save,patch.object(w.store,'arch',return_value='amd64'),patch.object(w.store,'candidate') as candidate,patch.object(w.store,'PUBLIC_REPO','fixture/releases'):
             w.INSTALLED.write_text('v0.2.0');w.INSTALLED.with_name('public-channel').touch()
-            with patch.object(w.subprocess,'run',return_value=SimpleNamespace(returncode=0,stdout='CHANNEL v0.2.0 '+'a'*64+' amd64\n')) as call:
-                self.assertEqual(w.inspect_channel(refresh=True)['candidate']['version'],'v0.2.0');self.assertIn('--sync-channel',call.call_args.args[0]);candidate.assert_not_called()
-            with patch.object(w.subprocess,'run',return_value=SimpleNamespace(returncode=1,stderr='invalid signature')):
+            with patch.object(w,'sync_channel',return_value=(0,'CHANNEL v0.2.0 '+'a'*64+' amd64\n')):
+                self.assertEqual(w.inspect_channel(refresh=True)['candidate']['version'],'v0.2.0');candidate.assert_not_called()
+            with patch.object(w,'sync_channel',return_value=(1,'invalid signature')):
                 self.assertIn('error',w.inspect_channel(refresh=True));candidate.assert_not_called()
+            seen=[]
+            with patch.object(w.subprocess,'Popen') as popen:
+                popen.return_value.stdout=iter(['系统：fixture。正在从 GitHub 查最新版本…\n','  45%  12.3 / 23.6 MB   1.8 MB/s   还要 9 秒\n','下载完成。\n','CHANNEL v0.2.0 '+'a'*64+' amd64\n'])
+                popen.return_value.wait.return_value=0
+                self.assertEqual(w.inspect_channel(refresh=True,progress=seen.append)['candidate']['version'],'v0.2.0');self.assertIn('--sync-channel',popen.call_args.args[0])
+            self.assertEqual(seen,['正在从 GitHub 获取签名清单','正在下载安装包 45%（12.3 / 23.6 MB，1.8 MB/s）'])
 
 
 if __name__=='__main__':unittest.main()

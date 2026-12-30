@@ -119,7 +119,29 @@ def manifest_stamp():
         return None
 
 
-def inspect_channel(refresh=False):
+def sync_channel(progress=None):
+    # Stream the installer's download line so the job says how far it is.
+    proc = subprocess.Popen(['/bin/bash', str(INSTALLED.with_name('bootstrap.sh')), '--sync-channel'],
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+    lines, deadline = [], time.monotonic() + 3600
+    def reader():
+        for line in proc.stdout:
+            lines.append(line)
+            if progress:
+                text = line.strip()
+                m = re.match(r'^(\d+)%\s+([\d.]+) / ([\d.]+) MB\s+(\S+ \S+)(.*)$', text)
+                try:
+                    if m: progress('正在下载安装包 {0}%（{1} / {2} MB，{3}）'.format(m[1], m[2], m[3], m[4]))
+                    elif text.startswith('系统：'): progress('正在从 GitHub 获取签名清单')
+                except OSError: pass
+    import threading
+    t = threading.Thread(target=reader, daemon=True); t.start()
+    while t.is_alive():
+        t.join(0.25)
+        if time.monotonic() > deadline: proc.kill(); raise subprocess.TimeoutExpired('bootstrap', 3600)
+    return proc.wait(), ''.join(lines)
+
+def inspect_channel(refresh=False, progress=None):
     public = INSTALLED.with_name('public-channel').is_file()
     source = '本地安装包'
     if public:
@@ -130,9 +152,9 @@ def inspect_channel(refresh=False):
     try:
         repo = store.repository(public)
         if public and refresh:
-            result = subprocess.run(['/bin/bash',str(INSTALLED.with_name('bootstrap.sh')),'--sync-channel'],capture_output=True,text=True,timeout=3600)
-            if result.returncode: raise ValueError('公开发行频道检查失败：' + (result.stderr.strip()[-220:] or '请检查网络后重试'))
-            parts = result.stdout.splitlines()[-1].split() if result.stdout else []
+            code, output = sync_channel(progress)
+            if code: raise ValueError('公开发行频道检查失败：' + (output.strip()[-220:] or '请检查网络后重试'))
+            parts = output.splitlines()[-1].split() if output else []
             if len(parts)!=4 or parts[0]!='CHANNEL' or not store.HASH.fullmatch(parts[2]) or parts[3]!=store.arch(): raise ValueError('签名检查结果不完整')
             if store.version(parts[1]) < (0,2,0):raise ValueError('版本低于公开发行下限')
             if parts[1]==INSTALLED.read_text().strip():
@@ -320,7 +342,11 @@ def execute(request):
         if not 0<=age<120:raise ValueError('更新确认未及时受理，未开始安装')
         if request['kind']=='check':
             status.update(state='checking',stage='校验发布频道与升级条件');save('status.json',status)
-            channel=inspect_channel(refresh=True)
+            last=[time.monotonic(), status.get('stage')]
+            def progress(stage):
+                if stage==last[1] or time.monotonic()-last[0]<2: return
+                last[0]=time.monotonic(); last[1]=stage; status['stage']=stage; save('status.json',status)
+            channel=inspect_channel(refresh=True, progress=progress)
             if channel.get('error'):raise ValueError(channel['error'])
             terminal(status,'checked','已检查本机同步的发布频道');return
         units=request.get('observations',[])

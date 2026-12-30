@@ -4,6 +4,15 @@
 
 [How to upgrade](../deploy/linux/README.md#upgrade). To check a package yourself, see [checking the signature offline](../deploy/linux/README.md#check-the-signature-offline).
 
+## v0.2.8 · December 30, 2026
+
+[Source](https://github.com/1994qrq/donghuang-host/tree/v0.2.8) · [Download](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.8)
+
+| Before | Now |
+| --- | --- |
+| “Check for updates” had to download the whole package from GitHub before it could tell whether a newer version existed, and said only “Checking the release channel and whether the update can run” — no sign it was downloading or how far along it was | While checking it shows that the package is downloading, with the percentage, megabytes done and speed; it also says when the signed manifest has arrived |
+| While a check was running the window still showed the previous “No signed package has been downloaded yet. Check for updates.” and the old check time | While checking, the heading reads “Checking for updates” and the old error is hidden; the result shows once the check finishes |
+
 ## v0.2.7 · December 30, 2026
 
 [Source](https://github.com/1994qrq/donghuang-host/tree/v0.2.7) · [Download](https://github.com/1994qrq/donghuang-releases/releases/tag/v0.2.7)
