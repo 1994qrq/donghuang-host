@@ -24,7 +24,10 @@ type attentionProjection struct {
 	ItemsTotal     int             `json:"items_total"`
 	ItemsTruncated bool            `json:"items_truncated"`
 	Items          []attentionItem `json:"items"`
-	Loss           attentionLoss   `json:"loss"`
+	// Attacks is what came from outside this machine, whether or not it still
+	// needs a decision. A blocked scan is not work, but it is what happened.
+	Attacks []attentionItem `json:"attacks,omitempty"`
+	Loss    attentionLoss   `json:"loss"`
 }
 
 type attentionCounts struct {
@@ -127,6 +130,9 @@ func buildAttentionProjection(state State, now time.Time) *attentionProjection {
 		case alert.CorrelationState == "incomplete":
 			view.Counts.Incomplete++
 		}
+		if item, ok := attackRecord(&state, alert, now, blocks); ok {
+			view.Attacks = append(view.Attacks, item)
+		}
 		priority := attentionPriority(&state, alert, now)
 		if priority == "" {
 			continue
@@ -165,7 +171,35 @@ func buildAttentionProjection(state State, now time.Time) *attentionProjection {
 		}
 	}
 	view.ItemsTruncated = view.ItemsTotal > len(view.Items)
+	if len(view.Attacks) > maxAttackHistory {
+		sort.Slice(view.Attacks, func(i, j int) bool { return view.Attacks[i].Time.After(view.Attacks[j].Time) })
+		view.Attacks = view.Attacks[:maxAttackHistory]
+	}
 	return view
+}
+
+const maxAttackHistory = 3
+
+var attackKinds = map[string]bool{"port_scan": true, "ssh_bruteforce": true, "web_probe": true, "web_recon": true, "web_honeypot": true}
+
+// attackRecord is one line for the home timeline: who came at this machine and
+// what happened to them. It is deliberately not part of the task list.
+func attackRecord(state *State, alert Alert, now time.Time, blocks map[string]*attentionBlock) (attentionItem, bool) {
+	if !attackKinds[alert.Kind] || !validIP(alert.Source) || !openReview(state, alert.ID) {
+		return attentionItem{}, false
+	}
+	kind, title := attentionTitle(alert.Kind)
+	item := attentionItem{ID: attentionID(alert.ID), Kind: kind, Severity: attentionSeverity(alert.Severity), Title: title,
+		Summary: attentionSummary(attentionCorrelationState(alert.CorrelationState)), Time: alert.Time, Source: attentionSource(alert.Source),
+		Action: attentionAction(alert.Action), Priority: "done", sortTime: alert.Time}
+	if block, ok := blocks[item.Source]; ok {
+		item.Block = block
+	} else {
+		item.Block = attentionBlockFor(state, item.Source, now)
+		blocks[item.Source] = item.Block
+	}
+	_ = now
+	return item, true
 }
 
 // attentionBlockFor answers "did we actually shut this source out, and for
@@ -238,9 +272,27 @@ func attentionPriority(state *State, alert Alert, now time.Time) string {
 	return "review"
 }
 
+// attentionRank puts what came from outside this machine first: an attack that
+// was blocked is still what happened here today, while a change made on the
+// host waits until somebody gets to it.
+func attentionRank(item attentionItem) int {
+	outside := item.Source != "" && item.Source != "local"
+	switch item.Priority {
+	case "urgent":
+		if outside {
+			return 0
+		}
+		return 1
+	}
+	if outside {
+		return 2
+	}
+	return 3
+}
+
 func attentionBefore(a, b attentionItem) bool {
-	if a.Priority != b.Priority {
-		return a.Priority == "urgent"
+	if x, y := attentionRank(a), attentionRank(b); x != y {
+		return x < y
 	}
 	if x, y := attentionSeverityRank(a.Severity), attentionSeverityRank(b.Severity); x != y {
 		return x > y

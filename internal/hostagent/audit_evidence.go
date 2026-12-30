@@ -331,6 +331,8 @@ func (a *Agent) observeAuditRowLocked(row map[string]json.RawMessage, line []byt
 			if r.Script != "" && (strings.HasPrefix(r.Script, "/tmp/") || strings.HasPrefix(r.Script, "/var/tmp/") || strings.HasPrefix(r.Script, "/dev/shm/")) {
 				if selfUpdateTree(r.Script) {
 					emit("self-update-script", "maintenance_change", "东皇钟更新程序在解压目录里执行安装脚本", "info", r.Script)
+				} else if packageScriptlet(r.Script) {
+					emit("package-script", "maintenance_change", "软件包安装脚本在临时目录里运行", "info", r.Script)
 				} else {
 					emit("script", "temporary_script", "进程执行了临时目录中的脚本", "high", r.Script)
 				}
@@ -391,6 +393,14 @@ func (a *Agent) observeAuditRowLocked(row map[string]json.RawMessage, line []byt
 	state.Sensors.Audit[key] = r
 	return true
 }
+// packageScriptlet is the file a package manager writes its own install script
+// to: rpm runs %post and friends from /var/tmp/rpm-tmp.XXXXXX. It is a script in
+// a temp directory, but nobody but the package manager put it there.
+func packageScriptlet(p string) bool {
+	dir, base := path.Split(p)
+	return (dir == "/var/tmp/" || dir == "/tmp/") && strings.HasPrefix(base, "rpm-tmp.")
+}
+
 func scriptInterpreter(exe string) bool {
 	base := path.Base(strings.TrimSuffix(exe, " (deleted)"))
 	return base == "sh" || base == "bash" || base == "dash" || base == "node" || base == "nodejs" || base == "perl" || base == "ruby" || strings.HasPrefix(base, "python") || base == "php" || strings.HasPrefix(base, "php8.")

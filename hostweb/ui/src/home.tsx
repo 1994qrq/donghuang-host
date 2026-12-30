@@ -404,6 +404,8 @@ export function Home({
     fileMonitor?.uncovered || [];
   const observeMode = data?.status?.mode === "observe";
   const recent = items.slice(0, 5);
+  // What came from outside this machine, kept apart from changes made here.
+  const attacks = attentionRead.data?.attacks ?? [];
   const backlog = Math.max(0, (attentionRead.data?.counts?.open ?? 0) - recent.length);
 
   const planes: Plane[] = [
@@ -553,6 +555,35 @@ export function Home({
                 {tr("全部记录", "All records")}
               </button>
             </header>
+            {attacks.length > 0 && (
+              <ul className="fs-timeline fs-attacks">
+                {attacks.map((item) => {
+                  const outcome = outcomeOf(item);
+                  const canOpen = !!item.id && item.id.length <= 160;
+                  return (
+                    <li key={"attack-" + (item.id || item.time)}>
+                      <span className={`fs-dot tone-${outcome.tone}`} />
+                      <div className="fs-body">
+                        <p>{plain(item)}</p>
+                        <small>
+                          {ago(item.time, now)}
+                          {item.source ? tr(" · 来自 {0}", " · From {0}", item.source) : ""}
+                        </small>
+                        {item.block && <BlockLine block={item.block} now={now} />}
+                      </div>
+                      <span className={`fs-tag tone-${outcome.tone}`}>{outcome.text}</span>
+                      {canOpen ? (
+                        <button className="btn ghost sm" onClick={() => openAlert(item.id)}>
+                          {tr("看详情", "Details")}
+                        </button>
+                      ) : (
+                        <span className="fs-off">{tr("去告警页核对", "Review alerts")}</span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
             {attentionRead.error ? (
               <p className="fs-lead">{tr("最近的记录暂时读不到，不代表没有发生事情。", "Recent records unavailable. This does not rule out activity.")}</p>
             ) : recent.length === 0 ? (

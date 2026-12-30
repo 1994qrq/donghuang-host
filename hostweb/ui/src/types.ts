@@ -227,6 +227,7 @@ export type Attention = {
   counts_complete: boolean;
   omitted_alerts?: number;
   items: AttentionItem[];
+  attacks?: AttentionItem[];
   items_total: number;
   items_truncated: boolean;
   loss: { count: number; last_at?: string; examples: { alert_id: string; reason: string }[] };

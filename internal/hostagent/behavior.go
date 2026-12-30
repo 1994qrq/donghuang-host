@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -334,7 +335,38 @@ func suspiciousProcess(process processObservation) bool {
 	if selfUpdatePath(exe) {
 		return false
 	}
-	return inTempTree(exe) || deletedBinary(process.Exe)
+	if inTempTree(exe) {
+		return true
+	}
+	// After any package upgrade, the service's old process still runs the file
+	// that was replaced. That is what the deleted marker means most of the
+	// time; a payload is either in a temp directory (above) or somewhere else.
+	return deletedBinary(process.Exe) && !replacedSystemBinary(process.Exe)
+}
+
+// replacedSystemBinary is a deleted executable whose path now holds a root-owned
+// file that nobody else can write: the package manager put it there.
+func replacedSystemBinary(exe string) bool {
+	p := strings.TrimSuffix(strings.TrimSpace(exe), " (deleted)")
+	if !strings.HasPrefix(p, "/") || strings.Contains(p, "/../") {
+		return false
+	}
+	system := false
+	for _, root := range []string{"/usr/bin/", "/usr/sbin/", "/usr/lib/", "/usr/lib64/", "/usr/libexec/", "/bin/", "/sbin/"} {
+		if strings.HasPrefix(p, root) {
+			system = true
+			break
+		}
+	}
+	if !system {
+		return false
+	}
+	info, err := os.Lstat(p)
+	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o022 != 0 || info.Size() == 0 {
+		return false
+	}
+	owner, ok := info.Sys().(*syscall.Stat_t)
+	return ok && owner.Uid == 0
 }
 
 // Our own updater unpacks the release into a private temporary directory and

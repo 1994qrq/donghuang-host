@@ -348,3 +348,44 @@ func TestAttentionNamesEveryKindTheAgentCanName(t *testing.T) {
 		t.Fatalf("an unknown kind must not reach the page: %q %q", kind, title)
 	}
 }
+
+func TestAttentionShowsBlockedAttacksApartFromWork(t *testing.T) {
+	now := attentionTestTime()
+	state := State{Blocks: map[string]time.Time{"198.51.100.9": now.Add(time.Hour)}, Alerts: []Alert{
+		{ID: "local-change", Kind: "persistence_new", Source: "local", Severity: "high", Time: now.Add(-time.Minute)},
+		{ID: "scan", Kind: "web_probe", Source: "198.51.100.9", Severity: "high", Time: now, Action: "blocked", Expires: now.Add(time.Hour)},
+		{ID: "probe", Kind: "web_probe", Source: "198.51.100.10", Severity: "medium", Time: now.Add(-2 * time.Minute)},
+		{ID: "failed", Kind: "port_scan", Source: "198.51.100.11", Severity: "high", Time: now.Add(-90 * time.Second)},
+		{ID: "old", Kind: "port_scan", Source: "198.51.100.12", Severity: "high", Time: now.Add(-3 * time.Minute)},
+	}}
+	view := buildAttentionProjection(state, now)
+	for _, item := range view.Items {
+		if item.Source == "198.51.100.9" {
+			t.Fatal("a source still blocked became a current task")
+		}
+	}
+	if len(view.Attacks) != 3 || view.Attacks[0].Source != "198.51.100.9" || view.Attacks[0].Action != "blocked" || view.Attacks[0].Block == nil || !view.Attacks[0].Block.Active {
+		t.Fatalf("blocked attacks missing from the timeline: %+v", view.Attacks)
+	}
+	if view.Attacks[1].Source != "198.51.100.11" || view.Attacks[2].Source != "198.51.100.10" {
+		t.Fatalf("attacks not newest first: %+v", view.Attacks)
+	}
+	// Outside attacks come before changes made on this host in the task list.
+	if view.Counts.Urgent != 3 || len(view.Items) < 2 || view.Items[0].Source == "local" {
+		t.Fatalf("local change outranked an outside attack: %+v", view.Items)
+	}
+}
+
+func TestPackageScriptletsAndReplacedBinariesAreNotNoiseAlerts(t *testing.T) {
+	for p, want := range map[string]bool{"/var/tmp/rpm-tmp.kRZjwY": true, "/tmp/rpm-tmp.A1b2C3": true, "/var/tmp/evil.sh": false, "/tmp/x/rpm-tmp.1": false, "/www/wwwroot/rpm-tmp.1": false} {
+		if packageScriptlet(p) != want {
+			t.Errorf("packageScriptlet(%q) = %v", p, !want)
+		}
+	}
+	// Still flagged: temp directories, and deleted files elsewhere.
+	for _, exe := range []string{"/tmp/x", "/var/tmp/rpm-tmp.abc", "/opt/app/run (deleted)", "/usr/bin/gone (deleted)"} {
+		if !suspiciousProcess(processObservation{Exe: exe}) {
+			t.Errorf("%s must stay flagged", exe)
+		}
+	}
+}
